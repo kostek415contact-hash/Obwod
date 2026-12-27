@@ -131,7 +131,7 @@ void main() {
     final png = [0x89, 0x50, 0x4E, 0x47, 13, 10, 26, 10, 0];
     await files.add('../../a.png', png);
     await files.add('a.png', png);
-    expect(files.list().map((f) => f.path.split('/').last), [
+    expect(files.list().map((f) => f.uri.pathSegments.last), [
       '2-a.png',
       'a.png',
     ]);
