@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.2.0
+- synchronizacja z własnym serwerem PocketBase i logowanie
+- role: właściciel, pracownik, tylko podgląd
+- przy konflikcie obowiązuje serwer, a Twoją wersję można przywrócić
+- po aktualizacji baza zmienia format: starsza wersja programu jej nie otworzy
+
 ## 0.1.4
 - poprawiony błąd 403 przy sprawdzaniu aktualizacji
 

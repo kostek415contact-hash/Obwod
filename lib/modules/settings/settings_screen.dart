@@ -2,10 +2,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import '../../core/app.dart';
 import '../../core/files.dart';
 import '../../core/version.dart';
+import '../sync/sync_screen.dart';
 import '../updates/update_dialog.dart';
 import 'settings.dart';
 
@@ -20,6 +22,11 @@ class SettingsScreen extends StatelessWidget {
     final copy = File(p.join(app.directory, name));
     if (copy.existsSync()) copy.deleteSync();
     app.db.execute('VACUUM INTO ?', [copy.path]);
+    // kopia może trafić poza urządzenie: bez klucza logowania
+    final db = sqlite3.open(copy.path);
+    db.execute("DELETE FROM settings WHERE key='sync.token'");
+    db.execute('VACUUM');
+    db.close();
     final bytes = await copy.readAsBytes();
     copy.deleteSync();
     if (context.mounted) {
@@ -53,8 +60,16 @@ class SettingsScreen extends StatelessWidget {
           label: const Text('Zrób kopię zapasową bazy'),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'Ta wersja nie ma synchronizacji: dane są tylko na tym urządzeniu.',
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.sync),
+          title: const Text('Synchronizacja z serwerem'),
+          subtitle: Text(app.sync.loggedIn ? app.sync.email : 'niezalogowany'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => SyncScreen(app)),
+          ),
         ),
         const SizedBox(height: 16),
         const Divider(height: 32),

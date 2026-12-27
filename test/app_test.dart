@@ -67,4 +67,24 @@ void main() {
       },
     );
   }
+
+  testWidgets('ekran synchronizacji, ekran 360', (t) async {
+    t.view.physicalSize = const Size(360, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(ObwodApp(AppData(openDatabase(null), '.')));
+    await t.tap(find.text('Ustawienia'));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(
+      find.text('Synchronizacja z serwerem'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.ensureVisible(find.text('Synchronizacja z serwerem'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Synchronizacja z serwerem'));
+    await t.pumpAndSettle();
+    expect(find.text('Zaloguj'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
 }

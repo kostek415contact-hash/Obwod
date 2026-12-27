@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -95,10 +97,31 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   int index = 0;
+  Timer? timer;
+  AppLifecycleListener? lifecycle;
+
+  /// Automatycznie tylko na ekranie głównym: otwarta wycena lub okno
+  /// dialogowe trzymają kopię danych, której nie wolno podmienić.
+  Future<void> autoSync() async {
+    bool idle() => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
+    if (idle()) await widget.app.syncNow(canApply: idle);
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    lifecycle?.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    if (widget.app.sync.loggedIn) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => autoSync());
+    }
+    timer = Timer.periodic(const Duration(minutes: 2), (_) => autoSync());
+    lifecycle = AppLifecycleListener(onResume: autoSync);
     if (widget.checkUpdates && widget.app.settings.get('autoUpdate') != '0') {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => checkForUpdate(context, widget.app),
@@ -109,9 +132,13 @@ class _HomeState extends State<Home> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 800;
-    final body = KeyedSubtree(
-      key: ValueKey(index),
-      child: modules[index].screen(widget.app),
+    // ustawienia mają pola tekstowe: nowe dane wymagają ich odtworzenia
+    final body = ValueListenableBuilder(
+      valueListenable: widget.app.revision,
+      builder: (_, revision, _) => KeyedSubtree(
+        key: ValueKey((index, revision)),
+        child: modules[index].screen(widget.app),
+      ),
     );
     void select(int i) => setState(() => index = i);
     return Scaffold(

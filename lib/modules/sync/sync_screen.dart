@@ -1,0 +1,153 @@
+import 'package:flutter/material.dart';
+
+import '../../core/app.dart';
+import '../../core/widgets.dart';
+
+const _roles = {
+  'owner': 'właściciel',
+  'worker': 'pracownik',
+  'viewer': 'tylko podgląd',
+};
+const _kindNames = {
+  'client': 'Klient',
+  'item': 'Cennik',
+  'quote': 'Wycena',
+  'company': 'Dane firmy',
+};
+
+class SyncScreen extends StatefulWidget {
+  const SyncScreen(this.app, {super.key});
+  final AppData app;
+  @override
+  State<SyncScreen> createState() => _SyncScreenState();
+}
+
+class _SyncScreenState extends State<SyncScreen> {
+  late final server = TextEditingController(text: widget.app.sync.server);
+  late final email = TextEditingController(text: widget.app.sync.email);
+  final password = TextEditingController();
+  bool busy = false;
+
+  @override
+  void dispose() {
+    server.dispose();
+    email.dispose();
+    password.dispose();
+    super.dispose();
+  }
+
+  Future<void> login() async {
+    setState(() => busy = true);
+    try {
+      await widget.app.sync.login(server.text, email.text, password.text);
+      password.clear();
+      await widget.app.syncNow();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Logowanie nieudane: ${describeError(e)}')),
+        );
+      }
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  Widget field(TextEditingController c, String label, {bool hidden = false}) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: TextField(
+          controller: c,
+          obscureText: hidden,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: InputDecoration(
+            labelText: label,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Synchronizacja')),
+    body: ListenableBuilder(
+      listenable: Listenable.merge([
+        widget.app.syncStatus,
+        widget.app.revision,
+      ]),
+      builder: (context, _) {
+        final sync = widget.app.sync;
+        final conflicts = sync.conflicts();
+        return ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            if (!sync.loggedIn) ...[
+              const Text(
+                'Konto zakłada administrator w panelu serwera. Po zalogowaniu '
+                'dane z tego urządzenia zostaną wysłane na serwer.',
+              ),
+              field(server, 'Adres serwera, np. 192.168.1.50:8090'),
+              field(email, 'E-mail'),
+              field(password, 'Hasło', hidden: true),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: busy ? null : login,
+                child: const Text('Zaloguj'),
+              ),
+            ] else ...[
+              ListTile(
+                title: Text(sync.email),
+                subtitle: Text(
+                  '${sync.server}\nRola: ${_roles[sync.role] ?? sync.role}',
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: () => widget.app.syncNow(),
+                icon: const Icon(Icons.sync),
+                label: const Text('Synchronizuj teraz'),
+              ),
+              TextButton(
+                onPressed: () => setState(sync.logout),
+                child: const Text('Wyloguj (dane zostają na urządzeniu)'),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Text(widget.app.syncStatus.value),
+            if (conflicts.isNotEmpty) ...[
+              const Divider(height: 32),
+              const Text('Odłożone zmiany (obowiązuje wersja z serwera)'),
+              for (final c in conflicts)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('${_kindNames[c.kind]}: ${c.title}'),
+                  subtitle: Text(c.reason),
+                  trailing: Wrap(
+                    children: [
+                      TextButton(
+                        onPressed: () async {
+                          if (!await confirm(
+                            context,
+                            'Przywrócić swoją wersję? Zastąpi obecną.',
+                          )) {
+                            return;
+                          }
+                          setState(() => sync.restore(c));
+                          widget.app.revision.value++;
+                        },
+                        child: const Text('Przywróć'),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        tooltip: 'Odrzuć',
+                        onPressed: () => setState(() => sync.dismiss(c)),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ],
+        );
+      },
+    ),
+  );
+}

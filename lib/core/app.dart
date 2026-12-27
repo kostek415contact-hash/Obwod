@@ -5,13 +5,16 @@ import '../modules/clients/clients.dart';
 import '../modules/pricelist/pricelist.dart';
 import '../modules/quotes/quotes.dart';
 import '../modules/settings/settings.dart';
+import '../modules/sync/api.dart';
+import '../modules/sync/sync.dart';
 
 class AppData {
   AppData(this.db, this.directory)
     : clients = ClientRepo(db),
       prices = PriceRepo(db),
       quotes = QuoteRepo(db),
-      settings = SettingsRepo(db) {
+      settings = SettingsRepo(db),
+      sync = Sync(db) {
     theme.value =
         ThemeMode.values.asNameMap()[settings.get('theme')] ?? ThemeMode.system;
   }
@@ -29,4 +32,37 @@ class AppData {
   final PriceRepo prices;
   final QuoteRepo quotes;
   final SettingsRepo settings;
+  final Sync sync;
+
+  /// Rośnie, gdy dane zmieniły się poza otwartym ekranem.
+  final revision = ValueNotifier(0);
+  final syncStatus = ValueNotifier('');
+  bool _syncing = false;
+
+  Future<void> syncNow({bool Function()? canApply}) async {
+    if (_syncing || !sync.loggedIn) return;
+    _syncing = true;
+    syncStatus.value = 'Synchronizacja…';
+    try {
+      final r = await sync.run(canApply: canApply);
+      if (r == null) {
+        syncStatus.value = '';
+        return;
+      }
+      final d = DateTime.now();
+      syncStatus.value =
+          '$r (${d.hour}:${d.minute.toString().padLeft(2, '0')})';
+      if (r.received > 0 || r.conflicts > 0) revision.value++;
+    } catch (e) {
+      syncStatus.value = 'Brak synchronizacji: ${describeError(e)}';
+    } finally {
+      _syncing = false;
+    }
+  }
 }
+
+String describeError(Object e) => switch (e) {
+  ApiException() => e.message,
+  FormatException() => e.message,
+  _ => 'brak połączenia z serwerem',
+};

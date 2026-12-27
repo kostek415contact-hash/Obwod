@@ -23,6 +23,10 @@ const _migrations = <List<String>>[
     'CREATE TABLE quote_lines(id TEXT PRIMARY KEY, quote_id TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, unit TEXT NOT NULL, price INTEGER NOT NULL, qty INTEGER NOT NULL, position INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)',
     'CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)',
   ],
+  [
+    'CREATE TABLE sync_state(kind TEXT NOT NULL, rid TEXT NOT NULL, rev INTEGER NOT NULL, pb_id TEXT NOT NULL, doc TEXT NOT NULL, PRIMARY KEY(kind, rid))',
+    'CREATE TABLE conflicts(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, rid TEXT NOT NULL, doc TEXT NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL)',
+  ],
 ];
 
 Database openDatabase(String? path) {

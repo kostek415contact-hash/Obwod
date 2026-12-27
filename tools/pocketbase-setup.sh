@@ -41,6 +41,11 @@ NoNewPrivileges=true
 WantedBy=multi-user.target
 EOF
 
+# kolekcje i uprawnienia programu
+install -d -o pocketbase -g pocketbase -m 750 /opt/pocketbase/pb_migrations
+curl -fL -o /opt/pocketbase/pb_migrations/1798000000_obwod.js \
+  https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/server/pb_migrations/1798000000_obwod.js
+
 printf 'E-mail administratora: '
 read -r email
 printf 'Hasło (minimum 10 znaków): '

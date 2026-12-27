@@ -1,7 +1,7 @@
 # Serwer danych: PocketBase na Proxmox
 
-**Uwaga:** wersja 0.1 programu jeszcze nie łączy się z serwerem. Synchronizacja i kolekcje
-danych dojdą w 0.2. Teraz można przygotować i sprawdzić serwer.
+Program łączy się z serwerem od wersji 0.2.0. Po instalacji zrób jeszcze
+[przygotowanie dla Obwodu](#przygotowanie-dla-obwodu-i-konta).
 
 Instrukcja nie została sprawdzona na prawdziwym Proxmoxie. Jeśli któryś krok zgłosi błąd, zapisz komunikat.
 
@@ -75,6 +75,36 @@ sh /root/setup.sh
 
 Skrypt pobiera PocketBase 0.43.3, sprawdza sumę kontrolną, tworzy usługę i konto
 administratora. Na końcu pokazuje adres panelu: `http://192.168.1.50:8090/_/`.
+
+## Przygotowanie dla Obwodu i konta
+
+**Sposób B** robi pierwszy krok sam. W **sposobie A** (albo gdy serwer już stoi)
+wejdź do kontenera (`pct enter NUMER`) i wpisz:
+
+```
+mkdir -p /opt/pocketbase/pb_migrations
+curl -fL -o /opt/pocketbase/pb_migrations/1798000000_obwod.js \
+  https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/server/pb_migrations/1798000000_obwod.js
+systemctl restart pocketbase
+```
+
+Potem w panelu administratora (`/_/`) otwórz kolekcję **users** → **New record** i załóż
+konto dla każdej osoby: e-mail, hasło i **role**:
+
+| role | może |
+|---|---|
+| `owner` | wszystko |
+| `worker` | dodawać i zmieniać klientów i wyceny; bez cennika, danych firmy i usuwania |
+| `viewer` | tylko oglądać |
+
+Konto administratora z panelu nie służy do logowania w programie. Załóż sobie osobne
+konto `owner`. W programie: Ustawienia → Synchronizacja z serwerem.
+
+* Pierwsze logowanie zrób na urządzeniu, na którym masz dane. Jeśli ten sam cennik
+  wpisałeś osobno na dwóch urządzeniach, pozycje się zdublują.
+* Po zabraniu komuś dostępu usuń jego konto i udział VPN. Dane już pobrane zostają
+  na jego urządzeniu.
+* W sieci domowej połączenie jest zwykłym http. Poza domem szyfruje je VPN.
 
 ## Dostęp spoza domu (Back To Home)
 

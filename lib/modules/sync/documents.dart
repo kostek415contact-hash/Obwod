@@ -1,0 +1,117 @@
+import 'dart:convert';
+
+import 'package:sqlite3/sqlite3.dart';
+
+import '../../core/database.dart';
+import '../settings/settings.dart';
+
+/// Rekord w postaci wysyłanej na serwer. Wycena zawiera swoje pozycje,
+/// dzięki czemu zmienia się zawsze w całości.
+class Doc {
+  Doc(this.data, {this.deleted = false});
+  final Map<String, dynamic> data;
+  final bool deleted;
+
+  /// Zapis niezależny od kolejności kluczy, do porównań.
+  late final String canonical = deleted ? 'deleted' : jsonEncode(_sorted(data));
+
+  static Object? _sorted(Object? v) => switch (v) {
+    Map() => {
+      for (final k in v.keys.cast<String>().toList()..sort()) k: _sorted(v[k]),
+    },
+    List() => v.map(_sorted).toList(),
+    _ => v,
+  };
+
+  bool same(Doc? other) => other != null && other.canonical == canonical;
+}
+
+const kinds = ['client', 'item', 'quote', 'company'];
+
+const _columns = {
+  'client': ('clients', ['name', 'phone', 'address']),
+  'item': ('items', ['kind', 'name', 'unit', 'price', 'buy_price', 'code']),
+  'quote': (
+    'quotes',
+    [
+      'client_id',
+      'title',
+      'created_at',
+      'vat',
+      'discount_percent',
+      'discount_amount',
+    ],
+  ),
+};
+const _line = ['id', 'kind', 'name', 'unit', 'price', 'qty'];
+
+/// Wszystkie lokalne rekordy danego rodzaju, także usunięte.
+Map<String, Doc> readDocs(Database db, String kind) {
+  if (kind == 'company') {
+    return {
+      for (final r in db.select('SELECT key,value FROM settings'))
+        if (SettingsRepo.fields.containsKey(r['key']))
+          r['key'] as String: Doc({'value': r['value']}),
+    };
+  }
+  final (table, columns) = _columns[kind]!;
+  return {
+    for (final r in db.select('SELECT * FROM $table'))
+      r['id'] as String: Doc({
+        for (final c in columns) c: r[c],
+        if (kind == 'quote')
+          'lines': [
+            for (final l in db.select(
+              'SELECT * FROM quote_lines WHERE quote_id=? AND deleted=0 ORDER BY position',
+              [r['id']],
+            ))
+              {for (final c in _line) c: l[c]},
+          ],
+      }, deleted: r['deleted'] == 1),
+  };
+}
+
+/// Zapisuje rekord z serwera. Dane o złym kształcie rzucają wyjątek.
+void writeDoc(Database db, String kind, String id, Doc doc) {
+  final d = doc.data;
+  if (kind == 'company') {
+    if (!SettingsRepo.fields.containsKey(id)) return;
+    SettingsRepo(db).set(id, doc.deleted ? '' : d['value'] as String);
+    return;
+  }
+  final (table, columns) = _columns[kind]!;
+  if (doc.deleted) {
+    db.execute('UPDATE $table SET deleted=1, updated_at=? WHERE id=?', [
+      now(),
+      id,
+    ]);
+    return;
+  }
+  // sprawdzenie typów przed zapisem
+  if (kind == 'item') {
+    (d['name'] as String, d['price'] as int);
+    if (!['labor', 'material'].contains(d['kind'])) {
+      throw const FormatException('item');
+    }
+  }
+  db.execute(
+    'INSERT OR REPLACE INTO $table(id,${columns.join(',')},updated_at,deleted) '
+    'VALUES(?,${'?,' * columns.length}?,0)',
+    [id, for (final c in columns) d[c], now()],
+  );
+  if (kind == 'quote') {
+    db.execute('DELETE FROM quote_lines WHERE quote_id=?', [id]);
+    final lines = (d['lines'] as List).cast<Map<String, dynamic>>();
+    for (var i = 0; i < lines.length; i++) {
+      final l = lines[i];
+      if (!['labor', 'material'].contains(l['kind'])) {
+        throw const FormatException('line');
+      }
+      db.execute(
+        'INSERT OR REPLACE INTO quote_lines(${_line.join(',')},quote_id,position,updated_at,deleted) '
+        'VALUES(?,?,?,?,?,?,?,?,?,0)',
+        [for (final c in _line) l[c], id, i, now()],
+      );
+    }
+  }
+}

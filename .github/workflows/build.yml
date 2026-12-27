@@ -77,8 +77,49 @@ jobs:
           name: windows
           path: dist/
 
+  # synchronizacja i uprawnienia na prawdziwym PocketBase
+  server:
+    runs-on: ubuntu-latest
+    env:
+      PB: 0.43.3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - name: PocketBase z kontami testowymi
+        run: |
+          base=https://ganigeorgiev.com/meta/pocketbase/pocketbase/download/v$PB
+          zip=pocketbase_${PB}_linux_amd64.zip
+          mkdir /tmp/pb && cd /tmp/pb
+          curl -fsSLO "$base/$zip" && curl -fsSLO "$base/checksums.txt"
+          grep " $zip\$" checksums.txt | sha256sum -c -
+          unzip -q "$zip" pocketbase
+          opts="--dir=/tmp/pb/data --migrationsDir=$GITHUB_WORKSPACE/server/pb_migrations"
+          ./pocketbase superuser upsert admin@test.pl test-haslo-123 $opts
+          nohup ./pocketbase serve --http=127.0.0.1:8090 $opts > serve.log 2>&1 &
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8090/api/health
+          api=http://127.0.0.1:8090/api/collections
+          token=$(curl -fsS $api/_superusers/auth-with-password -H 'content-type: application/json' \
+            -d '{"identity":"admin@test.pl","password":"test-haslo-123"}' | jq -r .token)
+          for role in owner worker viewer; do
+            curl -fsS $api/users/records -H "authorization: $token" -H 'content-type: application/json' \
+              -d "{\"email\":\"$role@test.pl\",\"password\":\"test-haslo-123\",\"passwordConfirm\":\"test-haslo-123\",\"role\":\"$role\"}" >/dev/null
+          done
+          # nikt nie może sam założyć konta
+          code=$(curl -s -o /dev/null -w '%{http_code}' $api/users/records -H 'content-type: application/json' \
+            -d '{"email":"x@test.pl","password":"test-haslo-123","passwordConfirm":"test-haslo-123","role":"owner"}')
+          test "$code" = 403
+      - run: flutter test test/sync_test.dart
+        env:
+          OBWOD_TEST_SERVER: http://127.0.0.1:8090
+      - if: failure()
+        run: cat /tmp/pb/serve.log || true
+
   release:
-    needs: [android-linux, windows]
+    needs: [android-linux, windows, server]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

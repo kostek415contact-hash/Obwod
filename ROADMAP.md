@@ -13,9 +13,11 @@
 - [x] wersja na Windowsa
 
 ## 0.2: synchronizacja
-- [ ] serwer PocketBase na Proxmox i kopie zapasowe
-- [ ] logowanie, role i uprawnienia wymuszane na serwerze
-- [ ] synchronizacja telefonu i PC, pytanie przy konflikcie
+- [x] instrukcja serwera PocketBase na Proxmox i kopii zapasowych
+- [x] logowanie i role wymuszane na serwerze
+- [x] synchronizacja telefonu i PC, odkładanie zmian przy konflikcie
+- [ ] pracownik widzi tylko przydzielone zlecenia
+- [ ] wycena pracownika jako szkic do zatwierdzenia, bez rabatu
 
 ## 0.3: w terenie
 - [ ] skanowanie kodów i własne naklejki QR

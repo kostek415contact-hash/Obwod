@@ -7,7 +7,7 @@ Program dla elektryka na Androida, Linuksa i Windowsa: klienci, cennik, wyceny w
 **[Pobierz z Releases](https://github.com/kostek415contact-hash/Obwod/releases)** ·
 [Zmiany](CHANGELOG.md) · [Plan prac](ROADMAP.md) · [Serwer danych](docs/SERWER.md)
 
-> Nie ma jeszcze synchronizacji: telefon i komputer mają osobne dane.
+> Synchronizacja telefonu i komputera działa przez własny serwer: [docs/SERWER.md](docs/SERWER.md).
 
 ## Instalacja na telefonie (Android)
 1. Na telefonie otwórz Releases i pobierz plik `.apk` z najnowszego wydania.
