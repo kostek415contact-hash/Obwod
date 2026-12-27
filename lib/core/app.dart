@@ -40,26 +40,45 @@ class AppData {
   /// Rośnie, gdy dane zmieniły się poza otwartym ekranem.
   final revision = ValueNotifier(0);
   final syncStatus = ValueNotifier('');
-  bool _syncing = false;
+  bool _syncing = false, _again = false;
+  bool syncProblem = false;
+  int heldDeletes = 0;
 
-  Future<void> syncNow({bool Function()? canApply}) async {
-    if (_syncing || !sync.loggedIn) return;
+  Future<void> syncNow({
+    bool Function()? canApply,
+    bool confirmDeletes = false,
+  }) async {
+    if (!sync.loggedIn) return;
+    if (_syncing) {
+      _again = true; // zmiana w trakcie: powtórzymy po zakończeniu
+      return;
+    }
     _syncing = true;
     syncStatus.value = 'Synchronizacja…';
     try {
-      final r = await sync.run(canApply: canApply);
+      final r = await sync.run(
+        canApply: canApply,
+        confirmDeletes: confirmDeletes,
+      );
       if (r == null) {
         syncStatus.value = '';
         return;
       }
       final d = DateTime.now();
+      syncProblem = false;
+      heldDeletes = r.held;
       syncStatus.value =
           '$r (${d.hour}:${d.minute.toString().padLeft(2, '0')})';
       if (r.received > 0 || r.conflicts > 0 || r.files > 0) revision.value++;
     } catch (e) {
+      syncProblem = true;
       syncStatus.value = 'Brak synchronizacji: ${describeError(e)}';
     } finally {
       _syncing = false;
+      if (_again) {
+        _again = false;
+        await syncNow(canApply: canApply);
+      }
     }
   }
 }

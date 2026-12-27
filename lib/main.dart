@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -10,6 +8,8 @@ import 'modules/clients/clients_screen.dart';
 import 'modules/pricelist/pricelist_screen.dart';
 import 'modules/quotes/quotes_screen.dart';
 import 'modules/settings/settings_screen.dart';
+import 'modules/sync/auto_sync.dart';
+import 'modules/sync/sync_bar.dart';
 import 'modules/updates/update_dialog.dart';
 
 Future<void> main() async {
@@ -97,19 +97,16 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   int index = 0;
-  Timer? timer;
+  AutoSync? auto;
   AppLifecycleListener? lifecycle;
 
-  /// Automatycznie tylko na ekranie głównym: otwarta wycena lub okno
-  /// dialogowe trzymają kopię danych, której nie wolno podmienić.
-  Future<void> autoSync() async {
-    bool idle() => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
-    if (idle()) await widget.app.syncNow(canApply: idle);
-  }
+  /// Otwarta wycena lub okno dialogowe trzymają kopię danych, której nie
+  /// wolno podmienić.
+  bool idle() => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
 
   @override
   void dispose() {
-    timer?.cancel();
+    auto?.stop();
     lifecycle?.dispose();
     super.dispose();
   }
@@ -117,11 +114,9 @@ class _HomeState extends State<Home> {
   @override
   void initState() {
     super.initState();
-    if (widget.app.sync.loggedIn) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => autoSync());
-    }
-    timer = Timer.periodic(const Duration(minutes: 2), (_) => autoSync());
-    lifecycle = AppLifecycleListener(onResume: autoSync);
+    final sync = auto = AutoSync(widget.app, idle: idle)..start();
+    WidgetsBinding.instance.addPostFrameCallback((_) => sync.now());
+    lifecycle = AppLifecycleListener(onResume: sync.now, onHide: sync.flush);
     if (widget.checkUpdates && widget.app.settings.get('autoUpdate') != '0') {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => checkForUpdate(context, widget.app),
@@ -158,10 +153,22 @@ class _HomeState extends State<Home> {
                   ],
                 ),
                 const VerticalDivider(width: 1),
-                Expanded(child: body),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Expanded(child: body),
+                      SyncBar(widget.app),
+                    ],
+                  ),
+                ),
               ],
             )
-          : body,
+          : Column(
+              children: [
+                Expanded(child: body),
+                SyncBar(widget.app),
+              ],
+            ),
       bottomNavigationBar: wide
           ? null
           : NavigationBar(

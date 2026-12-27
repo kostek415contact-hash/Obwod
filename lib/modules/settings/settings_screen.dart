@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import '../../core/app.dart';
+import '../../core/database.dart';
 import '../../core/files.dart';
 import '../../core/version.dart';
 import '../sync/sync_screen.dart';
@@ -20,13 +20,7 @@ class SettingsScreen extends StatelessWidget {
     final name =
         'obwod-kopia-${d.year}-${d.month}-${d.day}-${d.hour}${d.minute.toString().padLeft(2, '0')}.db';
     final copy = File(p.join(app.directory, name));
-    if (copy.existsSync()) copy.deleteSync();
-    app.db.execute('VACUUM INTO ?', [copy.path]);
-    // kopia może trafić poza urządzenie: bez klucza logowania
-    final db = sqlite3.open(copy.path);
-    db.execute("DELETE FROM settings WHERE key='sync.token'");
-    db.execute('VACUUM');
-    db.close();
+    backupDatabase(app.db, copy.path);
     final bytes = await copy.readAsBytes();
     copy.deleteSync();
     if (context.mounted) {

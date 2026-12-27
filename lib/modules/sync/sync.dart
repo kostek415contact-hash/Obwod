@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../core/database.dart';
@@ -7,6 +9,9 @@ import '../photos/photo_sync.dart';
 import '../settings/settings.dart';
 import 'api.dart';
 import 'documents.dart';
+
+/// Tyle usunięć naraz wymaga potwierdzenia.
+const deleteLimit = 10;
 
 const _records = '/api/collections/records/records';
 const _users = '/api/collections/users';
@@ -24,6 +29,12 @@ class Conflict {
 class SyncResult {
   int received = 0, sent = 0, conflicts = 0, skipped = 0;
   int files = 0, failedFiles = 0;
+
+  /// Usunięcia wstrzymane do potwierdzenia przez użytkownika.
+  int held = 0;
+
+  /// Zmiany z serwera czekają, aż użytkownik skończy edycję.
+  bool deferred = false;
   @override
   String toString() => [
     'Pobrane: $received',
@@ -33,6 +44,8 @@ class SyncResult {
     if (files > 0) 'zdjęcia: $files',
     if (failedFiles > 0)
       'zdjęcia nieprzesłane: $failedFiles (czy serwer jest zaktualizowany?)',
+    if (held > 0) 'usunięcia do potwierdzenia: $held',
+    if (deferred) 'pobieranie po zakończeniu edycji',
   ].join(', ');
 }
 
@@ -82,18 +95,35 @@ class Sync {
 
   void logout() => _settings.set('sync.token', '');
 
-  /// [canApply] wstrzymuje zapis do bazy, gdy użytkownik coś właśnie edytuje.
-  Future<SyncResult?> run({bool Function()? canApply}) async {
+  /// [canApply] wstrzymuje zapis do bazy, gdy użytkownik coś właśnie edytuje;
+  /// wysyłanie działa wtedy nadal. [confirmDeletes] przepuszcza masowe usunięcia.
+  Future<SyncResult?> run({
+    bool Function()? canApply,
+    bool confirmDeletes = false,
+  }) async {
     if (!loggedIn) return null;
     final api = Api(server, _settings.get('sync.token'));
+    bool free() => canApply?.call() ?? true;
     try {
       _remember(await api.call('POST', '$_users/auth-refresh'));
       api.token = _settings.get('sync.token');
       final result = SyncResult();
       final remote = await _fetch(api);
-      if (canApply != null && !canApply()) return null;
-      _apply(remote, result);
-      await _push(api, result);
+      var apply = free();
+      // liczone także przy otwartej edycji, żeby ostrzeżenie nie znikało
+      if (!confirmDeletes) {
+        final deletes = _incomingDeletes(remote);
+        if (deletes >= deleteLimit) {
+          result.held = deletes;
+          apply = false;
+        }
+      }
+      if (!apply && result.held == 0) result.deferred = remote.isNotEmpty;
+      if (apply && remote.isNotEmpty) {
+        _dailyBackup();
+        _apply(remote, result);
+      }
+      await _push(api, result, () => apply && free(), confirmDeletes);
       final (files, failed) = await syncPhotoFiles(db, directory, api);
       result
         ..files = files
@@ -107,6 +137,46 @@ class Sync {
       rethrow;
     }
   }
+
+  /// Czy coś na tym urządzeniu czeka na wysłanie.
+  bool hasPending() => kinds.any(
+    (kind) => readDocs(db, kind).entries.any((e) {
+      final base = _base(kind, e.key);
+      return base == null ? !e.value.deleted : !e.value.same(base.doc);
+    }),
+  );
+
+  int _incomingDeletes(List<Map<String, dynamic>> remote) {
+    final local = {for (final k in kinds) k: readDocs(db, k)};
+    return remote.where((r) {
+      final doc = local[r['kind']]?[r['rid']];
+      return r['deleted'] == true && doc != null && !doc.deleted;
+    }).length;
+  }
+
+  Directory get backups => Directory(p.join(directory, 'kopie'));
+
+  /// Jedna kopia dziennie przed przyjęciem zmian z serwera; zostaje 7.
+  void _dailyBackup() {
+    final day = DateTime.now().toIso8601String().substring(0, 10);
+    final path = p.join(backups.path, 'obwod-$day.db');
+    if (File(path).existsSync()) return;
+    backupDatabase(db, path);
+    final old = backupFiles();
+    for (final f in old.skip(7)) {
+      f.deleteSync();
+    }
+  }
+
+  /// Od najnowszej.
+  List<File> backupFiles() => !backups.existsSync()
+      ? []
+      : (backups
+            .listSync()
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.db'))
+            .toList()
+          ..sort((a, b) => b.path.compareTo(a.path)));
 
   /// Zmiany z serwera od ostatniego razu (stronicowanie po dacie i id).
   Future<List<Map<String, dynamic>>> _fetch(Api api) async {
@@ -226,12 +296,32 @@ class Sync {
     db.execute('COMMIT');
   }
 
-  Future<void> _push(Api api, SyncResult result) async {
+  Future<void> _push(
+    Api api,
+    SyncResult result,
+    bool Function() mayApply,
+    bool confirmDeletes,
+  ) async {
+    var holdDeletes = false;
+    if (!confirmDeletes) {
+      var deletes = 0;
+      for (final kind in kinds) {
+        for (final e in readDocs(db, kind).entries) {
+          final base = _base(kind, e.key);
+          if (e.value.deleted && base != null && !base.doc.deleted) deletes++;
+        }
+      }
+      if (deletes >= deleteLimit) {
+        holdDeletes = true;
+        result.held += deletes;
+      }
+    }
     for (final kind in kinds) {
       for (final e in readDocs(db, kind).entries) {
         final doc = e.value;
         final base = _base(kind, e.key);
         if (base == null ? doc.deleted : doc.same(base.doc)) continue;
+        if (holdDeletes && doc.deleted) continue;
         final rev = (base?.rev ?? 0) + 1;
         final body = {'data': doc.data, 'deleted': doc.deleted, 'rev': rev};
         try {
@@ -246,7 +336,8 @@ class Sync {
           result.sent++;
         } on ApiException catch (error) {
           if (![400, 403, 404].contains(error.status)) rethrow;
-          await _rejected(api, kind, e.key, result);
+          // przy otwartej edycji nie nadpisujemy bazy: rozstrzygniemy później
+          if (mayApply()) await _rejected(api, kind, e.key, result);
         }
       }
     }

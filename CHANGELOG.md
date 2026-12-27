@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.4.0
+- synchronizacja po każdej zmianie, z paskiem stanu i wyłącznikiem
+- 10 lub więcej usunięć naraz czeka na potwierdzenie
+- codzienna kopia bazy przed przyjęciem zmian z serwera (7 ostatnich)
+
 ## 0.3.2
 - okno aktualizacji pokazuje etap i postęp pobierania
 

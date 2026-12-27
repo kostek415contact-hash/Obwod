@@ -8,6 +8,8 @@ import 'package:obwod/modules/clients/clients.dart';
 import 'package:obwod/modules/pricelist/pricelist.dart';
 import 'package:obwod/modules/quotes/quotes.dart';
 import 'package:obwod/modules/sync/api.dart';
+import 'package:obwod/modules/sync/auto_sync.dart';
+import 'package:obwod/modules/sync/sync.dart';
 import 'package:obwod/modules/users/users.dart';
 
 import 'support/fake_server.dart';
@@ -156,5 +158,49 @@ void main() {
     await a.sync.run();
     await b.sync.run();
     expect(b.quotes.all(), isEmpty);
+
+    // masowe usunięcie czeka na potwierdzenie, z obu stron
+    final many = [for (var i = 0; i < deleteLimit; i++) Client(name: 'K$i')];
+    many.forEach(a.clients.save);
+    await a.sync.run();
+    await b.sync.run();
+    final count = b.clients.all().length;
+    for (final c in many) {
+      a.clients.delete(c.id);
+    }
+    final held = (await a.sync.run())!;
+    expect([held.held, held.sent], [deleteLimit, 0]);
+    expect((await a.sync.run(confirmDeletes: true))!.sent, deleteLimit);
+    final incoming = (await b.sync.run())!;
+    expect([incoming.held, incoming.received], [deleteLimit, 0]);
+    expect(b.clients.all(), hasLength(count));
+    // przy otwartej edycji ostrzeżenie zostaje
+    expect((await b.sync.run(canApply: () => false))!.held, deleteLimit);
+    await b.sync.run(confirmDeletes: true);
+    expect(b.clients.all(), hasLength(count - deleteLimit));
+    expect(b.sync.backupFiles(), hasLength(1));
+
+    // w trakcie edycji: wysyła, ale niczego lokalnie nie podmienia
+    final busy = Client(name: 'Przy edycji');
+    a.clients.save(busy);
+    b.clients.save(Client(name: 'Z drugiego'));
+    await b.sync.run();
+    final only = (await a.sync.run(canApply: () => false))!;
+    expect([only.sent, only.received, only.deferred], [1, 0, true]);
+    expect((await a.sync.run())!.received, 1);
+
+    // zmiana sama trafia na serwer
+    final auto = AutoSync(
+      a,
+      idle: () => true,
+      delay: const Duration(milliseconds: 200),
+    )..start();
+    addTearDown(auto.stop);
+    a.clients.save(Client(name: 'Automatycznie'));
+    await Future<void>.delayed(const Duration(seconds: 3));
+    await b.sync.run();
+    expect(b.clients.all().map((c) => c.name), contains('Automatycznie'));
+    auto.stop();
+    expect(a.sync.hasPending(), isFalse);
   });
 }

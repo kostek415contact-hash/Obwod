@@ -61,6 +61,12 @@ Zapisana wycena zachowuje swoje ceny, nawet gdy zmienisz cennik.
 i rób zdjęcia jedno po drugim, cofnięcie w aparacie kończy serię. Zdjęcia trafiają
 na serwer przy synchronizacji. Bez serwera są tylko na tym urządzeniu.
 
+## Synchronizacja
+Po zalogowaniu program sam wysyła zmiany kilka sekund po edycji i co 2 minuty
+pobiera cudze. Stan pokazuje pasek na dole. Gdy 10 lub więcej rekordów ma zostać
+usuniętych naraz, program czeka na potwierdzenie. Przed przyjęciem zmian z serwera
+robi raz dziennie kopię bazy i trzyma 7 ostatnich (folder `kopie` obok bazy).
+
 ## Kopia zapasowa
 **Ustawienia → Zrób kopię zapasową bazy.** Na telefonie wyślij ją poza telefon.
 

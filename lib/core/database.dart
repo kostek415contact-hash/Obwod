@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:sqlite3/sqlite3.dart';
@@ -13,6 +14,18 @@ String newId() {
 }
 
 int now() => DateTime.now().millisecondsSinceEpoch;
+
+/// Kopia bazy bez klucza logowania (może trafić poza urządzenie).
+void backupDatabase(Database db, String path) {
+  final file = File(path);
+  file.parent.createSync(recursive: true);
+  if (file.existsSync()) file.deleteSync();
+  db.execute('VACUUM INTO ?', [path]);
+  final copy = sqlite3.open(path);
+  copy.execute("DELETE FROM settings WHERE key='sync.token'");
+  copy.execute('VACUUM');
+  copy.close();
+}
 
 /// Migracje: nowe wersje tylko DOPISUJĄ kolejne wpisy.
 const _migrations = <List<String>>[

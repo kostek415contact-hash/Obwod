@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app.dart';
+import '../../core/files.dart';
 import '../../core/widgets.dart';
 import '../users/users.dart';
 import '../users/users_screen.dart';
@@ -115,6 +116,38 @@ class _SyncScreenState extends State<SyncScreen> {
                     MaterialPageRoute(builder: (_) => UsersScreen(widget.app)),
                   ),
                 ),
+              SwitchListTile(
+                title: const Text('Synchronizuj automatycznie'),
+                subtitle: const Text('Po każdej zmianie i co 2 minuty'),
+                value: widget.app.settings.get('sync.auto') != '0',
+                onChanged: (v) => setState(
+                  () => widget.app.settings.set('sync.auto', v ? '1' : '0'),
+                ),
+              ),
+              if (widget.app.heldDeletes > 0)
+                Card(
+                  child: ListTile(
+                    title: Text(
+                      'Wstrzymane usunięcia: ${widget.app.heldDeletes}',
+                    ),
+                    subtitle: const Text(
+                      'Dużo rekordów ma zostać usuniętych naraz.',
+                    ),
+                    trailing: TextButton(
+                      onPressed: () async {
+                        if (!await confirm(
+                          context,
+                          'Usunąć ${widget.app.heldDeletes} rekordów na '
+                          'urządzeniu lub serwerze?',
+                        )) {
+                          return;
+                        }
+                        await widget.app.syncNow(confirmDeletes: true);
+                      },
+                      child: const Text('Potwierdź'),
+                    ),
+                  ),
+                ),
               FilledButton.icon(
                 onPressed: () => widget.app.syncNow(),
                 icon: const Icon(Icons.sync),
@@ -127,6 +160,25 @@ class _SyncScreenState extends State<SyncScreen> {
             ],
             const SizedBox(height: 8),
             Text(widget.app.syncStatus.value),
+            if (sync.backupFiles().isNotEmpty)
+              TextButton.icon(
+                onPressed: () async {
+                  final file = sync.backupFiles().first;
+                  final bytes = await file.readAsBytes();
+                  if (context.mounted) {
+                    await deliverFile(
+                      context,
+                      file.uri.pathSegments.last,
+                      bytes,
+                      'application/octet-stream',
+                    );
+                  }
+                },
+                icon: const Icon(Icons.history),
+                label: Text(
+                  'Zapisz ostatnią kopię automatyczną (jest: ${sync.backupFiles().length})',
+                ),
+              ),
             if (conflicts.isNotEmpty) ...[
               const Divider(height: 32),
               const Text('Odłożone zmiany (obowiązuje wersja z serwera)'),
