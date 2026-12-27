@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21 # lint Androida wymaga Javy 21
           cache: gradle # mniej pobierania z Maven Central
       - uses: subosito/flutter-action@v2
         with:

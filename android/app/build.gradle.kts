@@ -44,6 +44,11 @@ android {
         }
     }
 
+    // lint przy wydaniu potrafi się wysypać na cudzej bibliotece; kod sprawdza flutter analyze
+    lint {
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             // Bez własnego klucza powstaje APK testowe (patrz README).
