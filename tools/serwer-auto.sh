@@ -1,5 +1,5 @@
 #!/bin/sh
-# Włącza codzienną aktualizację serwera Obwodu. Uruchom raz WEWNĄTRZ kontenera.
+# Włącza aktualizację co 10 minut serwera Obwodu. Uruchom raz WEWNĄTRZ kontenera.
 # Wyłączenie: systemctl disable --now obwod-update.timer
 set -eu
 BIN=${BIN_DIR:-/usr/local/sbin}
@@ -32,6 +32,13 @@ for f in "$tmp"/new/*.js; do
   [ -e "$DIR/pb_migrations/$name" ] || new="$new $name"
 done
 [ -n "$new" ] || { echo "Serwer jest aktualny."; exit 0; }
+# nieudanej aktualizacji nie powtarzamy co 10 minut: każda próba zatrzymuje serwer
+failed="$DIR/nieudana-aktualizacja"
+sum=$(sha256sum "$tmp/obwod-serwer.tar.gz" | cut -d' ' -f1)
+if [ -z "${1:-}" ] && [ "$(cat "$failed" 2>/dev/null)" = "$sum" ]; then
+  echo "To wydanie już się nie przyjęło. Ponowna próba: obwod-update teraz"
+  exit 0
+fi
 
 healthy() {
   for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
@@ -54,9 +61,11 @@ for name in $new; do
 done
 
 if systemctl start pocketbase && healthy; then
+  rm -f "$failed"
   echo "Zaktualizowano:$new"
 else
   echo "Serwer nie wstał, cofam zmiany." >&2
+  echo "$sum" >"$failed"
   systemctl stop pocketbase
   for name in $new; do rm -f "$DIR/pb_migrations/$name"; done
   rm -f "$DATA"/data.db*
@@ -79,17 +88,19 @@ ExecStart=$BIN/obwod-update
 EOF
 cat > "$UNITS/obwod-update.timer" <<'EOF'
 [Unit]
-Description=Codzienna aktualizacja serwera Obwodu
+Description=Częsta aktualizacja serwera Obwodu
 
 [Timer]
-OnCalendar=daily
-RandomizedDelaySec=2h
+OnCalendar=*:0/10
+RandomizedDelaySec=1min
 Persistent=true
 
 [Install]
 WantedBy=timers.target
 EOF
 systemctl daemon-reload
-systemctl enable --now obwod-update.timer
+systemctl enable obwod-update.timer
+# restart, żeby działający już zegar przyjął nowy odstęp
+systemctl restart obwod-update.timer
 echo "Włączone. Sprawdzam teraz:"
 "$BIN/obwod-update"

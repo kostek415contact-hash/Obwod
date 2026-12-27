@@ -1,6 +1,7 @@
 # Zmiany
 
 ## 0.10.2
+- serwer z włączoną autoaktualizacją sprawdza nowe wydanie co 10 minut (uruchom raz jeszcze serwer-auto.sh)
 - wybór klienta z wyszukiwarką w wycenie, protokole i zakupach
 - nowego klienta można dodać przy wyborze, a wybranego odpiąć
 
