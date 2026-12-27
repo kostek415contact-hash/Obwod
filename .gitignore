@@ -1,0 +1,8 @@
+build/
+.dart_tool/
+*.db
+*.docx
+*.keystore
+*.jks
+key.properties
+.env
