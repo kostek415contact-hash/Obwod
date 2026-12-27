@@ -622,6 +622,19 @@ void main() {
     expect(a.stock.level(item.id).reserved, 0);
     a.stock.count(item, 55000);
     expect(a.stock.level(item.id).stock, 55000);
+
+    // cofnięcie rezerwacji i ponowna rezerwacja z wyceny
+    final other = Quote(
+      clientId: 'm',
+      lines: [QuoteLine.fromItem(item)..qty = 10000],
+    );
+    a.stock.reserveQuote(other, a.prices.all());
+    a.stock.cancel(item.id, 'm', 4000);
+    expect(a.stock.level(item.id).reserved, 6000);
+    a.stock.cancel(item.id, 'm', 999000);
+    expect(a.stock.level(item.id).reserved, 0);
+    a.stock.reserveQuote(other, a.prices.all());
+    expect(a.stock.level(item.id).reserved, 10000);
   });
 
   testWidgets('magazyn: przyjęcie z ekranu, 360', (t) async {

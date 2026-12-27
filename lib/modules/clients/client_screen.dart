@@ -17,6 +17,7 @@ import '../quotes/quote_editor.dart';
 import '../quotes/quotes.dart';
 import '../shopping/shopping.dart';
 import '../shopping/shopping_screen.dart';
+import '../stock/reservations.dart';
 import 'clients.dart';
 import 'clients_screen.dart';
 import 'contact.dart';
@@ -360,6 +361,13 @@ class _ClientScreenState extends State<ClientScreen> {
                     () => app.quotes.delete(q.id),
                   ),
                 ),
+              Reservations(
+                app,
+                clientId: client.id,
+                onChanged: () {
+                  if (mounted) setState(() {});
+                },
+              ),
               if (stock.isNotEmpty) header('Z magazynu'),
               for (final m in stock)
                 ListTile(

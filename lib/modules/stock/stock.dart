@@ -50,6 +50,8 @@ class Level {
 
 Level levelOf(Iterable<StockMove> moves) {
   final level = Level();
+  // rezerwacje liczone osobno, bo usunięty wpis nie może dać ujemnych
+  final reserved = <String?, int>{};
   for (final m in moves) {
     switch (m.kind) {
       case MoveKind.receive:
@@ -57,8 +59,11 @@ Level levelOf(Iterable<StockMove> moves) {
       case MoveKind.issue:
         level.stock -= m.qty;
       case MoveKind.reserve:
-        level.reserved += m.qty;
+        reserved[m.clientId] = (reserved[m.clientId] ?? 0) + m.qty;
     }
+  }
+  for (final qty in reserved.values) {
+    if (qty > 0) level.reserved += qty;
   }
   return level;
 }
@@ -152,6 +157,36 @@ class StockRepo {
           -release,
           clientId: clientId,
           note: 'zwolnione przy wydaniu',
+        ),
+      );
+    }
+  }
+
+  /// Cofa [qty] z rezerwacji klienta, od najnowszych wpisów. Zmniejsza same
+  /// rezerwacje, więc ponowne użycie wyceny potrafi je przywrócić.
+  void cancel(String itemId, String? clientId, int qty) {
+    var left = qty;
+    final level = levelOf(ofItem(itemId).where((m) => m.clientId == clientId))
+        .reserved;
+    if (left > level) left = level;
+    for (final m in ofItem(itemId)) {
+      if (left <= 0) break;
+      if (m.clientId != clientId || m.kind != MoveKind.reserve || m.qty <= 0) {
+        continue;
+      }
+      final taken = m.qty < left ? m.qty : left;
+      left -= taken;
+      save(
+        StockMove(
+          id: m.id,
+          itemId: m.itemId,
+          name: m.name,
+          unit: m.unit,
+          kind: m.kind,
+          qty: m.qty - taken,
+          clientId: m.clientId,
+          note: 'cofnięte ${formatQty(taken)} ${m.unit}',
+          day: m.day,
         ),
       );
     }

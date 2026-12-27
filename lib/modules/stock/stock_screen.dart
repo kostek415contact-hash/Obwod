@@ -6,6 +6,7 @@ import '../../core/widgets.dart';
 import '../clients/client_picker.dart';
 import '../clients/client_screen.dart';
 import '../pricelist/pricelist.dart';
+import 'reservations.dart';
 import 'stock.dart';
 
 /// Stany materiałów z cennika.
@@ -183,6 +184,11 @@ class _StockItemScreenState extends State<StockItemScreen> {
                     ),
                   ],
                 ),
+              Reservations(
+                widget.app,
+                itemId: item.id,
+                onChanged: () => setState(() {}),
+              ),
               const Divider(height: 24),
               if (moves.isEmpty) const Text('Jeszcze nie było ruchów.'),
               for (final m in moves)

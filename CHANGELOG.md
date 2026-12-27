@@ -1,5 +1,8 @@
 # Zmiany
 
+## 0.17.1
+- magazyn: cofanie rezerwacji (całej albo części) przy materiale i na karcie klienta
+
 ## 0.17.0
 - magazyn (w Zakupach): przyjęcia, wydania, rezerwacje, stan po przeliczeniu i historia
 - wycena: rezerwacja materiałów w magazynie
