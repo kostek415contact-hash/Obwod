@@ -162,6 +162,9 @@ class _BoardScreenState extends State<BoardScreen> {
           [
             d.spec,
             if (behind != null) 'za ${marks[behind.id]}',
+            d.product,
+            if (d.pen) 'PEN',
+            if (d.rcdOnPen) 'UWAGA: RCD przed PEN',
             if (d.note.isNotEmpty) d.note,
           ].where((s) => s.isNotEmpty).join(' · '),
         ),

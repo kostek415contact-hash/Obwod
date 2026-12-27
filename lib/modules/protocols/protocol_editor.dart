@@ -94,6 +94,7 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
         : Circuit(
             room: last.room,
             breaker: last.breaker,
+            pen: last.pen,
             phases: last.phases,
             rcdType: last.rcdType,
             type: last.type,

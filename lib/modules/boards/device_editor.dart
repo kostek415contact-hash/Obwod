@@ -25,11 +25,18 @@ class _DeviceEditorState extends State<DeviceEditor> {
   /// Kopia: wyjście bez zapisu niczego nie zmienia.
   late final d = Device.fromJson(widget.device.toJson());
   late final amps = TextEditingController(text: formatNumber(d.amps));
+  late final maker = TextEditingController(text: d.maker);
+  late final model = TextEditingController(text: d.model);
+  late final cable = TextEditingController(text: d.cable);
+  late bool aluminium = d.cable.endsWith(' Al');
   String? error;
 
   @override
   void dispose() {
     amps.dispose();
+    maker.dispose();
+    model.dispose();
+    cable.dispose();
     super.dispose();
   }
 
@@ -72,8 +79,106 @@ class _DeviceEditorState extends State<DeviceEditor> {
     ),
   );
 
+  /// Pole tekstowe z podpowiedziami: wybranymi z listy lub już użytymi.
+  Widget suggested(
+    String label,
+    TextEditingController controller,
+    Iterable<String> options,
+  ) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: controller,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: label,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (final o in options)
+              ActionChip(
+                label: Text(o),
+                onPressed: () => setState(() => controller.text = o),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  void refit() => cable.text = fitCable(cable.text, d.poles, d.pen);
+
+  Widget wiring() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Stara instalacja: bez osobnego PE'),
+        subtitle: const Text('Wspólny przewód PEN'),
+        value: d.pen,
+        onChanged: (v) => setState(() {
+          d.pen = v;
+          refit();
+        }),
+      ),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final s in sections)
+            () {
+              final value =
+                  '${cores(d.poles, d.pen)}×$s${aluminium ? ' Al' : ''}';
+              return ChoiceChip(
+                label: Text(value),
+                selected: cable.text == value,
+                onSelected: (_) => setState(() => cable.text = value),
+              );
+            }(),
+          FilterChip(
+            label: const Text('aluminium'),
+            selected: aluminium,
+            onSelected: (v) => setState(() {
+              aluminium = v;
+              final plain = cable.text.replaceFirst(RegExp(r' Al$'), '');
+              if (plain.isNotEmpty) cable.text = v ? '$plain Al' : plain;
+            }),
+          ),
+        ],
+      ),
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: TextField(
+          controller: cable,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            labelText: 'Przewód (z listy lub wpisz)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+      ),
+      if (d.kind == 'rcbo' && d.pen ||
+          d.kind == 'mcb' && d.pen && d.rcdId != null)
+        Text(
+          'RCD przed przewodem PEN: sprawdź układ instalacji.',
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+    ],
+  );
+
   void save(bool next) {
     d.amps = parseNumber(amps.text);
+    d
+      ..maker = maker.text.trim()
+      ..model = model.text.trim()
+      ..cable = d.isCircuit ? cable.text.trim() : ''
+      ..pen = d.isCircuit && d.pen
+      ..spdClass = d.kind == 'spd' ? d.spdClass : '';
     // typu RCD nie zgadujemy: od niego zależy ocena pomiaru
     if (d.hasRcd && (d.rcdMa == null || d.rcdType.isEmpty)) {
       setState(() => error = 'Wybierz prąd różnicowy i typ RCD.');
@@ -106,7 +211,11 @@ class _DeviceEditorState extends State<DeviceEditor> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  chips('', deviceKinds, d.kind, (v) => d.kind = v),
+                  chips('', deviceKinds, d.kind, (v) {
+                    // model poprzedniego wyłącznika nie pasuje do innego rodzaju
+                    if (widget.isNew && v != d.kind) model.clear();
+                    d.kind = v;
+                  }),
                   text(
                     d.isCircuit ? 'Nazwa obwodu' : 'Opis',
                     d.name,
@@ -147,8 +256,30 @@ class _DeviceEditorState extends State<DeviceEditor> {
                     'Bieguny',
                     {1: '1P', 2: '2P', 3: '3P', 4: '4P'},
                     d.poles,
-                    (v) => d.poles = v,
+                    (v) {
+                      d.poles = v;
+                      refit();
+                    },
                   ),
+                  suggested('Producent', maker, {
+                    for (final x in widget.board.devices)
+                      if (x.maker.isNotEmpty) x.maker,
+                    ...makers,
+                  }),
+                  suggested('Model, np. CLS6 albo S301', model, {
+                    for (final x in widget.board.devices)
+                      if (x.kind == d.kind &&
+                          x.maker == maker.text.trim() &&
+                          x.model.isNotEmpty)
+                        x.model,
+                  }),
+                  if (d.kind == 'spd')
+                    chips(
+                      'Klasa',
+                      spdClasses,
+                      d.spdClass,
+                      (v) => d.spdClass = v,
+                    ),
                   if (d.hasRcd) ...[
                     chips<int?>(
                       'IΔn',
@@ -176,8 +307,7 @@ class _DeviceEditorState extends State<DeviceEditor> {
                       d.rcdId,
                       (v) => d.rcdId = v,
                     ),
-                  if (d.isCircuit)
-                    text('Przewód, np. 3×2,5', d.cable, (v) => d.cable = v),
+                  if (d.isCircuit) wiring(),
                   text('Uwagi', d.note, (v) => d.note = v),
                 ],
               ),

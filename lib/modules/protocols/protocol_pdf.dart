@@ -306,11 +306,14 @@ Future<Uint8List> _render({
     pw.SizedBox(height: 12),
     mark(isoTitle),
     bar(isoTitle, size: 9),
-    for (final phases in [1, 3])
-      if (all.any((r) => r.c.phases == phases))
+    // obwody z PEN mają inne pary żył, więc osobną tabelę
+    for (final (phases, pen) in [(1, false), (1, true), (3, false), (3, true)])
+      if (all.any((r) => r.c.phases == phases && r.c.pen == pen))
         ...() {
-          final group = all.where((r) => r.c.phases == phases).toList();
-          final pairs = isolationPairs(phases, net);
+          final group = all
+              .where((r) => r.c.phases == phases && r.c.pen == pen)
+              .toList();
+          final pairs = isolationPairs(phases, net, pen: pen);
           // pojedyncza wartość z protokołów sprzed wersji 0.6
           final single = group.any((r) => r.c.iso.isEmpty && r.c.riso != null);
           return byRoom(

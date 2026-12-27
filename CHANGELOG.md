@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.11.1
+- aparat w rozdzielnicy: producent i model
+- klasa ogranicznika przepięć (T1, T2, T3 / B, C, D)
+- przewód wybierany z listy zależnej od liczby biegunów, także aluminium
+- stare instalacje bez osobnego PE (PEN): w rozdzielnicy, w obwodzie i w PDF protokołu
+
 ## 0.11.0
 - rozdzielnice klienta: rzędy, aparaty, RCD z typem, przypisanie obwodów, zdjęcia
 - protokół może wczytać obwody z rozdzielnicy

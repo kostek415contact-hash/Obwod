@@ -76,7 +76,7 @@ class _CircuitEditorState extends State<CircuitEditor> {
   int filled = 0;
 
   Widget insulation() {
-    final pairs = isolationPairs(c.phases, widget.protocol.network);
+    final pairs = isolationPairs(c.phases, widget.protocol.network, pen: c.pen);
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Column(
@@ -207,6 +207,13 @@ class _CircuitEditorState extends State<CircuitEditor> {
                     c.testVoltage,
                     (v) => c.testVoltage = v,
                   ),
+                  if (widget.protocol.network != 'TN-C')
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Bez osobnego PE (przewód PEN)'),
+                      value: c.pen,
+                      onChanged: (v) => setState(() => c.pen = v),
+                    ),
                   insulation(),
                   number('Ciągłość PE [Ω]', c.pe, (v) => c.pe = v),
                   chips<int?>(

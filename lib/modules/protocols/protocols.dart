@@ -31,9 +31,9 @@ enum Verdict {
 }
 
 /// Pary żył do pomiaru izolacji. W TN-C przewód N i PE to jeden PEN.
-List<String> isolationPairs(int phases, String network) {
+List<String> isolationPairs(int phases, String network, {bool pen = false}) {
   final lines = phases == 3 ? ['L1', 'L2', 'L3'] : ['L'];
-  final pen = network == 'TN-C';
+  if (network == 'TN-C') pen = true;
   return [
     if (phases == 3) ...['L1-L2', 'L1-L3', 'L2-L3'],
     for (final l in lines) '$l-${pen ? 'PEN' : 'N'}',
@@ -64,6 +64,7 @@ class Circuit {
     this.rcdType = 'AC',
     this.rcdButton = true,
     this.selective = false,
+    this.pen = false,
     this.rcdTime,
     this.rcdTrip,
     this.touch,
@@ -84,6 +85,9 @@ class Circuit {
   final Map<String, String> iso;
   int? rcdMa;
   bool selective, rcdButton;
+
+  /// Stara instalacja: wspólny przewód PEN zamiast osobnych N i PE.
+  bool pen;
 
   bool get hasRcd => rcdMa != null;
 
@@ -111,6 +115,7 @@ class Circuit {
     'rcdType': rcdType,
     'rcdButton': rcdButton,
     'selective': selective,
+    'pen': pen,
     'rcdTime': rcdTime,
     'rcdTrip': rcdTrip,
     'touch': touch,
@@ -139,6 +144,7 @@ class Circuit {
       rcdType: s('rcdType', 'AC'),
       rcdButton: j['rcdButton'] as bool? ?? true,
       selective: j['selective'] as bool? ?? false,
+      pen: j['pen'] as bool? ?? false,
       rcdTime: n('rcdTime'),
       rcdTrip: n('rcdTrip'),
       touch: n('touch'),
@@ -194,7 +200,7 @@ Assessment assess(
     problems.add('Zs za duża');
   }
 
-  final pairs = isolationPairs(c.phases, network);
+  final pairs = isolationPairs(c.phases, network, pen: c.pen);
   final values = [for (final p in pairs) parseInsulation(c.iso[p] ?? '')];
   final entered = [...values.nonNulls, if (c.iso.isEmpty) ?c.riso];
   var insulation = Verdict.ok;

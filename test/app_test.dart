@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/database.dart';
 import 'package:obwod/main.dart';
+import 'package:obwod/modules/protocols/protocols.dart';
+import 'package:obwod/modules/boards/boards.dart';
 import 'package:obwod/modules/quotes/quotes.dart';
 import 'package:obwod/modules/shopping/shopping.dart';
 import 'package:obwod/modules/pricelist/markup.dart';
@@ -336,6 +338,29 @@ void main() {
     );
     expect(board.circuits({circuit.id}), isEmpty);
     expect(t.takeException(), isNull);
+  });
+
+  test('przewód od biegunów i stara instalacja z PEN', () {
+    expect(fitCable('3×2,5', 3, false), '5×2,5');
+    expect(fitCable('5×4 Al', 1, true), '2×4 Al');
+    expect(fitCable('YDYp własny', 3, false), 'YDYp własny');
+    final old = Device(maker: 'Fael', model: 'S191', pen: true, cable: '2×2,5');
+    final board = Board(
+      clientId: 'x',
+      name: 'RG',
+      devices: [
+        Device(id: 'r', kind: 'rcd'),
+        old,
+      ],
+    );
+    final next = board.next(0);
+    expect((next.maker, next.pen, next.rcdId), ('Fael', true, null));
+    final circuit = board.circuits({}).single;
+    expect((circuit.breaker, circuit.pen), ('Fael S191', true));
+    expect(isolationPairs(1, 'TN-C-S', pen: circuit.pen), ['L-PEN']);
+    expect(isolationPairs(1, 'TN-C-S'), ['L-N', 'L-PE', 'N-PE']);
+    final spd = Device(kind: 'spd', poles: 4, spdClass: 'T1+T2');
+    expect(Device.fromJson(spd.toJson()).spec, '4P · klasa T1+T2 (B+C)');
   });
 
   testWidgets('ekran synchronizacji, ekran 360', (t) async {
