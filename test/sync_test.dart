@@ -7,6 +7,7 @@ import 'package:obwod/core/database.dart';
 import 'package:obwod/modules/clients/clients.dart';
 import 'package:obwod/modules/pricelist/pricelist.dart';
 import 'package:obwod/modules/quotes/quotes.dart';
+import 'package:obwod/modules/protocols/protocols.dart';
 import 'package:obwod/modules/sync/api.dart';
 import 'package:obwod/modules/sync/auto_sync.dart';
 import 'package:obwod/modules/sync/sync.dart';
@@ -158,6 +159,14 @@ void main() {
     await a.sync.run();
     await b.sync.run();
     expect(b.quotes.all(), isEmpty);
+
+    // protokół pracownika dociera do właściciela
+    w.protocols.save(
+      Protocol(title: 'Pomiary', circuits: [Circuit(amps: 16, zs: 1.1)]),
+    );
+    expect((await w.sync.run())!.sent, 1);
+    await a.sync.run();
+    expect(a.protocols.all().single.circuits.single.zs, 1.1);
 
     // masowe usunięcie czeka na potwierdzenie, z obu stron
     final many = [for (var i = 0; i < deleteLimit; i++) Client(name: 'K$i')];

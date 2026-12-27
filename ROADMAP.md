@@ -17,6 +17,8 @@
 - [x] logowanie i role wymuszane na serwerze
 - [x] pracownicy i uprawnienia zarządzane w programie
 - [x] synchronizacja telefonu i PC, odkładanie zmian przy konflikcie
+- [x] automatyczna synchronizacja z zabezpieczeniami
+- [x] przywracanie kopii bazy
 - [ ] pracownik widzi tylko przydzielone zlecenia
 - [ ] wycena pracownika jako szkic do zatwierdzenia, bez rabatu
 
@@ -39,5 +41,5 @@
 
 ## 0.6: kalkulatory i pomiary
 - [ ] spadek napięcia, dobór przekroju i zabezpieczeń (z testami)
-- [ ] protokoły pomiarów (wpisywane ręcznie, ocena według jawnych reguł)
+- [x] protokoły pomiarów (wpisywane ręcznie, ocena według jawnych reguł)
 - [ ] import danych z Sonel MPI-520

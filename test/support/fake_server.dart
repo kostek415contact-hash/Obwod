@@ -166,6 +166,7 @@ class FakeServer {
           (kind == 'client' ||
               kind == 'quote' ||
               kind == 'photo' ||
+              kind == 'protocol' ||
               (kind == 'item' && u['can_prices'] == true)) &&
           (deleted == false || u['can_delete'] == true));
 

@@ -6,6 +6,7 @@ import 'core/app.dart';
 import 'core/database.dart';
 import 'modules/clients/clients_screen.dart';
 import 'modules/pricelist/pricelist_screen.dart';
+import 'modules/protocols/protocols_screen.dart';
 import 'modules/quotes/quotes_screen.dart';
 import 'modules/settings/settings_screen.dart';
 import 'modules/sync/auto_sync.dart';
@@ -41,6 +42,11 @@ final modules =
         label: 'Wyceny',
         icon: Icons.request_quote_outlined,
         screen: QuotesScreen.new,
+      ),
+      (
+        label: 'Protokoły',
+        icon: Icons.fact_check_outlined,
+        screen: ProtocolsScreen.new,
       ),
       (label: 'Klienci', icon: Icons.people_outline, screen: ClientsScreen.new),
       (label: 'Cennik', icon: Icons.list_alt, screen: PriceListScreen.new),

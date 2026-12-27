@@ -61,6 +61,11 @@ Zapisana wycena zachowuje swoje ceny, nawet gdy zmienisz cennik.
 i rób zdjęcia jedno po drugim, cofnięcie w aparacie kończy serię. Zdjęcia trafiają
 na serwer przy synchronizacji. Bez serwera są tylko na tym urządzeniu.
 
+## Protokoły pomiarów
+Wyniki wpisujesz ręcznie, program ocenia je według kryteriów wydrukowanych na
+PDF (pętla zwarcia, izolacja, RCD). Ocenę zawsze sprawdź sam: program nie
+zastępuje osoby z uprawnieniami.
+
 ## Synchronizacja
 Po zalogowaniu program sam wysyła zmiany kilka sekund po edycji i co 2 minuty
 pobiera cudze. Stan pokazuje pasek na dole. Gdy 10 lub więcej rekordów ma zostać
@@ -70,10 +75,9 @@ robi raz dziennie kopię bazy i trzyma 7 ostatnich (folder `kopie` obok bazy).
 ## Kopia zapasowa
 **Ustawienia → Zrób kopię zapasową bazy.** Na telefonie wyślij ją poza telefon.
 
-Przywrócenie na Linuksie: zamknij program i skopiuj kopię jako
-`~/.local/share/pl.obwod.obwod/obwod.db`. Usuń też pliki `obwod.db-journal`,
-`obwod.db-wal` i `obwod.db-shm`, jeśli są.
-Na telefonie ta wersja nie ma jeszcze przywracania.
+**Ustawienia → Przywróć kopię** działa na telefonie i komputerze. Po
+przywróceniu przy różnicach z serwerem wygrywa serwer, a wersję z kopii
+znajdziesz w „Odłożonych zmianach” na ekranie synchronizacji.
 
 ## Klucz podpisu Androida
 Bez niego telefon **nie aktualizuje się sam**. Klucz tworzy się raz, na komputerze,

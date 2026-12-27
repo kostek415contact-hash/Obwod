@@ -57,7 +57,7 @@ void main() {
         addTearDown(t.view.reset);
         final app = AppData(openDatabase(null), '.');
         await t.pumpWidget(ObwodApp(app));
-        for (final label in ['Cennik', 'Ustawienia', 'Klienci']) {
+        for (final label in ['Cennik', 'Ustawienia', 'Protokoły', 'Klienci']) {
           await t.tap(find.text(label).last);
           await t.pumpAndSettle();
           expect(t.takeException(), isNull);
@@ -129,4 +129,34 @@ void main() {
     expect(find.text('Pomieszczenie'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
+
+  for (final size in [const Size(360, 700), const Size(1100, 800)]) {
+    testWidgets('protokół z obwodem, ekran ${size.width.toInt()}', (t) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final app = AppData(openDatabase(null), '.');
+      await t.pumpWidget(ObwodApp(app));
+      await t.tap(find.text('Protokoły').last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Nowy protokół'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Obwód'));
+      await t.pumpAndSettle();
+      for (final (label, value) in [
+        ('Pętla zwarcia Zs [Ω]', '1,2'),
+        ('Izolacja Riso [MΩ]', '500'),
+      ]) {
+        final field = find.byKey(ValueKey(label));
+        await t.ensureVisible(field);
+        await t.enterText(field, value);
+      }
+      await t.pump();
+      expect(find.text('Ocena: pozytywna'), findsOneWidget);
+      await t.tap(find.text('Zapisz'));
+      await t.pumpAndSettle();
+      expect(app.protocols.all().single.circuits.single.zs, 1.2);
+      expect(t.takeException(), isNull);
+    });
+  }
 }

@@ -27,6 +27,62 @@ void backupDatabase(Database db, String path) {
   copy.close();
 }
 
+const _restored = [
+  'clients',
+  'items',
+  'quotes',
+  'quote_lines',
+  'photos',
+  'protocols',
+  'conflicts',
+];
+
+/// Zastępuje dane zawartością kopii. Logowanie zostaje, a stan synchronizacji
+/// jest zerowany: przy różnicach wygra serwer, a wersja z kopii trafi do
+/// odłożonych zmian, więc stara kopia niczego na serwerze nie nadpisze.
+void restoreDatabase(Database db, String backup, String workDirectory) {
+  // pracujemy na kopii pliku, oryginału nie ruszamy
+  final temp = '$workDirectory/przywracanie.db';
+  File(backup).copySync(temp);
+  try {
+    final check = sqlite3.open(temp);
+    final bool ours;
+    try {
+      ours = check
+          .select("SELECT 1 FROM sqlite_master WHERE name='quote_lines'")
+          .isNotEmpty;
+    } finally {
+      check.close();
+    }
+    if (!ours) throw const FormatException('To nie jest kopia programu Obwód.');
+    openDatabase(temp).close(); // starsza kopia dostaje nowe tabele
+    backupDatabase(db, '$workDirectory/przed-przywroceniem.db');
+    db.execute('ATTACH DATABASE ? AS kopia', [temp]);
+    try {
+      db.execute('BEGIN');
+      for (final t in _restored) {
+        db.execute('DELETE FROM main.$t');
+        db.execute('INSERT INTO main.$t SELECT * FROM kopia.$t');
+      }
+      db.execute("DELETE FROM main.settings WHERE key NOT LIKE 'sync.%'");
+      db.execute(
+        "INSERT INTO main.settings SELECT * FROM kopia.settings WHERE key NOT LIKE 'sync.%'",
+      );
+      db.execute('DELETE FROM main.sync_state');
+      db.execute("DELETE FROM main.settings WHERE key='sync.cursor'");
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    } finally {
+      db.execute('DETACH DATABASE kopia');
+    }
+  } finally {
+    final file = File(temp);
+    if (file.existsSync()) file.deleteSync();
+  }
+}
+
 /// Migracje: nowe wersje tylko DOPISUJĄ kolejne wpisy.
 const _migrations = <List<String>>[
   [
@@ -44,6 +100,10 @@ const _migrations = <List<String>>[
     'CREATE TABLE photos(id TEXT PRIMARY KEY, client_id TEXT NOT NULL, room TEXT NOT NULL, note TEXT NOT NULL, ext TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)',
     'CREATE TABLE photo_uploads(id TEXT PRIMARY KEY)',
     // starsza wersja pomijała nieznane rodzaje: pobierz wszystko jeszcze raz
+    "DELETE FROM settings WHERE key='sync.cursor'",
+  ],
+  [
+    'CREATE TABLE protocols(id TEXT PRIMARY KEY, client_id TEXT, title TEXT NOT NULL, created_at INTEGER NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)',
     "DELETE FROM settings WHERE key='sync.cursor'",
   ],
 ];

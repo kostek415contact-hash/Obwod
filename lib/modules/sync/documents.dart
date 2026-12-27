@@ -4,6 +4,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../../core/database.dart';
 import '../photos/photos.dart';
+import '../protocols/protocols.dart';
 import '../settings/settings.dart';
 
 /// Rekord w postaci wysyłanej na serwer. Wycena zawiera swoje pozycje,
@@ -27,7 +28,7 @@ class Doc {
   bool same(Doc? other) => other != null && other.canonical == canonical;
 }
 
-const kinds = ['client', 'item', 'quote', 'photo', 'company'];
+const kinds = ['client', 'item', 'quote', 'protocol', 'photo', 'company'];
 
 const _columns = {
   'client': ('clients', ['name', 'phone', 'address']),
@@ -43,6 +44,7 @@ const _columns = {
       'discount_amount',
     ],
   ),
+  'protocol': ('protocols', ['client_id', 'title', 'created_at', 'data']),
 };
 const _photo = ('photos', ['client_id', 'room', 'note', 'ext', 'created_at']);
 const _line = ['id', 'kind', 'name', 'unit', 'price', 'qty'];
@@ -98,6 +100,14 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
     if (!['labor', 'material'].contains(d['kind'])) {
       throw const FormatException('item');
     }
+  }
+  if (kind == 'protocol') {
+    // uszkodzony zapis obwodów nie może wejść do bazy
+    final data = jsonDecode(d['data'] as String) as Map<String, dynamic>;
+    for (final c in data['circuits'] as List) {
+      Circuit.fromJson(c as Map<String, dynamic>);
+    }
+    (d['title'] as String, d['created_at'] as int);
   }
   db.execute(
     'INSERT OR REPLACE INTO $table(id,${columns.join(',')},updated_at,deleted) '

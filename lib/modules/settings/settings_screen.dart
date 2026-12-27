@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
@@ -7,6 +8,7 @@ import '../../core/app.dart';
 import '../../core/database.dart';
 import '../../core/files.dart';
 import '../../core/version.dart';
+import '../../core/widgets.dart';
 import '../sync/sync_screen.dart';
 import '../updates/update_dialog.dart';
 import 'settings.dart';
@@ -25,6 +27,59 @@ class SettingsScreen extends StatelessWidget {
     copy.deleteSync();
     if (context.mounted) {
       await deliverFile(context, name, bytes, 'application/octet-stream');
+    }
+  }
+
+  Future<void> restore(BuildContext context) async {
+    final automatic = app.sync.backupFiles();
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: const Text('Przywróć kopię'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(c, ''),
+            child: const Text('Wybierz plik…'),
+          ),
+          for (final f in automatic)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(c, f.path),
+              child: Text(
+                'Automatyczna: ${p.basenameWithoutExtension(f.path)}',
+              ),
+            ),
+        ],
+      ),
+    );
+    if (picked == null) return;
+    final path = picked.isEmpty ? (await openFile())?.path : picked;
+    if (path == null || !context.mounted) return;
+    if (!await confirm(
+      context,
+      'Zastąpić dane na tym urządzeniu zawartością kopii? Obecny stan '
+      'zostanie zapisany obok bazy jako przed-przywroceniem.db.',
+    )) {
+      return;
+    }
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      restoreDatabase(app.db, path, app.directory);
+      app.theme.value =
+          ThemeMode.values.asNameMap()[app.settings.get('theme')] ??
+          ThemeMode.system;
+      app.revision.value++;
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Przywrócono kopię.')),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Nie udało się przywrócić: ${e is FormatException ? e.message : e}',
+          ),
+        ),
+      );
     }
   }
 
@@ -54,6 +109,12 @@ class SettingsScreen extends StatelessWidget {
           label: const Text('Zrób kopię zapasową bazy'),
         ),
         const Text('Kopia nie zawiera zdjęć: kopię zdjęć daje serwer.'),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => restore(context),
+          icon: const Icon(Icons.restore),
+          label: const Text('Przywróć kopię'),
+        ),
         const SizedBox(height: 8),
         ListTile(
           contentPadding: EdgeInsets.zero,

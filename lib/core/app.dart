@@ -4,6 +4,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../modules/clients/clients.dart';
 import '../modules/photos/photos.dart';
 import '../modules/pricelist/pricelist.dart';
+import '../modules/protocols/protocols.dart';
 import '../modules/quotes/quotes.dart';
 import '../modules/settings/settings.dart';
 import '../modules/sync/api.dart';
@@ -14,6 +15,7 @@ class AppData {
     : clients = ClientRepo(db),
       prices = PriceRepo(db),
       quotes = QuoteRepo(db),
+      protocols = ProtocolRepo(db),
       settings = SettingsRepo(db),
       photos = PhotoRepo(db, directory),
       sync = Sync(db, directory) {
@@ -33,6 +35,7 @@ class AppData {
   final ClientRepo clients;
   final PriceRepo prices;
   final QuoteRepo quotes;
+  final ProtocolRepo protocols;
   final SettingsRepo settings;
   final PhotoRepo photos;
   final Sync sync;

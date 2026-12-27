@@ -4,7 +4,7 @@
 set -eu
 DIR=${PB_DIR:-/opt/pocketbase}
 DATA=${PB_DATA:-$DIR/pb_data}
-MIGRATIONS="1798000000_obwod.js 1798400000_users.js 1798500000_photos.js"
+MIGRATIONS="1798000000_obwod.js 1798400000_users.js 1798500000_photos.js 1798600000_protocols.js"
 SOURCE=${MIGRATION_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/server/pb_migrations}
 # konto techniczne tylko dla tego skryptu: hasło losowane i nigdzie nie zapisywane
 ADMIN=skrypt@obwod.local

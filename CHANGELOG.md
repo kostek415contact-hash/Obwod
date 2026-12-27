@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.5.0
+- protokoły pomiarów: obwody, ocena pętli zwarcia, izolacji i RCD, PDF
+- przywracanie kopii bazy na telefonie i komputerze
+- pracownicy mogą zapisywać protokoły po aktualizacji serwera
+
 ## 0.4.0
 - synchronizacja po każdej zmianie, z paskiem stanu i wyłącznikiem
 - 10 lub więcej usunięć naraz czeka na potwierdzenie

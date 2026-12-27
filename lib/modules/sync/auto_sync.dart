@@ -3,7 +3,14 @@ import 'dart:async';
 import '../../core/app.dart';
 
 /// Tabele, których zmiana oznacza coś do wysłania.
-const _watched = {'clients', 'items', 'quotes', 'quote_lines', 'photos'};
+const _watched = {
+  'clients',
+  'items',
+  'quotes',
+  'quote_lines',
+  'protocols',
+  'photos',
+};
 
 /// Synchronizacja po każdej zmianie i co pewien czas.
 class AutoSync {
