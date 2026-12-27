@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/app.dart';
 import '../../core/files.dart';
 import '../../core/widgets.dart';
+import '../clients/client_picker.dart';
 import '../sync/presence.dart';
 import 'circuit_editor.dart';
 import 'protocol_files.dart';
@@ -124,6 +125,17 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
     );
   }
 
+  Future<void> chooseClient() async {
+    final choice = await pickClient(
+      context,
+      widget.app,
+      allowNone: p.clientId != null,
+    );
+    if (choice != null && mounted) {
+      change(() => p.clientId = choice.client?.id);
+    }
+  }
+
   Future<void> remove() async {
     if (!await confirm(context, 'Usunąć ten protokół?') || !mounted) return;
     widget.app.protocols.delete(p.id);
@@ -132,7 +144,6 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final clients = widget.app.clients.all();
     return Scaffold(
       appBar: AppBar(
         title: const Text('Protokół'),
@@ -159,23 +170,13 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
         ListView(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 88),
           children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: DropdownButtonFormField<String>(
-                isExpanded: true,
-                initialValue: clients.any((c) => c.id == p.clientId)
-                    ? p.clientId
-                    : null,
-                decoration: const InputDecoration(
-                  labelText: 'Klient',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  for (final c in clients)
-                    DropdownMenuItem(value: c.id, child: Text(c.name)),
-                ],
-                onChanged: (v) => change(() => p.clientId = v),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.person_outline),
+              title: Text(
+                widget.app.clients.byId(p.clientId)?.name ?? 'Wybierz klienta',
               ),
+              onTap: chooseClient,
             ),
             field('Numer protokołu', p.number, (v) => p.number = v),
             field('Nazwa', p.title, (v) => p.title = v),

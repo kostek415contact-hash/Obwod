@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.10.2
+- wybór klienta z wyszukiwarką w wycenie, protokole i zakupach
+- nowego klienta można dodać przy wyborze, a wybranego odpiąć
+
 ## 0.10.1
 - usuwanie wyceny i protokołu z otwartego dokumentu i z karty klienta
 - wybór z cennika w wycenie podzielony na usługi i materiały

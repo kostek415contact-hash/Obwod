@@ -237,6 +237,52 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('wybór klienta w protokole i wycenie, ekran 360', (t) async {
+    t.view.physicalSize = const Size(360, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = AppData(openDatabase(null), '.');
+    app.clients.save(Client(name: 'Adam'));
+    app.clients.save(Client(name: 'Barbara'));
+    app.quotes.save(Quote(title: 'Kuchnia'));
+    Finder inDialog(Finder f) =>
+        find.descendant(of: find.byType(Dialog), matching: f);
+
+    await t.pumpWidget(ObwodApp(app));
+    await t.tap(find.textContaining('Kuchnia'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Wybierz klienta'));
+    await t.pumpAndSettle();
+    await t.enterText(inDialog(find.byType(TextField)), 'barb');
+    await t.pumpAndSettle();
+    expect(find.text('Adam'), findsNothing);
+    await t.tap(find.text('Barbara'));
+    await t.pumpAndSettle();
+    expect(app.quotes.all().single.clientId, isNotNull);
+    await t.tap(find.text('Barbara'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Bez klienta'));
+    await t.pumpAndSettle();
+    expect(app.quotes.all().single.clientId, isNull);
+    await t.pageBack();
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Protokoły'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Nowy protokół'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Wybierz klienta'));
+    await t.pumpAndSettle();
+    await t.enterText(inDialog(find.byType(TextField)), 'Celina');
+    await t.tap(find.text('Nowy klient'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Zapisz'));
+    await t.pumpAndSettle();
+    final added = app.clients.all().singleWhere((c) => c.name == 'Celina');
+    expect(app.protocols.all().single.clientId, added.id);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('ekran synchronizacji, ekran 360', (t) async {
     t.view.physicalSize = const Size(360, 800);
     t.view.devicePixelRatio = 1;

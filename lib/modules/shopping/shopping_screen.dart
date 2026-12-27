@@ -5,7 +5,7 @@ import '../../core/app.dart';
 import '../../core/money.dart';
 import '../../core/units.dart';
 import '../../core/widgets.dart';
-import '../clients/clients.dart';
+import '../clients/client_picker.dart';
 import '../pricelist/pricelist.dart';
 import 'shopping.dart';
 
@@ -28,25 +28,8 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
       id == null ? 'Ogólna' : widget.app.clients.byId(id)?.name ?? 'Klient';
   void change(VoidCallback f) => setState(f);
 
-  Future<void> pickClient() async {
-    final picked = await showDialog<Client>(
-      context: context,
-      builder: (c) => SimpleDialog(
-        title: const Text('Lista dla klienta'),
-        children: [
-          if (widget.app.clients.all().isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 24),
-              child: Text('Najpierw dodaj klienta w zakładce Klienci.'),
-            ),
-          for (final k in widget.app.clients.all())
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(c, k),
-              child: Text(k.name),
-            ),
-        ],
-      ),
-    );
+  Future<void> chooseClient() async {
+    final picked = (await pickClient(context, widget.app))?.client;
     if (picked != null && mounted) change(() => client = picked.id);
   }
 
@@ -234,7 +217,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                 ActionChip(
                   avatar: const Icon(Icons.add),
                   label: const Text('Klient'),
-                  onPressed: pickClient,
+                  onPressed: chooseClient,
                 ),
               ],
             ),

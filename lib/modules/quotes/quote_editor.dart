@@ -5,8 +5,7 @@ import '../../core/app.dart';
 import '../../core/files.dart';
 import '../../core/money.dart';
 import '../../core/widgets.dart';
-import '../clients/clients.dart';
-import '../clients/clients_screen.dart';
+import '../clients/client_picker.dart';
 import '../photos/photos_screen.dart';
 import '../pricelist/pricelist.dart';
 import '../sync/presence.dart';
@@ -43,29 +42,15 @@ class _QuoteEditorState extends State<QuoteEditor> {
     widget.app.quotes.save(q);
   }
 
-  Future<void> pickClient() async {
-    final picked = await showDialog<Client>(
-      context: context,
-      builder: (c) => SimpleDialog(
-        title: const Text('Klient'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(c, Client(id: '')),
-            child: const Text('+ Nowy klient'),
-          ),
-          for (final client in widget.app.clients.all())
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(c, client),
-              child: Text(client.name),
-            ),
-        ],
-      ),
+  Future<void> chooseClient() async {
+    final choice = await pickClient(
+      context,
+      widget.app,
+      allowNone: q.clientId != null,
     );
-    if (picked == null || !mounted) return;
-    final client = picked.id.isEmpty
-        ? await editClient(context, widget.app, Client())
-        : picked;
-    if (client != null && mounted) change(() => q.clientId = client.id);
+    if (choice != null && mounted) {
+      change(() => q.clientId = choice.client?.id);
+    }
   }
 
   Future<void> addItems() async {
@@ -353,7 +338,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
                 ListTile(
                   leading: const Icon(Icons.person_outline),
                   title: Text(client?.name ?? 'Wybierz klienta'),
-                  onTap: pickClient,
+                  onTap: chooseClient,
                 ),
                 TextFormField(
                   initialValue: q.title,
