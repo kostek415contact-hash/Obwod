@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/app.dart';
 import '../../core/money.dart';
+import '../../core/theme.dart';
 import '../../core/ui.dart';
+import '../account/account.dart';
 import '../clients/client_picker.dart';
 import '../clients/client_screen.dart';
 import '../clients/contact.dart';
@@ -113,6 +115,43 @@ class _TodayScreenState extends State<TodayScreen> {
         ),
         onTap: onTap,
       );
+
+  /// Na telefonie konto i baza są tutaj, na komputerze w menu z boku.
+  List<Widget> account() => [
+    Row(
+      children: [
+        Expanded(
+          child: AccountTile('Konto', accountLabel(app), () async {
+            await showAccountSheet(context, app);
+            refresh();
+          }),
+        ),
+        if (app.databases case final databases?) ...[
+          const SizedBox(width: 8),
+          Expanded(
+            child: AccountTile('Baza', databases.active.name, () async {
+              await showAccountSheet(context, app);
+              refresh();
+            }),
+          ),
+        ],
+      ],
+    ),
+    ValueListenableBuilder(
+      valueListenable: app.syncStatus,
+      builder: (context, status, _) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Text(
+          !app.sync.loggedIn
+              ? 'Dane tylko na tym urządzeniu'
+              : status.isEmpty
+              ? 'Zalogowano'
+              : status,
+          style: TextStyle(fontSize: 12, color: Palette.of(context).muted),
+        ),
+      ),
+    ),
+  ];
 
   List<Widget> jobs() {
     final today = dayStart(DateTime.now());
@@ -235,6 +274,7 @@ class _TodayScreenState extends State<TodayScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 800;
     final now = DateTime.now();
     final viewer = app.sync.role == 'viewer';
     final actions = [
@@ -289,7 +329,12 @@ class _TodayScreenState extends State<TodayScreen> {
             return Narrow(
               child: ListView(
                 padding: const EdgeInsets.all(12),
-                children: [...jobs(), ...actions, ...pending()],
+                children: [
+                  if (phone) ...account(),
+                  ...jobs(),
+                  ...actions,
+                  ...pending(),
+                ],
               ),
             );
           }

@@ -12,6 +12,17 @@ class ProtocolFiles {
   Directory get _attachments => Directory(p.join(directory, 'zalaczniki'));
   File get logo => File(p.join(directory, 'logo'));
 
+  /// Skan świadectwa kwalifikacji: litera E albo D.
+  File scan(String letter) =>
+      File(p.join(directory, 'swiadectwo-${letter.toLowerCase()}'));
+
+  Future<void> setScan(String letter, List<int> bytes) async {
+    if (!isImage(bytes)) {
+      throw const FormatException('Wybierz zdjęcie JPG lub PNG.');
+    }
+    await scan(letter).writeAsBytes(bytes);
+  }
+
   static bool isImage(List<int> b) =>
       b.length > 8 &&
       ((b[0] == 0xFF && b[1] == 0xD8) || (b[0] == 0x89 && b[1] == 0x50));
@@ -42,6 +53,9 @@ class ProtocolFiles {
       logo.existsSync() ? logo.readAsBytes() : null;
 
   Future<List<(String, Uint8List)>> read() async => [
+    for (final letter in ['E', 'D'])
+      if (scan(letter).existsSync())
+        ('Świadectwo kwalifikacji $letter', await scan(letter).readAsBytes()),
     for (final f in list())
       (p.basenameWithoutExtension(f.path), await f.readAsBytes()),
   ];

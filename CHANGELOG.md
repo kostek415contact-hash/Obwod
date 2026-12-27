@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.23.0
+- ustawienia uporządkowane: Firma, Wygląd, Kopia zapasowa i Program (na komputerze w dwóch kolumnach)
+- „Dane do protokołów” w Protokołach: wykonujący pomiary (E) i sprawdzający (D) ze skanami świadectw, logo i załączniki
+- logo także na PDF wyceny
+- konto i wybór bazy na ekranie Dziś, a na komputerze na dole menu
+- przy pierwszym uruchomieniu logowanie do serwera (albo praca bez serwera)
+- nowy wygląd wszystkich wyskakujących okien, na telefonie wysuwają się od dołu
+
 ## 0.22.0
 - nowy wygląd: sześć motywów (Warsztat, Noc, Słońce, Czarny OLED, Miedź, Las), duże przyciski, większy tekst, zwarta lista
 - ekran „Dziś”: następne zlecenie, szybkie działania i sprawy do załatwienia

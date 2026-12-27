@@ -54,17 +54,17 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Obwo
 
 Powstanie drugi, pusty katalog danych (`pb_data_test`) na porcie **8091**. Serwer i program
 PocketBase są te same, a dane i konta osobne, więc próby nie ruszają głównych danych. W programie
-włącz bazę testową (**Ustawienia → Bazy danych**), wpisz adres z portem 8091 i utwórz pierwsze konto (skrypt też o nie zapyta, możesz pominąć Enterem).
+włącz bazę testową (**Konto lub Baza → Zarządzaj bazami**), wpisz adres z portem 8091 i utwórz pierwsze konto (skrypt też o nie zapyta, możesz pominąć Enterem).
 
 Usunięcie danych testowych:
 `systemctl disable --now pocketbase-test && rm -rf /opt/pocketbase/pb_data_test`.
 
 ## Krok 3. Załóż konto w programie
 
-**Ustawienia → Synchronizacja z serwerem**, wpisz adres kontenera z portem (przy instalacji
+**Konto** (na telefonie na ekranie Dziś, na komputerze na dole menu), wpisz adres kontenera z portem (przy instalacji
 jak wyżej `:8080`), naciśnij **Utwórz pierwsze konto właściciela**, podaj e-mail i hasło
 (minimum 8 znaków). To działa tylko, dopóki na serwerze nie ma żadnego konta. Konta pracowników
-dodasz potem w **Ustawienia → Synchronizacja → Pracownicy i uprawnienia**. Na kolejnych
+dodasz potem w **Konto → Synchronizacja i wylogowanie → Pracownicy i uprawnienia**. Na kolejnych
 urządzeniach po prostu się zaloguj.
 
 ![Ekran logowania w programie](img/logowanie.png)

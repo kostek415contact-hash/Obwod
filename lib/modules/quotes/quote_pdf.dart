@@ -16,6 +16,7 @@ Future<Uint8List> buildQuotePdf({
   required String Function(String) setting,
   required ByteData regular,
   required ByteData bold,
+  Uint8List? logo,
 }) async {
   final doc = pw.Document(
     theme: pw.ThemeData.withFont(
@@ -77,6 +78,13 @@ Future<Uint8List> buildQuotePdf({
       pageFormat: PdfPageFormat.a4,
       maxPages: 100,
       build: (_) => [
+        if (logo != null)
+          pw.Container(
+            height: 60,
+            alignment: pw.Alignment.centerLeft,
+            margin: const pw.EdgeInsets.only(bottom: 8),
+            child: pw.Image(pw.MemoryImage(logo), fit: pw.BoxFit.contain),
+          ),
         for (final k in ['company', 'address'])
           if (setting(k).isNotEmpty) pw.Text(setting(k)),
         if (setting('nip').isNotEmpty) pw.Text('NIP: ${setting('nip')}'),

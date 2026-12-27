@@ -123,43 +123,40 @@ class _PhotosScreenState extends State<PhotosScreen> {
         if (ph.room.isNotEmpty) ph.room,
       ..._rooms,
     };
-    final room = await showDialog<String>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Pomieszczenie'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final r in rooms)
-                    ActionChip(
-                      label: Text(r),
-                      onPressed: () => Navigator.pop(c, r),
-                    ),
-                ],
-              ),
-              TextField(
-                controller: custom,
-                decoration: const InputDecoration(labelText: 'Inne'),
-                onSubmitted: (v) => Navigator.pop(c, v.trim()),
-              ),
-            ],
-          ),
-        ),
+    final room = await showSheet<String>(
+      context,
+      (c) => SheetFrame(
+        title: 'Pomieszczenie',
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(c),
             child: const Text('Anuluj'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, custom.text.trim()),
-            child: const Text('Dalej'),
-          ),
+          mainButton(c, 'Dalej', () => Navigator.pop(c, custom.text.trim())),
         ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final r in rooms)
+                  ActionChip(
+                    label: Text(r),
+                    onPressed: () => Navigator.pop(c, r),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: custom,
+              decoration: const InputDecoration(labelText: 'Inne'),
+              onSubmitted: (v) => Navigator.pop(c, v.trim()),
+            ),
+          ],
+        ),
       ),
     );
     return room;

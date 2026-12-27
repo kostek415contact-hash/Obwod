@@ -2,22 +2,104 @@ import 'package:flutter/material.dart';
 
 import '../modules/scanner/scanner.dart';
 import 'money.dart';
+import 'theme.dart';
+
+/// Wspólny wygląd wyskakujących okien: na telefonie panel od dołu, na
+/// komputerze okno na środku. Tytuł na górze, duże przyciski na dole.
+Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) {
+  if (MediaQuery.sizeOf(context).width < 600) {
+    return showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (c) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
+        child: builder(c),
+      ),
+    );
+  }
+  return showDialog<T>(
+    context: context,
+    builder: (c) => Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: builder(c),
+      ),
+    ),
+  );
+}
+
+class SheetFrame extends StatelessWidget {
+  const SheetFrame({
+    super.key,
+    this.title,
+    required this.child,
+    required this.actions,
+  });
+  final String? title;
+  final Widget child;
+
+  /// Ostatni przycisk jest głównym i dostaje więcej miejsca.
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              title!,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+          ),
+        Flexible(child: SingleChildScrollView(child: child)),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (final (i, a) in actions.indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                flex: i == actions.length - 1 && actions.length > 1 ? 2 : 1,
+                child: a,
+              ),
+            ],
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+/// Główny przycisk okna.
+Widget mainButton(BuildContext context, String label, VoidCallback onPressed) {
+  final p = Palette.of(context);
+  return FilledButton(
+    style: FilledButton.styleFrom(
+      backgroundColor: p.accent,
+      foregroundColor: p.onAccent,
+    ),
+    onPressed: onPressed,
+    child: Text(label, textAlign: TextAlign.center),
+  );
+}
 
 Future<bool> confirm(BuildContext context, String question) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        content: Text(question),
+    await showSheet<bool>(
+      context,
+      (c) => SheetFrame(
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(c, false),
             child: const Text('Anuluj'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Tak'),
-          ),
+          mainButton(c, 'Tak', () => Navigator.pop(c, true)),
         ],
+        child: Text(question, style: const TextStyle(fontSize: 16)),
       ),
     ) ??
     false;
@@ -33,9 +115,9 @@ Future<List<String>?> askFields(
   Map<int, List<String>> choices = const {},
   Set<int> scanFields = const {},
   void Function(int changed, List<TextEditingController> fields)? onChanged,
-}) => showDialog<List<String>>(
-  context: context,
-  builder: (_) => _FieldsDialog(
+}) => showSheet<List<String>>(
+  context,
+  (_) => _FieldsDialog(
     title,
     fields,
     validate,
@@ -93,9 +175,23 @@ class _FieldsDialogState extends State<_FieldsDialog> {
     }
   }
 
+  String label(int i) => widget.fields.keys.elementAt(i);
+  bool money(int i) => label(i).contains('(zł');
+
+  TextInputType? keyboard(int i) {
+    final l = label(i).toLowerCase();
+    if (widget.lines > 1) return TextInputType.multiline;
+    if (money(i) || l.startsWith('ilość') || l.contains('(%')) {
+      return const TextInputType.numberWithOptions(decimal: true);
+    }
+    if (l.startsWith('telefon')) return TextInputType.phone;
+    if (l.startsWith('e-mail')) return TextInputType.emailAddress;
+    return null;
+  }
+
   InputDecoration decoration(int i) => InputDecoration(
-    labelText: widget.fields.keys.elementAt(i),
-    border: const OutlineInputBorder(),
+    labelText: label(i),
+    suffixText: money(i) ? 'zł' : null,
     suffixIcon: widget.scanFields.contains(i) && canScan
         ? IconButton(
             icon: const Icon(Icons.qr_code_scanner),
@@ -115,6 +211,10 @@ class _FieldsDialogState extends State<_FieldsDialog> {
     controller: controllers[i],
     autofocus: i == 0,
     maxLines: widget.lines,
+    keyboardType: keyboard(i),
+    style: money(i)
+        ? const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)
+        : null,
     onChanged: (_) => widget.onChanged?.call(i, controllers),
     onSubmitted: (_) => submit(),
     decoration: decoration(i),
@@ -135,34 +235,32 @@ class _FieldsDialogState extends State<_FieldsDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    scrollable: true,
-    content: SizedBox(
-      width: 420,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < controllers.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: widget.choices.containsKey(i) ? choice(i) : field(i),
-            ),
-          if (error != null)
-            Text(
-              error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-        ],
-      ),
-    ),
+  Widget build(BuildContext context) => SheetFrame(
+    title: widget.title,
     actions: [
-      TextButton(
+      OutlinedButton(
         onPressed: () => Navigator.pop(context),
         child: const Text('Anuluj'),
       ),
-      FilledButton(onPressed: submit, child: const Text('Zapisz')),
+      mainButton(context, 'Zapisz', submit),
     ],
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 4),
+        for (var i = 0; i < controllers.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: widget.choices.containsKey(i) ? choice(i) : field(i),
+          ),
+        if (error != null)
+          Text(
+            error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+      ],
+    ),
   );
 }
 
@@ -269,16 +367,16 @@ class QtyStepper extends StatelessWidget {
 
 /// Krótkie okno z treścią do przeczytania.
 Future<void> showMessage(BuildContext context, String title, String text) =>
-    showDialog<void>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(title),
-        content: SingleChildScrollView(child: Text(text)),
+    showSheet<void>(
+      context,
+      (c) => SheetFrame(
+        title: title,
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(c),
             child: const Text('Zamknij'),
           ),
         ],
+        child: Text(text),
       ),
     );

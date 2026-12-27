@@ -6,6 +6,7 @@ import '../../core/ui.dart';
 import '../../core/widgets.dart';
 import '../clients/client_screen.dart';
 import '../clients/contact.dart';
+import 'files_section.dart';
 import 'protocol_editor.dart';
 import 'protocols.dart';
 import 'reminders.dart';
@@ -29,18 +30,25 @@ Protocol blankProtocol(AppData app) {
   final thisYear = app.protocols.all().where(
     (p) => DateTime.fromMillisecondsSinceEpoch(p.createdAt).year == d.year,
   );
+  // osoby z „Dane do protokołów”, a gdy puste, z ostatniego protokołu
+  String person(String key, String? previous) {
+    final set = app.settings.get('proto.$key');
+    return set.isEmpty ? previous ?? '' : set;
+  }
+
   return Protocol(
     extra: {
-      for (final k in ['inspectorCert', 'supervisorCert', 'meterSerial'])
-        k: last?.text(k) ?? '',
+      for (final k in ['inspectorCert', 'supervisorCert'])
+        k: person(k, last?.text(k)),
+      'meterSerial': last?.text('meterSerial') ?? '',
     },
     number:
         '${thisYear.length + 1}/${d.month.toString().padLeft(2, '0')}/${d.year}',
-    supervisor: last?.supervisor ?? '',
+    supervisor: person('supervisor', last?.supervisor),
     norms: last == null || last.norms == previousDefaultNorms
         ? defaultNorms
         : last.norms,
-    inspector: last?.inspector ?? '',
+    inspector: person('inspector', last?.inspector),
     meter: last?.meter ?? 'Sonel MPI-520',
   );
 }
@@ -107,8 +115,23 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
           client: widget.app.clients.byId(p.clientId)?.name ?? 'Bez klienta',
         ),
     ].where((r) => matches('${r.client} ${r.protocol.title}', query)).toList();
+    final wide = MediaQuery.sizeOf(context).width >= 800;
+    final data = OutlinedButton.icon(
+      onPressed: () => Navigator.push(
+        context,
+        MaterialPageRoute<void>(builder: (_) => ProtocolDataScreen(widget.app)),
+      ),
+      icon: const Icon(Icons.badge_outlined),
+      label: const Text('Dane do protokołów'),
+    );
     return Scaffold(
-      appBar: AppBar(title: const Text('Protokoły')),
+      appBar: AppBar(
+        title: const Text('Protokoły'),
+        actions: [
+          if (wide)
+            Padding(padding: const EdgeInsets.only(right: 12), child: data),
+        ],
+      ),
       bottomNavigationBar: ActionBar([
         BarAction(
           'Nowy protokół',
@@ -118,6 +141,11 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
       ]),
       body: Column(
         children: [
+          if (!wide)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
+              child: SizedBox(width: double.infinity, child: data),
+            ),
           SearchField(
             hint: 'Klient lub nazwa…',
             onChanged: (v) => setState(() => query = v),

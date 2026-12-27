@@ -86,9 +86,9 @@ class _ClientScreenState extends State<ClientScreen> {
       Padding(padding: const EdgeInsets.all(4), child: Text(text));
 
   Future<void> editVisit([Visit? visit]) async {
-    final result = await showDialog<(DateTime, String)>(
-      context: context,
-      builder: (_) => _VisitDialog(
+    final result = await showSheet<(DateTime, String)>(
+      context,
+      (_) => _VisitDialog(
         _dayOf(visit?.day ?? DateTime.now().millisecondsSinceEpoch),
         visit?.text ?? '',
       ),
@@ -467,48 +467,44 @@ class _VisitDialogState extends State<_VisitDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Opis pracy'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextButton.icon(
-            icon: const Icon(Icons.event_outlined),
-            label: Text(formatDay(day.millisecondsSinceEpoch)),
-            onPressed: () async {
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: day,
-                firstDate: DateTime(2000),
-                lastDate: DateTime(2100),
-              );
-              if (picked != null && mounted) setState(() => day = picked);
-            },
-          ),
-          TextField(
-            controller: text,
-            autofocus: true,
-            minLines: 4,
-            maxLines: 10,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Co zostało zrobione'),
-          ),
-        ],
-      ),
-    ),
+  Widget build(BuildContext context) => SheetFrame(
+    title: 'Opis pracy',
     actions: [
-      TextButton(
+      OutlinedButton(
         onPressed: () => Navigator.pop(context),
         child: const Text('Anuluj'),
       ),
-      FilledButton(
-        onPressed: () {
-          final t = text.text.trim();
-          if (t.isNotEmpty) Navigator.pop(context, (day, t));
-        },
-        child: const Text('Zapisz'),
-      ),
+      mainButton(context, 'Zapisz', () {
+        final t = text.text.trim();
+        if (t.isNotEmpty) Navigator.pop(context, (day, t));
+      }),
     ],
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextButton.icon(
+          icon: const Icon(Icons.event_outlined),
+          label: Text(formatDay(day.millisecondsSinceEpoch)),
+          onPressed: () async {
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: day,
+              firstDate: DateTime(2000),
+              lastDate: DateTime(2100),
+            );
+            if (picked != null && mounted) setState(() => day = picked);
+          },
+        ),
+        TextField(
+          controller: text,
+          autofocus: true,
+          minLines: 4,
+          maxLines: 10,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(labelText: 'Co zostało zrobione'),
+        ),
+      ],
+    ),
   );
 }

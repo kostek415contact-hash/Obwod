@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../protocols/protocol_files.dart';
 import '../../core/app.dart';
 import '../../core/files.dart';
 import '../../core/money.dart';
@@ -238,10 +239,12 @@ class _QuoteEditorState extends State<QuoteEditor> {
   }
 
   Future<void> pdf() async {
+    final logo = await ProtocolFiles(widget.app.directory).logoBytes();
     final bytes = await buildQuotePdf(
       quote: q,
       client: widget.app.clients.byId(q.clientId),
       setting: widget.app.settings.get,
+      logo: logo,
       regular: await rootBundle.load('assets/fonts/DejaVuSans.ttf'),
       bold: await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'),
     );

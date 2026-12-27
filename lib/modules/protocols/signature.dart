@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/legal.dart';
+import '../../core/widgets.dart';
 
 /// Podpis klienta: kreski w polu 1000×500 i odcisk podpisanej treści.
 /// Trzymany jako tekst, więc synchronizuje się razem z protokołem.
@@ -200,20 +201,10 @@ class _SignatureScreenState extends State<SignatureScreen> {
     ),
   ];
 
-  void privacy() => showDialog<void>(
-    context: context,
-    builder: (c) => AlertDialog(
-      title: const Text('Dane osobowe'),
-      content: SingleChildScrollView(
-        child: Text(privacyNotice(widget.administrator, widget.purpose)),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(c),
-          child: const Text('Zamknij'),
-        ),
-      ],
-    ),
+  void privacy() => showMessage(
+    context,
+    'Dane osobowe',
+    privacyNotice(widget.administrator, widget.purpose),
   );
 
   Widget buttons() {

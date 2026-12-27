@@ -6,10 +6,8 @@ import '../jobs/jobs_screen.dart';
 import '../pricelist/pricelist_screen.dart';
 import '../protocols/protocols_screen.dart';
 import '../protocols/reminders.dart';
-import '../settings/look_screen.dart';
 import '../settings/settings_screen.dart';
 import '../stock/stock_screen.dart';
-import '../sync/sync_screen.dart';
 import '../users/users_screen.dart';
 
 /// Pozostałe moduły na telefonie.
@@ -74,10 +72,8 @@ class _MoreScreenState extends State<MoreScreen> {
           ),
           tile('Cennik', Icons.list_alt, PriceListScreen.new),
           tile('Magazyn', Icons.warehouse_outlined, StockScreen.new),
-          tile('Synchronizacja', Icons.sync, SyncScreen.new),
           if (managesUsers(app))
             tile('Pracownicy', Icons.badge_outlined, UsersScreen.new),
-          tile('Wygląd', Icons.palette_outlined, LookScreen.new),
           tile('Ustawienia', Icons.settings_outlined, SettingsScreen.new),
         ],
       ),

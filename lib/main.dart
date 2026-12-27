@@ -3,6 +3,8 @@ import 'package:path_provider/path_provider.dart';
 
 import 'core/app.dart';
 import 'core/theme.dart';
+import 'modules/account/account.dart';
+import 'modules/account/welcome_screen.dart';
 import 'modules/home/more_screen.dart';
 import 'modules/home/today_screen.dart';
 import 'modules/stock/stock_screen.dart';
@@ -54,6 +56,7 @@ class ObwodRoot extends StatelessWidget {
       databases.current,
       key: ValueKey(databases.activeId),
       checkUpdates: databases.switches == 0,
+      welcome: databases.switches == 0 && !databases.isTest,
     ),
   );
 }
@@ -103,9 +106,17 @@ List<Module> _phoneTabs() => [
 ];
 
 class ObwodApp extends StatelessWidget {
-  const ObwodApp(this.app, {super.key, this.checkUpdates = false});
+  const ObwodApp(
+    this.app, {
+    super.key,
+    this.checkUpdates = false,
+    this.welcome = false,
+  });
   final AppData app;
   final bool checkUpdates;
+
+  /// Przy pierwszym uruchomieniu pokaż logowanie.
+  final bool welcome;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -133,9 +144,29 @@ class ObwodApp extends StatelessWidget {
         }
         return app.databases == null ? page : DatabaseBar(app.databases!, page);
       },
-      home: Home(app, checkUpdates: checkUpdates),
+      home: _Start(app, checkUpdates: checkUpdates, welcome: welcome),
     ),
   );
+}
+
+class _Start extends StatefulWidget {
+  const _Start(this.app, {required this.checkUpdates, required this.welcome});
+  final AppData app;
+  final bool checkUpdates, welcome;
+  @override
+  State<_Start> createState() => _StartState();
+}
+
+class _StartState extends State<_Start> {
+  late bool welcome =
+      widget.welcome &&
+      !widget.app.sync.loggedIn &&
+      widget.app.settings.get('welcomed').isEmpty;
+
+  @override
+  Widget build(BuildContext context) => welcome
+      ? WelcomeScreen(widget.app, onDone: () => setState(() => welcome = false))
+      : Home(widget.app, checkUpdates: widget.checkUpdates);
 }
 
 class Home extends StatefulWidget {
@@ -199,28 +230,56 @@ class _HomeState extends State<Home> {
       color: p.card,
       child: SizedBox(
         width: 200,
-        child: ListView(
-          padding: const EdgeInsets.all(8),
+        child: Column(
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(12, 8, 12, 12),
-              child: Text(
-                'Obwód',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(8),
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(12, 8, 12, 12),
+                    child: Text(
+                      'Obwód',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  for (final (i, m) in items.indexed)
+                    ListTile(
+                      selected: i == selected,
+                      selectedTileColor: p.primary,
+                      selectedColor: p.onPrimary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      leading: icon(m),
+                      title: Text(m.label),
+                      onTap: () => select(i),
+                    ),
+                ],
               ),
             ),
-            for (final (i, m) in items.indexed)
-              ListTile(
-                selected: i == selected,
-                selectedTileColor: p.primary,
-                selectedColor: p.onPrimary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                leading: icon(m),
-                title: Text(m.label),
-                onTap: () => select(i),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AccountTile('Konto', accountLabel(widget.app), () async {
+                    await openSync(context, widget.app);
+                    if (mounted) setState(() {});
+                  }),
+                  if (widget.app.databases case final databases?) ...[
+                    const SizedBox(height: 6),
+                    AccountTile('Baza', databases.active.name, () async {
+                      await openDatabases(context, widget.app);
+                      if (mounted) setState(() {});
+                    }),
+                  ],
+                ],
               ),
+            ),
           ],
         ),
       ),

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:obwod/core/widgets.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/database.dart';
 import 'package:obwod/main.dart';
@@ -29,6 +30,8 @@ import 'package:obwod/modules/photos/photos.dart';
 import 'package:obwod/modules/clients/clients.dart';
 import 'package:obwod/modules/users/users_screen.dart';
 import 'package:obwod/modules/pricelist/pricelist.dart';
+
+import 'package:obwod/modules/protocols/protocols_screen.dart';
 
 import 'support/nav.dart';
 
@@ -138,7 +141,7 @@ void main() {
     await t.tap(find.text('Dodaj pozycję'));
     await t.pumpAndSettle();
     final fields = find.descendant(
-      of: find.byType(AlertDialog),
+      of: find.byType(SheetFrame),
       matching: find.byType(TextField),
     );
     // lista jednostek nie jest polem tekstowym: nazwa, zakup, narzut, cena, kod
@@ -201,7 +204,7 @@ void main() {
     await t.pumpAndSettle();
     await t.enterText(
       find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byType(SheetFrame),
         matching: find.byType(TextField),
       ),
       'Wymiana gniazdek',
@@ -279,7 +282,7 @@ void main() {
     app.clients.save(Client(name: 'Barbara'));
     app.quotes.save(Quote(title: 'Kuchnia'));
     Finder inDialog(Finder f) =>
-        find.descendant(of: find.byType(Dialog), matching: f);
+        find.descendant(of: find.byType(SheetFrame), matching: f);
 
     await t.pumpWidget(ObwodApp(app));
     await openModule(t, 'Wyceny');
@@ -567,19 +570,14 @@ void main() {
     addTearDown(t.view.reset);
     final dir = Directory.systemTemp.createTempSync('obwod-bazy');
     final all = Databases(dir.path);
+    all.current.settings.set('welcomed', '1');
     await t.pumpWidget(ObwodRoot(all));
     await t.pumpAndSettle();
     expect(find.textContaining('Baza główna'), findsNothing);
-    await openModule(t, 'Ustawienia');
+    await t.tap(find.text('Baza').first);
     await t.pumpAndSettle();
-    await t.scrollUntilVisible(
-      find.text('Bazy danych'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await t.ensureVisible(find.text('Bazy danych'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Bazy danych'));
+    await t.ensureVisible(find.text('Zarządzaj bazami'));
+    await t.tap(find.text('Zarządzaj bazami'));
     await t.pumpAndSettle();
     await t.tap(find.text('Nowa baza'));
     await t.pumpAndSettle();
@@ -789,16 +787,9 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(ObwodApp(AppData(openDatabase(null), '.')));
-    await openModule(t, 'Ustawienia');
+    await t.tap(find.text('Konto'));
     await t.pumpAndSettle();
-    await t.scrollUntilVisible(
-      find.text('Synchronizacja z serwerem'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await t.ensureVisible(find.text('Synchronizacja z serwerem'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Synchronizacja z serwerem'));
+    await t.tap(find.widgetWithText(OutlinedButton, 'Zaloguj'));
     await t.pumpAndSettle();
     expect(find.text('Zaloguj'), findsOneWidget);
     expect(t.takeException(), isNull);
@@ -878,6 +869,50 @@ void main() {
       await t.pumpAndSettle();
       expect(app.protocols.all().single.circuits.single.zs, 1.2);
       expect(t.takeException(), isNull);
+    });
+  }
+
+  for (final size in [const Size(360, 640), const Size(1280, 800)]) {
+    testWidgets('pierwsze uruchomienie, dane do protokołów, ustawienia '
+        '${size.width.toInt()}', (t) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final dir = Directory.systemTemp.createTempSync('obwod-start');
+      final all = Databases(dir.path);
+      await t.pumpWidget(ObwodRoot(all));
+      await t.pumpAndSettle();
+      expect(find.text('Zaloguj'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.ensureVisible(find.text('Pracuj bez serwera'));
+      await t.tap(find.text('Pracuj bez serwera'));
+      await t.pumpAndSettle();
+      expect(all.current.settings.get('welcomed'), '1');
+      expect(t.takeException(), isNull);
+      await openModule(t, 'Protokoły');
+      await t.tap(find.text('Dane do protokołów'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      await t.enterText(
+        find.widgetWithText(TextFormField, 'Imię i nazwisko (E)'),
+        'Jan Testowy',
+      );
+      await t.ensureVisible(
+        find.widgetWithText(TextFormField, 'Imię i nazwisko (D)'),
+      );
+      await t.enterText(
+        find.widgetWithText(TextFormField, 'Imię i nazwisko (D)'),
+        'Anna Przykład',
+      );
+      final protocol = blankProtocol(all.current);
+      expect(protocol.inspector, 'Jan Testowy');
+      expect(protocol.supervisor, 'Anna Przykład');
+      await openModule(t, 'Ustawienia');
+      expect(find.text('Bazy danych'), findsNothing);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      all.close();
+      dir.deleteSync(recursive: true);
     });
   }
 }

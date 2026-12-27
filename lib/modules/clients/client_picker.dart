@@ -21,57 +21,44 @@ Future<ClientChoice?> pickClient(
 }) async {
   var query = '';
   final create = ClientChoice(Client(id: ''));
-  final picked = await showDialog<ClientChoice>(
-    context: context,
-    builder: (c) => Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: StatefulBuilder(
-          builder: (c, setList) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SearchField(
-                hint: 'Szukaj klienta…',
-                onChanged: (v) => setList(() => query = v),
+  final picked = await showSheet<ClientChoice>(
+    context,
+    (c) => StatefulBuilder(
+      builder: (c, setList) => SheetFrame(
+        title: 'Wybierz klienta',
+        actions: [
+          OutlinedButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Anuluj'),
+          ),
+        ],
+        child: Column(
+          children: [
+            SearchField(
+              hint: 'Szukaj klienta…',
+              onChanged: (v) => setList(() => query = v),
+            ),
+            ListTile(
+              leading: const Icon(Icons.person_add_outlined),
+              title: const Text('Nowy klient'),
+              onTap: () => Navigator.pop(c, create),
+            ),
+            if (allowNone)
+              ListTile(
+                leading: const Icon(Icons.person_off_outlined),
+                title: const Text('Bez klienta'),
+                onTap: () => Navigator.pop(c, const ClientChoice._none()),
               ),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.person_add_outlined),
-                      title: const Text('Nowy klient'),
-                      onTap: () => Navigator.pop(c, create),
-                    ),
-                    if (allowNone)
-                      ListTile(
-                        leading: const Icon(Icons.person_off_outlined),
-                        title: const Text('Bez klienta'),
-                        onTap: () =>
-                            Navigator.pop(c, const ClientChoice._none()),
-                      ),
-                    for (final k in app.clients.all())
-                      if (matches('${k.name} ${k.address} ${k.phone}', query))
-                        ListTile(
-                          title: Text(k.name),
-                          subtitle: k.address.isEmpty ? null : Text(k.address),
-                          onTap: () => Navigator.pop(c, ClientChoice(k)),
-                        ),
-                  ],
-                ),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: TextButton(
-                    onPressed: () => Navigator.pop(c),
-                    child: const Text('Anuluj'),
+            for (final k in app.clients.all())
+              if (matches('${k.name} ${k.address} ${k.phone}', query))
+                Card(
+                  child: ListTile(
+                    title: Text(k.name),
+                    subtitle: k.address.isEmpty ? null : Text(k.address),
+                    onTap: () => Navigator.pop(c, ClientChoice(k)),
                   ),
                 ),
-              ),
-            ],
-          ),
+          ],
         ),
       ),
     ),

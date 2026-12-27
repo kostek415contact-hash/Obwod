@@ -249,6 +249,31 @@ ThemeData obwodTheme(Palette p, Look look) {
         ),
       ),
     ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: p.background,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: p.line),
+      ),
+      titleTextStyle: TextStyle(
+        color: p.text,
+        fontFamily: 'DejaVu',
+        fontSize: 20,
+        fontWeight: FontWeight.bold,
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: p.background,
+      modalBackgroundColor: p.background,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: false,
+      constraints: const BoxConstraints(maxWidth: 640),
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        side: BorderSide(color: p.line),
+      ),
+    ),
     listTileTheme: ListTileThemeData(dense: look.compact),
     filledButtonTheme: FilledButtonThemeData(style: button),
     outlinedButtonTheme: OutlinedButtonThemeData(style: button),

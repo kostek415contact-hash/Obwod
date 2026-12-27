@@ -228,17 +228,27 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
     if (boards.isEmpty) return say('Ten klient nie ma jeszcze rozdzielnicy.');
     final board = boards.length == 1
         ? boards.single
-        : await showDialog<Board>(
-            context: context,
-            builder: (c) => SimpleDialog(
-              title: const Text('Rozdzielnica'),
-              children: [
-                for (final b in boards)
-                  SimpleDialogOption(
-                    onPressed: () => Navigator.pop(c, b),
-                    child: Text(b.name),
-                  ),
+        : await showSheet<Board>(
+            context,
+            (c) => SheetFrame(
+              title: 'Rozdzielnica',
+              actions: [
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(c),
+                  child: const Text('Anuluj'),
+                ),
               ],
+              child: Column(
+                children: [
+                  for (final b in boards)
+                    Card(
+                      child: ListTile(
+                        title: Text(b.name),
+                        onTap: () => Navigator.pop(c, b),
+                      ),
+                    ),
+                ],
+              ),
             ),
           );
     if (board == null || !mounted) return;
@@ -278,28 +288,40 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
     final added = data.circuits.where((c) => !known.contains(c.id)).toList();
     if (added.isEmpty) return say('Nie ma nowych pomiarów do dodania.');
     // miernik nie wie, jakie jest zabezpieczenie, a od niego zależy ocena Zs
-    final fuse = await showDialog<(String, double?)>(
-      context: context,
-      builder: (c) => SimpleDialog(
-        title: Text('Zabezpieczenie dla ${added.length} pomiarów'),
-        children: [
-          for (final (type, amps) in [
-            ('B', 10),
-            ('B', 16),
-            ('B', 20),
-            ('B', 25),
-            ('C', 16),
-            ('C', 20),
-          ])
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(c, (type, amps.toDouble())),
-              child: Text('$type$amps'),
-            ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(c, ('B', null)),
-            child: const Text('Uzupełnię przy każdym obwodzie'),
+    final fuse = await showSheet<(String, double?)>(
+      context,
+      (c) => SheetFrame(
+        title: 'Zabezpieczenie dla ${added.length} pomiarów',
+        actions: [
+          OutlinedButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Anuluj'),
           ),
         ],
+        child: Column(
+          children: [
+            for (final (type, amps) in [
+              ('B', 10),
+              ('B', 16),
+              ('B', 20),
+              ('B', 25),
+              ('C', 16),
+              ('C', 20),
+            ])
+              Card(
+                child: ListTile(
+                  title: Text('$type$amps'),
+                  onTap: () => Navigator.pop(c, (type, amps.toDouble())),
+                ),
+              ),
+            Card(
+              child: ListTile(
+                title: const Text('Uzupełnię przy każdym obwodzie'),
+                onTap: () => Navigator.pop(c, ('B', null)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
     if (fuse == null || !mounted) return;

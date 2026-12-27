@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/app.dart';
 import '../../core/files.dart';
 import '../../core/widgets.dart';
-import '../sync/api.dart';
 import '../users/users.dart';
 import '../users/users_screen.dart';
+import 'login_form.dart';
 
 const _kindNames = {
   'client': 'Klient',
@@ -30,99 +30,6 @@ class SyncScreen extends StatefulWidget {
 }
 
 class _SyncScreenState extends State<SyncScreen> {
-  late final server = TextEditingController(text: startServer());
-  late final email = TextEditingController(text: widget.app.sync.email);
-  final password = TextEditingController();
-  final repeat = TextEditingController();
-
-  /// Zakładanie pierwszego konta zamiast logowania.
-  bool creating = false;
-  bool busy = false;
-
-  @override
-  void dispose() {
-    server.dispose();
-    email.dispose();
-    password.dispose();
-    repeat.dispose();
-    super.dispose();
-  }
-
-  /// W bazie testowej podpowiada ten sam serwer co w głównej, z portem danych
-  /// testowych (tools/serwer-testowy.sh).
-  String startServer() {
-    final databases = widget.app.databases;
-    final own = widget.app.sync.server;
-    if (own.isNotEmpty || databases == null) return own;
-    if (databases.activeId == databases.mainId) return own;
-    final main = Uri.tryParse(databases.open(databases.mainId).sync.server);
-    if (main == null || main.host.isEmpty || main.scheme != 'http') return own;
-    return main.replace(port: 8091).toString();
-  }
-
-  Future<void> login() async {
-    setState(() => busy = true);
-    try {
-      final databases = widget.app.databases;
-      final other = databases?.sharedServer(
-        databases.activeId,
-        normalizeServer(server.text),
-      );
-      if (other != null) {
-        throw FormatException(
-          'Ten adres należy do bazy „$other”. Testowa i główna muszą mieć '
-          'osobne dane: na tym samym serwerze to adres z portem 8091.',
-        );
-      }
-      if (creating) {
-        if (password.text.length < 8) {
-          throw const FormatException('Hasło musi mieć co najmniej 8 znaków.');
-        }
-        if (password.text != repeat.text) {
-          throw const FormatException('Hasła nie są takie same.');
-        }
-        await widget.app.sync.createOwner(
-          server.text,
-          email.text,
-          password.text,
-        );
-        creating = false;
-      } else {
-        await widget.app.sync.login(server.text, email.text, password.text);
-      }
-      password.clear();
-      repeat.clear();
-      await widget.app.syncNow();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '${creating ? 'Nie udało się' : 'Logowanie nieudane'}: '
-              '${describeError(e)}',
-            ),
-          ),
-        );
-      }
-    }
-    if (mounted) setState(() => busy = false);
-  }
-
-  Widget field(TextEditingController c, String label, {bool hidden = false}) =>
-      Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: TextField(
-          controller: c,
-          obscureText: hidden,
-          autocorrect: false,
-          enableSuggestions: false,
-          decoration: InputDecoration(
-            labelText: label,
-            border: const OutlineInputBorder(),
-          ),
-        ),
-      );
-
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Synchronizacja')),
@@ -142,25 +49,7 @@ class _SyncScreenState extends State<SyncScreen> {
                 'Konta pracowników zakłada właściciel w programie. Po zalogowaniu '
                 'dane z tego urządzenia zostaną wysłane na serwer.',
               ),
-              field(server, 'Adres serwera, np. 192.168.1.50:8090'),
-              field(email, 'E-mail'),
-              field(password, 'Hasło', hidden: true),
-              if (creating) field(repeat, 'Powtórz hasło', hidden: true),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: busy ? null : login,
-                child: Text(creating ? 'Utwórz konto i zaloguj' : 'Zaloguj'),
-              ),
-              TextButton(
-                onPressed: busy
-                    ? null
-                    : () => setState(() => creating = !creating),
-                child: Text(
-                  creating
-                      ? 'Mam już konto'
-                      : 'Nowy serwer? Utwórz pierwsze konto właściciela',
-                ),
-              ),
+              LoginForm(widget.app),
             ] else ...[
               ListTile(
                 title: Text(sync.email),

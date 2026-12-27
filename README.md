@@ -47,9 +47,12 @@ Program przy starcie sprawdza, czy w Releases jest nowsza wersja, i pyta o insta
 
 ## Pierwsze kroki
 Na telefonie na dole są: Dziś, Wyceny, Klienci, Zakupy i Więcej (zlecenia,
-protokoły, cennik, magazyn, synchronizacja, wygląd i ustawienia).
+protokoły, cennik, magazyn i ustawienia). Konto i wybór bazy są na ekranie Dziś,
+a na komputerze na dole menu z boku. Przy pierwszym uruchomieniu program prosi
+o zalogowanie do serwera; można też pracować bez serwera.
 
-1. **Ustawienia:** wpisz dane firmy, pojawią się na PDF.
+1. **Ustawienia → Firma:** wpisz dane firmy, pojawią się na PDF. Logo, podpisy
+   uprawnień i załączniki dodasz w **Protokoły → Dane do protokołów**.
 2. **Cennik:** dodaj pozycje ręcznie albo użyj ikony schowka. Jeden wiersz to
    `nazwa;jednostka;cena`, np. `Punkt gniazdowy;szt.;100,00`. Można też wkleić
    komórki z tabeli.
@@ -99,9 +102,9 @@ usuniętych naraz, program czeka na potwierdzenie. Przed przyjęciem zmian z ser
 robi raz dziennie kopię bazy i trzyma 7 ostatnich (folder `kopie` obok bazy).
 
 ## Kopia zapasowa
-**Ustawienia → Zrób kopię zapasową bazy.** Na telefonie wyślij ją poza telefon.
+**Ustawienia → Kopia zapasowa → Zrób kopię zapasową bazy.** Na telefonie wyślij ją poza telefon.
 
-**Ustawienia → Przywróć kopię** działa na telefonie i komputerze. Po
+**Ustawienia → Kopia zapasowa → Przywróć kopię** działa na telefonie i komputerze. Po
 przywróceniu przy różnicach z serwerem wygrywa serwer, a wersję z kopii
 znajdziesz w „Odłożonych zmianach” na ekranie synchronizacji.
 

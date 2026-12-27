@@ -14,60 +14,56 @@ class LookScreen extends StatelessWidget {
     appBar: AppBar(title: const Text('Wygląd')),
     body: Narrow(
       width: 560,
-      child: ValueListenableBuilder(
-        valueListenable: app.look,
-        builder: (context, look, _) => ListView(
-          padding: const EdgeInsets.all(12),
+      child: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [LookPanel(app)],
+      ),
+    ),
+  );
+}
+
+class LookPanel extends StatelessWidget {
+  const LookPanel(this.app, {super.key});
+  final AppData app;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: app.look,
+    builder: (context, look, _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final e in palettes.entries)
-                  _Swatch(
-                    e.value,
-                    selected: look.theme == e.key,
-                    // wybrany motyw ma być widać od razu
-                    onTap: () =>
-                        app.setLook(look.copyWith(theme: e.key, system: false)),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Card(
-              child: Column(
-                children: [
-                  SwitchListTile(
-                    title: const Text('Jak w systemie'),
-                    subtitle: const Text(
-                      'gdy system ma ciemny tryb, włącza się ciemny motyw',
-                    ),
-                    value: look.system,
-                    onChanged: (v) => app.setLook(look.copyWith(system: v)),
-                  ),
-                  SwitchListTile(
-                    title: const Text('Duże przyciski'),
-                    subtitle: const Text('do pracy w rękawicach'),
-                    value: look.big,
-                    onChanged: (v) => app.setLook(look.copyWith(big: v)),
-                  ),
-                  SwitchListTile(
-                    title: const Text('Większy tekst'),
-                    value: look.largeText,
-                    onChanged: (v) => app.setLook(look.copyWith(largeText: v)),
-                  ),
-                  SwitchListTile(
-                    title: const Text('Zwarta lista'),
-                    subtitle: const Text('więcej pozycji na ekranie'),
-                    value: look.compact,
-                    onChanged: (v) => app.setLook(look.copyWith(compact: v)),
-                  ),
-                ],
+            for (final e in palettes.entries)
+              _Swatch(
+                e.value,
+                selected: look.theme == e.key,
+                // wybrany motyw ma być widać od razu
+                onTap: () =>
+                    app.setLook(look.copyWith(theme: e.key, system: false)),
               ),
-            ),
           ],
         ),
-      ),
+        const SizedBox(height: 8),
+        for (final (title, value, change) in [
+          ('Jak w systemie', look.system, (bool v) => look.copyWith(system: v)),
+          ('Duże przyciski', look.big, (bool v) => look.copyWith(big: v)),
+          (
+            'Większy tekst',
+            look.largeText,
+            (bool v) => look.copyWith(largeText: v),
+          ),
+          ('Zwarta lista', look.compact, (bool v) => look.copyWith(compact: v)),
+        ])
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(title),
+            value: value,
+            onChanged: (v) => app.setLook(change(v)),
+          ),
+      ],
     ),
   );
 }
@@ -96,7 +92,7 @@ class _Swatch extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          width: 160,
+          width: 150,
           height: 82,
           decoration: BoxDecoration(
             color: palette.background,
