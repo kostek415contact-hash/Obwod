@@ -5,13 +5,14 @@ import '../../core/money.dart';
 import '../../core/widgets.dart';
 import 'client_screen.dart';
 import 'clients.dart';
+import 'contact.dart';
 
 Future<Client?> editClient(BuildContext context, AppData app, Client c) async {
   final v = await askFields(context, 'Klient', {
     'Imię i nazwisko / firma': c.name,
     'Telefon': c.phone,
     'Adres': c.address,
-  }, validate: (v) => v[0].isEmpty ? 'Podaj nazwę klienta.' : null);
+  }, validate: (v) => v[0].isEmpty ? 'Podaj nazwę klienta.' : phoneError(v[1]));
   if (v == null) return null;
   c
     ..name = v[0]

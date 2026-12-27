@@ -15,6 +15,30 @@ Uri? phoneUri(String phone) {
   return number.length < 3 ? null : Uri(scheme: 'tel', path: number);
 }
 
+/// Komunikat o błędnym numerze albo null. Puste pole jest dozwolone, kilka
+/// numerów można rozdzielić przecinkiem.
+String? phoneError(String phone) {
+  if (phone.trim().isEmpty) return null;
+  final numbers = phone
+      .split(RegExp(r'[,;/]'))
+      .map((n) => n.trim())
+      .where((n) => n.isNotEmpty);
+  bool ok(String n) {
+    if (!RegExp(r'^\+?[\d ()-]+$').hasMatch(n)) return false;
+    var digits = n.replaceAll(RegExp(r'\D'), '');
+    final abroad = n.startsWith('+') || digits.startsWith('00');
+    if (!abroad) return digits.length == 9;
+    if (!n.startsWith('+')) digits = digits.substring(2);
+    return digits.startsWith('48')
+        ? digits.length == 11
+        : digits.length >= 8 && digits.length <= 15;
+  }
+
+  return numbers.isNotEmpty && numbers.every(ok)
+      ? null
+      : 'Błędny telefon. Wpisz 9 cyfr albo numer z kierunkowym (+48…).';
+}
+
 /// Telefon sam wybiera aplikację z mapami; komputer otwiera mapę w przeglądarce.
 Uri mapUri(String address, {required bool mobile}) => mobile
     ? Uri.parse('geo:0,0?q=${Uri.encodeComponent(address)}')

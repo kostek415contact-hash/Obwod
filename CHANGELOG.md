@@ -1,5 +1,8 @@
 # Zmiany
 
+## 0.14.1
+- klient: sprawdzanie formatu numeru telefonu
+
 ## 0.14.0
 - karta klienta: przyciski „Zadzwoń” (telefon) i „Prowadź”
 - zaliczki i płatności pod wyceną, widoczne tylko dla właściciela

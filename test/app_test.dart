@@ -502,6 +502,25 @@ void main() {
   test('telefon, mapa i saldo wyceny', () {
     expect(phoneUri('600 100-200, 601')?.toString(), 'tel:600100200');
     expect(phoneUri('brak'), isNull);
+    for (final good in [
+      '',
+      '600 100 200',
+      '+48 600-100-200',
+      '0048600100200',
+      '(67) 262 00 00, 600100200',
+      '+49 30 1234567',
+    ]) {
+      expect(phoneError(good), isNull, reason: good);
+    }
+    for (final bad in [
+      '60010020',
+      '6001002000',
+      '+48 600 100',
+      '600100200 dom',
+      ',',
+    ]) {
+      expect(phoneError(bad), isNotNull, reason: bad);
+    }
     expect(mapUri('Rynek 1, Ą', mobile: true).scheme, 'geo');
     expect(mapUri('Rynek 1', mobile: false).host, 'www.google.com');
     expect(balance(1000, 1000), contains('w całości'));
