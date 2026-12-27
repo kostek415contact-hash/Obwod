@@ -56,6 +56,7 @@ class LookPanel extends StatelessWidget {
             (bool v) => look.copyWith(largeText: v),
           ),
           ('Zwarta lista', look.compact, (bool v) => look.copyWith(compact: v)),
+          ('Animacje', look.motion, (bool v) => look.copyWith(motion: v)),
         ])
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

@@ -1,14 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app.dart';
+import '../../core/motion.dart';
 import '../../core/ui.dart';
-import '../jobs/jobs_screen.dart';
-import '../pricelist/pricelist_screen.dart';
-import '../protocols/protocols_screen.dart';
-import '../protocols/reminders.dart';
-import '../settings/settings_screen.dart';
-import '../stock/stock_screen.dart';
-import '../users/users_screen.dart';
+import '../../shell/modules.dart';
 
 /// Pozostałe moduły na telefonie.
 class MoreScreen extends StatefulWidget {
@@ -26,27 +21,29 @@ class _MoreScreenState extends State<MoreScreen> {
     IconData icon,
     Widget Function(AppData) screen, {
     int badge = 0,
-  }) => Card(
-    child: InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: () async {
-        await Navigator.push(
-          context,
-          MaterialPageRoute<void>(builder: (_) => screen(app)),
-        );
-        if (mounted) setState(() {});
-      },
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Badge(
-            isLabelVisible: badge > 0,
-            label: Text('$badge'),
-            child: Icon(icon, size: 28),
-          ),
-          const SizedBox(height: 8),
-          Text(label, textAlign: TextAlign.center),
-        ],
+  }) => Pressable(
+    child: Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => screen(app)),
+          );
+          if (mounted) setState(() {});
+        },
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Badge(
+              isLabelVisible: badge > 0,
+              label: Text('$badge'),
+              child: Icon(icon, size: 28),
+            ),
+            const SizedBox(height: 8),
+            Text(label, textAlign: TextAlign.center),
+          ],
+        ),
       ),
     ),
   );
@@ -63,18 +60,9 @@ class _MoreScreenState extends State<MoreScreen> {
         crossAxisSpacing: 4,
         childAspectRatio: 1.5,
         children: [
-          tile('Zlecenia', Icons.event_outlined, JobsScreen.new),
-          tile(
-            'Protokoły',
-            Icons.fact_check_outlined,
-            ProtocolsScreen.new,
-            badge: reminders(app.protocols.all()).length,
-          ),
-          tile('Cennik', Icons.list_alt, PriceListScreen.new),
-          tile('Magazyn', Icons.warehouse_outlined, StockScreen.new),
-          if (managesUsers(app))
-            tile('Pracownicy', Icons.badge_outlined, UsersScreen.new),
-          tile('Ustawienia', Icons.settings_outlined, SettingsScreen.new),
+          for (final m in modules)
+            if (!m.phoneTab && m.shown(app))
+              tile(m.label, m.icon, m.screen, badge: m.count(app)),
         ],
       ),
     ),

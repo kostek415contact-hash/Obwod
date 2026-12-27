@@ -1,3 +1,5 @@
+import '../../core/cache.dart';
+
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../core/database.dart';
@@ -74,23 +76,26 @@ class PriceRepo {
   /// Materiał o tym kodzie kreskowym.
   PriceItem? byCode(String code) => findCode(all(), code)?.item;
 
-  List<PriceItem> all() =>
-      db
-          .select('SELECT * FROM items WHERE deleted=0')
-          .map(
-            (r) => PriceItem(
-              id: r['id'] as String,
-              kind: ItemKind.values.byName(r['kind'] as String),
-              name: r['name'] as String,
-              unit: r['unit'] as String,
-              price: r['price'] as int,
-              buyPrice: r['buy_price'] as int?,
-              code: r['code'] as String,
-              minQty: r['min_qty'] as int?,
-            ),
-          )
-          .toList()
-        ..sort((a, b) => fold(a.name).compareTo(fold(b.name)));
+  /// Posortowane po nazwie bez polskich znaków (liczone raz po zmianie).
+  List<Row> _rows() => memo(db, 'items', () {
+    final rows = db.select('SELECT * FROM items WHERE deleted=0').toList();
+    final keys = {for (final r in rows) r: fold(r['name'] as String)};
+    return rows..sort((a, b) => keys[a]!.compareTo(keys[b]!));
+  });
+
+  List<PriceItem> all() => [
+    for (final r in _rows())
+      PriceItem(
+        id: r['id'] as String,
+        kind: ItemKind.values.byName(r['kind'] as String),
+        name: r['name'] as String,
+        unit: r['unit'] as String,
+        price: r['price'] as int,
+        buyPrice: r['buy_price'] as int?,
+        code: r['code'] as String,
+        minQty: r['min_qty'] as int?,
+      ),
+  ];
 
   void save(PriceItem i) => db.execute(
     'INSERT OR REPLACE INTO items(id,kind,name,unit,price,buy_price,code,min_qty,updated_at,deleted) VALUES(?,?,?,?,?,?,?,?,?,0)',

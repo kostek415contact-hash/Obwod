@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
 import '../../core/app.dart';
 import '../../core/money.dart';
 import '../../core/units.dart';
@@ -187,34 +188,33 @@ class _PriceListScreenState extends State<PriceListScreen> {
             onCode: openCode,
           ),
           Expanded(
-            child: ListView(
+            child: AppearList(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              children: [
-                for (final i in list)
-                  Card(
-                    child: ListTile(
-                      title: Text(i.name),
-                      subtitle: Text(
-                        '${formatMoney(i.price)} netto / ${i.unit}',
-                      ),
-                      onTap: () => edit(i),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        tooltip: 'Usuń',
-                        onPressed: () async {
-                          if (!await confirm(
-                            context,
-                            'Usunąć „${i.name}” z cennika?',
-                          )) {
-                            return;
-                          }
-                          widget.app.prices.delete(i.id);
-                          if (mounted) setState(() {});
-                        },
-                      ),
+              count: list.length,
+              item: (context, n) {
+                final i = list[n];
+                return Card(
+                  child: ListTile(
+                    title: Text(i.name),
+                    subtitle: Text('${formatMoney(i.price)} netto / ${i.unit}'),
+                    onTap: () => edit(i),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      tooltip: 'Usuń',
+                      onPressed: () async {
+                        if (!await confirm(
+                          context,
+                          'Usunąć „${i.name}” z cennika?',
+                        )) {
+                          return;
+                        }
+                        widget.app.prices.delete(i.id);
+                        if (mounted) setState(() {});
+                      },
                     ),
                   ),
-              ],
+                );
+              },
             ),
           ),
         ],

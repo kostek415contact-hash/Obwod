@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
 import '../../core/app.dart';
 import '../../core/money.dart';
 import '../../core/ui.dart';
@@ -56,52 +57,53 @@ class _ClientsScreenState extends State<ClientsScreen> {
             onChanged: (v) => setState(() => query = v),
           ),
           Expanded(
-            child: ListView(
+            child: AppearList(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              children: [
-                for (final c in list)
-                  Card(
-                    child: ListTile(
-                      title: Text(c.name),
-                      subtitle: Text(
-                        [
-                          c.address,
-                          c.phone,
-                        ].where((s) => s.isNotEmpty).join(' · '),
-                      ),
-                      onTap: () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => ClientScreen(widget.app, c),
-                          ),
-                        );
-                        if (mounted) setState(() {});
-                      },
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            tooltip: 'Usuń',
-                            onPressed: () async {
-                              if (!await confirm(
-                                context,
-                                'Usunąć klienta ${c.name}? Wyceny i protokoły '
-                                'zostaną jako „Bez klienta”, a zdjęć i opisów '
-                                'prac nie będzie już widać.',
-                              )) {
-                                return;
-                              }
-                              widget.app.clients.delete(c.id);
-                              if (mounted) setState(() {});
-                            },
-                          ),
-                        ],
-                      ),
+              count: list.length,
+              item: (context, n) {
+                final c = list[n];
+                return Card(
+                  child: ListTile(
+                    title: Text(c.name),
+                    subtitle: Text(
+                      [
+                        c.address,
+                        c.phone,
+                      ].where((s) => s.isNotEmpty).join(' · '),
+                    ),
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => ClientScreen(widget.app, c),
+                        ),
+                      );
+                      if (mounted) setState(() {});
+                    },
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline),
+                          tooltip: 'Usuń',
+                          onPressed: () async {
+                            if (!await confirm(
+                              context,
+                              'Usunąć klienta ${c.name}? Wyceny i protokoły '
+                              'zostaną jako „Bez klienta”, a zdjęć i opisów '
+                              'prac nie będzie już widać.',
+                            )) {
+                              return;
+                            }
+                            widget.app.clients.delete(c.id);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                      ],
                     ),
                   ),
-              ],
+                );
+              },
             ),
           ),
         ],

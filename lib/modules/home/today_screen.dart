@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
+import '../../core/dates.dart';
 import '../../core/app.dart';
 import '../../core/money.dart';
 import '../../core/theme.dart';
 import '../../core/ui.dart';
 import '../account/account.dart';
 import '../clients/client_picker.dart';
-import '../clients/client_screen.dart';
 import '../clients/contact.dart';
 import '../jobs/job_list.dart';
 import '../jobs/jobs.dart';
@@ -86,19 +87,21 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 
   Widget action(String label, IconData icon, VoidCallback onTap) => Expanded(
-    child: Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: SizedBox(
-          height: 82,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon),
-              const SizedBox(height: 6),
-              Text(label, textAlign: TextAlign.center),
-            ],
+    child: Pressable(
+      child: Card(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox(
+            height: 82,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon),
+                const SizedBox(height: 6),
+                Text(label, textAlign: TextAlign.center),
+              ],
+            ),
           ),
         ),
       ),
@@ -222,7 +225,7 @@ class _TodayScreenState extends State<TodayScreen> {
 
   List<Widget> pending() {
     final missing = shortages(app).length;
-    final due = reminders(app.protocols.all()).length;
+    final due = dueCount(app);
     final unpaid = seesMoney(app) ? unpaidQuotes(app) : <(Quote, int)>[];
     final drafts = app.sync.isWorker
         ? <Quote>[]

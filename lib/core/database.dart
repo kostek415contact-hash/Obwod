@@ -151,6 +151,17 @@ const _migrations = <List<String>>[
   ],
 ];
 
+/// Indeksy nie zmieniają danych, więc nie podnoszą wersji bazy: starszy
+/// program i starsze kopie działają z nimi bez zmian.
+const _indexes = {
+  'quote_lines': 'quote_id',
+  'payments': 'quote_id',
+  'stock_moves': 'item_id',
+  'photos': 'client_id',
+  'visits': 'client_id',
+  'boards': 'client_id',
+};
+
 Database openDatabase(String? path) {
   final db = path == null ? sqlite3.openInMemory() : sqlite3.open(path);
   final version = db.select('PRAGMA user_version').first.values.first as int;
@@ -165,6 +176,16 @@ Database openDatabase(String? path) {
     }
     db.execute('PRAGMA user_version = ${v + 1}');
     db.execute('COMMIT');
+  }
+  for (final i in _indexes.entries) {
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS ${i.key}_${i.value} ON ${i.key}(${i.value})',
+    );
+  }
+  if (path != null) {
+    // szybszy zapis i odczyt, który nie czeka na zapis
+    db.execute('PRAGMA journal_mode=WAL');
+    db.execute('PRAGMA synchronous=NORMAL');
   }
   return db;
 }

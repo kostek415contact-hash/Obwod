@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../protocols/protocol_files.dart';
+import '../../core/motion.dart';
 import '../../core/app.dart';
 import '../../core/files.dart';
 import '../../core/money.dart';
@@ -12,6 +13,7 @@ import '../clients/client_picker.dart';
 import '../clients/contact.dart';
 import '../payments/payments_section.dart';
 import '../photos/photos_screen.dart';
+import '../pricelist/catalog_sheet.dart';
 import '../pricelist/codes.dart';
 import '../pricelist/pricelist.dart';
 import '../scanner/scanner.dart';
@@ -72,119 +74,42 @@ class _QuoteEditorState extends State<QuoteEditor> {
     }
   }
 
-  Future<void> addItems() async {
-    final items = widget.app.prices.all();
-    var query = '';
-    var kind = ItemKind.labor;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (c) => StatefulBuilder(
-        builder: (c, setSheet) {
-          // ta sama pozycja w tej samej cenie to jeden wiersz wyceny
-          Iterable<QuoteLine> same(PriceItem i) => q.lines.where(
-            (l) =>
-                l.kind == i.kind &&
-                l.name == i.name &&
-                l.price == i.price &&
-                l.unit == i.unit,
-          );
-          void add(PriceItem i, [int count = 1]) {
-            change(() {
-              final found = same(i);
-              if (found.isEmpty) {
-                q.lines.add(QuoteLine.fromItem(i)..qty = count * 1000);
-              } else {
-                found.first.qty += count * 1000;
-              }
-            });
-            setSheet(() {});
-          }
+  /// Ta sama pozycja w tej samej cenie to jeden wiersz wyceny.
+  Iterable<QuoteLine> _same(PriceItem i) => q.lines.where(
+    (l) =>
+        l.kind == i.kind &&
+        l.name == i.name &&
+        l.price == i.price &&
+        l.unit == i.unit,
+  );
 
-          void remove(PriceItem i) {
-            change(() {
-              final line = same(i).first;
-              if (line.qty <= 1000) {
-                q.lines.remove(line);
-              } else {
-                line.qty -= 1000;
-              }
-            });
-            setSheet(() {});
-          }
+  void _addItem(PriceItem i, int count) => change(() {
+    final found = _same(i);
+    if (found.isEmpty) {
+      q.lines.add(QuoteLine.fromItem(i)..qty = count * 1000);
+    } else {
+      found.first.qty += count * 1000;
+    }
+  });
 
-          // szukanie przegląda cały cennik, bez niego widać wybraną część
-          final list = items
-              .where(
-                (i) => query.isEmpty
-                    ? i.kind == kind
-                    : matches('${i.name} ${i.code}', query),
-              )
-              .toList();
-          return Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
-            child: Column(
-              children: [
-                SearchField(
-                  hint: 'Nazwa lub kod…',
-                  onChanged: (v) => setSheet(() => query = v),
-                  onCode: (code) {
-                    // kod z kartonu dodaje całe opakowanie
-                    final found = findCode(items, code);
-                    if (found != null) add(found.item, found.pack);
-                    return found != null;
-                  },
-                ),
-                if (query.isEmpty)
-                  SegmentedButton<ItemKind>(
-                    segments: [
-                      for (final k in ItemKind.values)
-                        ButtonSegment(value: k, label: Text(k.label)),
-                    ],
-                    selected: {kind},
-                    onSelectionChanged: (s) => setSheet(() => kind = s.first),
-                  ),
-                if (items.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      'Cennik jest pusty. Dodaj pozycje w zakładce Cennik.',
-                    ),
-                  ),
-                Expanded(
-                  child: ListView(
-                    children: [
-                      for (final i in list)
-                        ListTile(
-                          title: Text(i.name),
-                          subtitle: Text(
-                            '${i.kind.label} · ${formatMoney(i.price)} / ${i.unit}',
-                          ),
-                          onTap: () => add(i),
-                          trailing: QtyStepper(
-                            qty: same(i).fold(0, (s, l) => s + l.qty),
-                            onPlus: () => add(i),
-                            onMinus: () => remove(i),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: FilledButton(
-                    onPressed: () => Navigator.pop(c),
-                    child: Text('Gotowe (pozycji: ${q.lines.length})'),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
+  Future<void> addItems() => pickFromPriceList(
+    context,
+    items: widget.app.prices.all(),
+    byKind: true,
+    emptyText: 'Cennik jest pusty. Dodaj pozycje w zakładce Cennik.',
+    subtitle: (i) => '${i.kind.label} · ${formatMoney(i.price)} / ${i.unit}',
+    quantity: (i) => _same(i).fold(0, (s, l) => s + l.qty),
+    add: _addItem,
+    remove: (i) => change(() {
+      final line = _same(i).first;
+      if (line.qty <= 1000) {
+        q.lines.remove(line);
+      } else {
+        line.qty -= 1000;
+      }
+    }),
+    doneLabel: () => 'Gotowe (pozycji: ${q.lines.length})',
+  );
 
   Future<void> editQty(QuoteLine l) async {
     final v = await askFields(
@@ -340,21 +265,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
       ).showSnackBar(SnackBar(content: Text('Nie ma w cenniku kodu $code.')));
       return;
     }
-    final item = found.item;
-    change(() {
-      final same = q.lines.where(
-        (l) =>
-            l.kind == item.kind &&
-            l.name == item.name &&
-            l.price == item.price &&
-            l.unit == item.unit,
-      );
-      if (same.isEmpty) {
-        q.lines.add(QuoteLine.fromItem(item)..qty = found.pack * 1000);
-      } else {
-        same.first.qty += found.pack * 1000;
-      }
-    });
+    _addItem(found.item, found.pack);
   }
 
   Widget discountBar() => Wrap(
@@ -523,7 +434,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
           Flexible(
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
+              child: ChangingText(
                 formatMoney(q.gross),
                 style: const TextStyle(
                   color: Colors.white,

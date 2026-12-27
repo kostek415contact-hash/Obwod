@@ -4,10 +4,10 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
+import '../../core/dates.dart';
 import '../../core/app.dart';
 import '../../core/database.dart';
 import '../../core/files.dart';
-import '../clients/client_screen.dart' show formatDay;
 import '../../core/theme.dart';
 import '../../core/ui.dart';
 import 'look_screen.dart';

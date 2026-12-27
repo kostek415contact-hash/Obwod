@@ -1,3 +1,5 @@
+import '../../core/cache.dart';
+
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../core/database.dart';
@@ -20,9 +22,21 @@ class ClientRepo {
     address: r['address'] as String,
   );
 
-  List<Client> all() =>
-      db.select('SELECT * FROM clients WHERE deleted=0').map(_from).toList()
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  /// Posortowane po nazwie.
+  List<Row> _rows() => memo(db, 'clients', () {
+    final rows = db.select('SELECT * FROM clients WHERE deleted=0').toList();
+    final keys = {for (final r in rows) r: (r['name'] as String).toLowerCase()};
+    return rows..sort((a, b) => keys[a]!.compareTo(keys[b]!));
+  });
+
+  List<Client> all() => _rows().map(_from).toList();
+
+  /// Nazwy wszystkich klientów po id, do list i wyszukiwania.
+  Map<String, String> names() => memo(
+    db,
+    'client names',
+    () => {for (final r in _rows()) r['id'] as String: r['name'] as String},
+  );
 
   Client? byId(String? id) => id == null
       ? null

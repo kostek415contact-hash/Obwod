@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
+import '../../core/dates.dart';
 import '../../core/app.dart';
 import '../../core/money.dart';
 import '../../core/ui.dart';
 import '../../core/widgets.dart';
-import '../clients/client_screen.dart';
 import '../clients/contact.dart';
 import 'files_section.dart';
 import 'protocol_editor.dart';
@@ -151,40 +152,41 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
             onChanged: (v) => setState(() => query = v),
           ),
           Expanded(
-            child: ListView(
+            child: AppearList(
               padding: const EdgeInsets.only(bottom: 88),
-              children: [
-                if (query.isEmpty) ...dueSoon(),
-                for (final r in rows)
-                  Card(
-                    child: ListTile(
-                      leading: Icon(
-                        verdictIcon(r.protocol.verdict),
-                        color: verdictColor(r.protocol.verdict),
-                      ),
-                      title: Text(r.client),
-                      subtitle: Text(
-                        '${formatDay(r.protocol.createdAt)}  ${r.protocol.title}\nobwody: ${r.protocol.circuits.length}, ${r.protocol.verdict.label}',
-                      ),
-                      isThreeLine: true,
-                      onTap: () => open(r.protocol),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        tooltip: 'Usuń',
-                        onPressed: () async {
-                          if (!await confirm(
-                            context,
-                            'Usunąć protokół (${r.client})?',
-                          )) {
-                            return;
-                          }
-                          widget.app.protocols.delete(r.protocol.id);
-                          if (mounted) setState(() {});
-                        },
-                      ),
+              header: [if (query.isEmpty) ...dueSoon()],
+              count: rows.length,
+              item: (context, n) {
+                final r = rows[n];
+                return Card(
+                  child: ListTile(
+                    leading: Icon(
+                      verdictIcon(r.protocol.verdict),
+                      color: verdictColor(r.protocol.verdict),
+                    ),
+                    title: Text(r.client),
+                    subtitle: Text(
+                      '${formatDay(r.protocol.createdAt)}  ${r.protocol.title}\nobwody: ${r.protocol.circuits.length}, ${r.protocol.verdict.label}',
+                    ),
+                    isThreeLine: true,
+                    onTap: () => open(r.protocol),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      tooltip: 'Usuń',
+                      onPressed: () async {
+                        if (!await confirm(
+                          context,
+                          'Usunąć protokół (${r.client})?',
+                        )) {
+                          return;
+                        }
+                        widget.app.protocols.delete(r.protocol.id);
+                        if (mounted) setState(() {});
+                      },
                     ),
                   ),
-              ],
+                );
+              },
             ),
           ),
         ],

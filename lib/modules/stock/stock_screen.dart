@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
+import '../../core/dates.dart';
 import '../../core/app.dart';
 import '../../core/money.dart';
 import '../../core/widgets.dart';
 import '../clients/client_picker.dart';
-import '../clients/client_screen.dart';
 import '../pricelist/codes.dart';
 import '../pricelist/pricelist.dart';
 import '../purchases/purchase_screen.dart';
@@ -102,27 +103,28 @@ class _StockScreenState extends State<StockScreen> {
                 ? const Center(
                     child: Text('Dodaj materiały w zakładce Cennik.'),
                   )
-                : ListView(
-                    children: [
-                      for (final i in rows)
-                        ListTile(
-                          title: Text(i.name),
-                          subtitle: Text(
-                            [
-                              levelOf(moves[i.id] ?? []).describe(i.unit),
-                              if (i.minQty != null)
-                                'minimum ${formatQty(i.minQty!)}',
-                            ].join(' · '),
-                          ),
-                          trailing: low(i, levelOf(moves[i.id] ?? []))
-                              ? Icon(
-                                  Icons.warning_amber,
-                                  color: Theme.of(context).colorScheme.error,
-                                )
-                              : const Icon(Icons.chevron_right),
-                          onTap: () => open(i),
+                : AppearList(
+                    count: rows.length,
+                    item: (context, n) {
+                      final i = rows[n];
+                      return ListTile(
+                        title: Text(i.name),
+                        subtitle: Text(
+                          [
+                            levelOf(moves[i.id] ?? []).describe(i.unit),
+                            if (i.minQty != null)
+                              'minimum ${formatQty(i.minQty!)}',
+                          ].join(' · '),
                         ),
-                    ],
+                        trailing: low(i, levelOf(moves[i.id] ?? []))
+                            ? Icon(
+                                Icons.warning_amber,
+                                color: Theme.of(context).colorScheme.error,
+                              )
+                            : const Icon(Icons.chevron_right),
+                        onTap: () => open(i),
+                      );
+                    },
                   ),
           ),
         ],

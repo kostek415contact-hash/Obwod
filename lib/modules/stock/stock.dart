@@ -1,3 +1,5 @@
+import '../../core/cache.dart';
+
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../core/database.dart';
@@ -85,13 +87,24 @@ class StockRepo {
   );
 
   /// Od najnowszych.
-  List<StockMove> all() => db
-      .select('SELECT * FROM stock_moves WHERE deleted=0 ORDER BY day DESC')
-      .map(_from)
-      .toList();
+  List<StockMove> all() => memo(
+    db,
+    'stock',
+    () => db.select(
+      'SELECT * FROM stock_moves WHERE deleted=0 ORDER BY day DESC',
+    ),
+  ).map(_from).toList();
 
-  List<StockMove> ofItem(String itemId) =>
-      all().where((m) => m.itemId == itemId).toList();
+  List<StockMove> ofItem(String itemId) => [
+    for (final r
+        in groupedRows(
+              db,
+              'SELECT * FROM stock_moves WHERE deleted=0 ORDER BY day DESC',
+              'item_id',
+            )[itemId] ??
+            const <Row>[])
+      _from(r),
+  ];
 
   Level level(String itemId) => levelOf(ofItem(itemId));
 

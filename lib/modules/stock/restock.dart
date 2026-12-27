@@ -1,3 +1,4 @@
+import '../../core/cache.dart';
 import '../../core/app.dart';
 import '../../core/money.dart';
 import '../pricelist/pricelist.dart';
@@ -34,19 +35,24 @@ Map<String, Level> stockLevels(AppData app) {
 }
 
 /// Braki pomniejszone o to, co już jest na ogólnej liście zakupów.
-List<Shortage> shortages(AppData app) {
+List<Shortage> shortages(AppData app) =>
+    memo(app.db, 'shortages', () => _shortages(app));
+
+List<Shortage> _shortages(AppData app) {
   final levels = stockLevels(app);
   final list = app.shopping.all().where((i) => i.clientId == null).toList();
+  final listed = <(String, String), int>{};
+  for (final i in list) {
+    final key = (i.unit, fold(i.name));
+    listed[key] = (listed[key] ?? 0) + i.qty;
+  }
   final result = <Shortage>[];
   for (final item in app.prices.all()) {
     if (item.kind != ItemKind.material) continue;
     final level = levels[item.id] ?? Level();
     var missing = (item.minQty ?? 0) - level.available;
-    for (final i in list) {
-      if (i.unit == item.unit && fold(i.name) == fold(item.name)) {
-        missing -= i.qty;
-      }
-    }
+    // nazwę przygotowujemy do porównania tylko, gdy w ogóle czegoś brakuje
+    if (missing > 0) missing -= listed[(item.unit, fold(item.name))] ?? 0;
     if (missing > 0) result.add(Shortage(item, level, missing));
   }
   return result;

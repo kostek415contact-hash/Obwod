@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'motion.dart';
+
 /// Kolory jednego motywu.
 class Palette extends ThemeExtension<Palette> {
   const Palette({
@@ -128,12 +130,13 @@ class Look {
     this.big = true,
     this.largeText = false,
     this.compact = false,
+    this.motion = true,
   });
   final String theme;
 
   /// Jasny lub ciemny według systemu.
   final bool system;
-  final bool big, largeText, compact;
+  final bool big, largeText, compact, motion;
 
   Look copyWith({
     String? theme,
@@ -141,12 +144,14 @@ class Look {
     bool? big,
     bool? largeText,
     bool? compact,
+    bool? motion,
   }) => Look(
     theme: theme ?? this.theme,
     system: system ?? this.system,
     big: big ?? this.big,
     largeText: largeText ?? this.largeText,
     compact: compact ?? this.compact,
+    motion: motion ?? this.motion,
   );
 
   /// Rozumie też dawne wartości `light`, `dark` i `system`.
@@ -167,12 +172,14 @@ class Look {
       big: flags.contains('b'),
       largeText: flags.contains('t'),
       compact: flags.contains('c'),
+      // zapisany brak animacji, żeby dawne ustawienia je włączały
+      motion: !flags.contains('n'),
     );
   }
 
   String encode() =>
       '$theme,${system ? 's' : ''}${big ? 'b' : ''}'
-      '${largeText ? 't' : ''}${compact ? 'c' : ''}';
+      '${largeText ? 't' : ''}${compact ? 'c' : ''}${motion ? '' : 'n'}';
 
   /// Motyw dla jasnego albo ciemnego trybu systemu.
   Palette palette(Brightness brightness) {
@@ -273,6 +280,12 @@ ThemeData obwodTheme(Palette p, Look look) {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
         side: BorderSide(color: p.line),
       ),
+    ),
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        for (final platform in TargetPlatform.values)
+          platform: const SoftTransitions(),
+      },
     ),
     listTileTheme: ListTileThemeData(dense: look.compact),
     filledButtonTheme: FilledButtonThemeData(style: button),

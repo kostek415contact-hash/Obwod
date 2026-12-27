@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.24.0
+- dużo szybsze czytanie bazy: indeksy, pamięć odczytów, zapis w trybie WAL
+- synchronizacja nie przelicza wszystkiego, gdy nic się nie zmieniło
+- długie listy budują tylko widoczne wiersze
+- animacje: przejścia ekranów, układanie list, uginające się kafelki, płynna kwota wyceny; wyłącznik w Ustawienia → Wygląd
+- porządki w kodzie: jeden spis modułów, wspólne wybieranie z cennika
+
 ## 0.23.0
 - ustawienia uporządkowane: Firma, Wygląd, Kopia zapasowa i Program (na komputerze w dwóch kolumnach)
 - „Dane do protokołów” w Protokołach: wykonujący pomiary (E) i sprawdzający (D) ze skanami świadectw, logo i załączniki

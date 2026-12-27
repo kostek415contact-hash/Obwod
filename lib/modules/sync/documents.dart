@@ -1,3 +1,5 @@
+import '../../core/cache.dart';
+
 import 'dart:convert';
 
 import 'package:sqlite3/sqlite3.dart';
@@ -92,7 +94,10 @@ const _optional = {
 const _line = ['id', 'kind', 'name', 'unit', 'price', 'qty', 'buy_price'];
 
 /// Wszystkie lokalne rekordy danego rodzaju, także usunięte.
-Map<String, Doc> readDocs(Database db, String kind) {
+Map<String, Doc> readDocs(Database db, String kind) =>
+    memo(db, 'docs:$kind', () => _readDocs(db, kind));
+
+Map<String, Doc> _readDocs(Database db, String kind) {
   if (kind == 'company') {
     return {
       for (final r in db.select('SELECT key,value FROM settings'))
@@ -101,6 +106,13 @@ Map<String, Doc> readDocs(Database db, String kind) {
     };
   }
   final (table, columns) = kind == 'photo' ? _photo : _columns[kind]!;
+  final lines = kind == 'quote'
+      ? groupedRows(
+          db,
+          'SELECT * FROM quote_lines WHERE deleted=0 ORDER BY position',
+          'quote_id',
+        )
+      : const <String, List<Row>>{};
   return {
     for (final r in db.select('SELECT * FROM $table'))
       r['id'] as String: Doc({
@@ -109,10 +121,7 @@ Map<String, Doc> readDocs(Database db, String kind) {
           if (r[c] != null || !_optional.contains(c)) c: r[c],
         if (kind == 'quote')
           'lines': [
-            for (final l in db.select(
-              'SELECT * FROM quote_lines WHERE quote_id=? AND deleted=0 ORDER BY position',
-              [r['id']],
-            ))
+            for (final l in lines[r['id']] ?? const <Row>[])
               {
                 for (final c in _line)
                   if (l[c] != null || c != 'buy_price') c: l[c],

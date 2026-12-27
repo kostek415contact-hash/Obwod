@@ -1,3 +1,5 @@
+import '../../core/cache.dart';
+
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../core/database.dart';
@@ -79,6 +81,7 @@ class Quote {
 
   /// Podpis, o ile wycena nie zmieniła się od jego złożenia.
   Signature? get signed {
+    if (signature.isEmpty) return null;
     final s = Signature.decode(signature);
     return s?.print == fingerprint ? s : null;
   }
@@ -113,29 +116,33 @@ class QuoteRepo {
     discountAmount: r['discount_amount'] as int,
     draft: r['draft'] == 1,
     signature: r['signature'] as String? ?? '',
-    lines: db
-        .select(
-          'SELECT * FROM quote_lines WHERE quote_id=? AND deleted=0 ORDER BY position',
-          [r['id']],
-        )
-        .map(
-          (l) => QuoteLine(
-            id: l['id'] as String,
-            kind: ItemKind.values.byName(l['kind'] as String),
-            name: l['name'] as String,
-            unit: l['unit'] as String,
-            price: l['price'] as int,
-            qty: l['qty'] as int,
-            buyPrice: l['buy_price'] as int?,
-          ),
-        )
-        .toList(),
+    lines: [
+      for (final l
+          in groupedRows(
+                db,
+                'SELECT * FROM quote_lines WHERE deleted=0 ORDER BY position',
+                'quote_id',
+              )[r['id']] ??
+              const <Row>[])
+        QuoteLine(
+          id: l['id'] as String,
+          kind: ItemKind.values.byName(l['kind'] as String),
+          name: l['name'] as String,
+          unit: l['unit'] as String,
+          price: l['price'] as int,
+          qty: l['qty'] as int,
+          buyPrice: l['buy_price'] as int?,
+        ),
+    ],
   );
 
-  List<Quote> all() => db
-      .select('SELECT * FROM quotes WHERE deleted=0 ORDER BY created_at DESC')
-      .map(_from)
-      .toList();
+  List<Quote> all() => memo(
+    db,
+    'quotes',
+    () => db.select(
+      'SELECT * FROM quotes WHERE deleted=0 ORDER BY created_at DESC',
+    ),
+  ).map(_from).toList();
 
   void save(Quote q) {
     final t = now();

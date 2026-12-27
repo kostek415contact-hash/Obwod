@@ -183,14 +183,17 @@ class Sync {
   }
 
   /// Czy coś na tym urządzeniu czeka na wysłanie.
-  bool hasPending() => kinds.any(
-    (kind) => readDocs(db, kind).entries.any((e) {
-      final base = _base(kind, e.key);
-      return base == null ? !e.value.deleted : !e.value.same(base.doc);
-    }),
-  );
+  bool hasPending() => kinds.any((kind) {
+    final sent = _sent(kind);
+    return readDocs(db, kind).entries.any(
+      (e) => sent.containsKey(e.key)
+          ? !_unchanged(sent, kind, e.key, e.value)
+          : !e.value.deleted,
+    );
+  });
 
   int _incomingDeletes(List<Map<String, dynamic>> remote) {
+    if (remote.isEmpty) return 0;
     final local = {for (final k in kinds) k: readDocs(db, k)};
     return remote.where((r) {
       final doc = local[r['kind']]?[r['rid']];
@@ -269,16 +272,30 @@ class Sync {
     );
   }
 
+  static String _encode(Doc doc) =>
+      jsonEncode({'data': doc.data, 'deleted': doc.deleted});
+
+  /// Czy rekord jest taki sam, jak ostatnio na serwerze. Najpierw porównanie
+  /// zapisu znak w znak, dopiero potem rozbieranie obu wersji.
+  bool _unchanged(Map<String, String> sent, String kind, String rid, Doc doc) {
+    final stored = sent[rid];
+    if (stored == null) return false;
+    if (stored == _encode(doc)) return true;
+    return doc.same(_base(kind, rid)?.doc);
+  }
+
+  /// Zapisane wersje z serwera dla jednego rodzaju.
+  Map<String, String> _sent(String kind) => {
+    for (final r in db.select('SELECT rid,doc FROM sync_state WHERE kind=?', [
+      kind,
+    ]))
+      r['rid'] as String: r['doc'] as String,
+  };
+
   void _setBase(String kind, String rid, int rev, String pbId, Doc doc) =>
       db.execute(
         'INSERT OR REPLACE INTO sync_state(kind,rid,rev,pb_id,doc) VALUES(?,?,?,?,?)',
-        [
-          kind,
-          rid,
-          rev,
-          pbId,
-          jsonEncode({'data': doc.data, 'deleted': doc.deleted}),
-        ],
+        [kind, rid, rev, pbId, _encode(doc)],
       );
 
   void _keep(String kind, String rid, Doc doc, String reason) => db.execute(
@@ -374,10 +391,17 @@ class Sync {
       }
     }
     for (final kind in kinds) {
+      // oddech dla interfejsu między rodzajami danych
+      await Future<void>.delayed(Duration.zero);
+      final sent = _sent(kind);
       for (final e in readDocs(db, kind).entries) {
         final doc = e.value;
+        if (sent.containsKey(e.key)
+            ? _unchanged(sent, kind, e.key, doc)
+            : doc.deleted) {
+          continue;
+        }
         final base = _base(kind, e.key);
-        if (base == null ? doc.deleted : doc.same(base.doc)) continue;
         if (holdDeletes && doc.deleted && kind != 'shopping') continue;
         final rev = (base?.rev ?? 0) + 1;
         final body = {'data': doc.data, 'deleted': doc.deleted, 'rev': rev};

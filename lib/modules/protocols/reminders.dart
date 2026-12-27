@@ -1,3 +1,5 @@
+import '../../core/app.dart';
+import '../../core/cache.dart';
 import 'protocols.dart';
 
 /// Data wpisana ręcznie: „05.03.2031”, „5-3-2031” albo „2031-03-05”.
@@ -58,4 +60,15 @@ List<Reminder> reminders(
           DateTime.utc(due.year, due.month, due.day).difference(from).inDays,
         ),
   ].where((r) => r.days <= ahead).toList()..sort((a, b) => a.days - b.days);
+}
+
+/// Liczba przypomnień na znaczku w menu, bez czytania protokołów od nowa
+/// przy każdym przerysowaniu.
+int dueCount(AppData app) {
+  final today = DateTime.now().toIso8601String().substring(0, 10);
+  return memo(
+    app.db,
+    'due:$today',
+    () => reminders(app.protocols.all()).length,
+  );
 }

@@ -6,7 +6,7 @@ import '../../core/money.dart';
 import '../../core/units.dart';
 import '../../core/widgets.dart';
 import '../clients/client_picker.dart';
-import '../pricelist/codes.dart';
+import '../pricelist/catalog_sheet.dart';
 import '../pricelist/pricelist.dart';
 import '../stock/restock.dart';
 import '../stock/stock.dart';
@@ -81,81 +81,23 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
         .all()
         .where((i) => i.kind == ItemKind.material)
         .toList();
-    var query = '';
     final levels = stockLevels(widget.app);
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (c) => StatefulBuilder(
-        builder: (c, setSheet) {
-          void add(PriceItem i) => setSheet(
-            () => repo.add(
-              ShopItem(clientId: client, name: i.name, unit: i.unit),
-            ),
-          );
-          return Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
-            child: Column(
-              children: [
-                SearchField(
-                  hint: 'Nazwa lub kod…',
-                  onChanged: (v) => setSheet(() => query = v),
-                  onCode: (code) {
-                    final found = findCode(items, code);
-                    if (found != null) {
-                      // kod kartonu dodaje całe opakowanie
-                      setSheet(
-                        () => repo.add(
-                          ShopItem(
-                            clientId: client,
-                            name: found.item.name,
-                            unit: found.item.unit,
-                            qty: found.pack * 1000,
-                          ),
-                        ),
-                      );
-                    }
-                    return found != null;
-                  },
-                ),
-                if (items.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('W cenniku nie ma jeszcze materiałów.'),
-                  ),
-                Expanded(
-                  child: ListView(
-                    children: [
-                      for (final i in items)
-                        if (matches('${i.name} ${i.code}', query))
-                          ListTile(
-                            title: Text(i.name),
-                            subtitle: Text(onStock(i, levels)),
-                            onTap: () => add(i),
-                            trailing: QtyStepper(
-                              qty: repo.quantity(client, i.name, i.unit),
-                              onPlus: () => add(i),
-                              onMinus: () => setSheet(
-                                () => repo.takeOne(client, i.name, i.unit),
-                              ),
-                            ),
-                          ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: FilledButton(
-                    onPressed: () => Navigator.pop(c),
-                    child: const Text('Gotowe'),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+    await pickFromPriceList(
+      context,
+      items: items,
+      emptyText: 'W cenniku nie ma jeszcze materiałów.',
+      subtitle: (i) => onStock(i, levels),
+      quantity: (i) => repo.quantity(client, i.name, i.unit),
+      // kod kartonu dodaje całe opakowanie
+      add: (i, count) => repo.add(
+        ShopItem(
+          clientId: client,
+          name: i.name,
+          unit: i.unit,
+          qty: count * 1000,
+        ),
       ),
+      remove: (i) => repo.takeOne(client, i.name, i.unit),
     );
     if (mounted) setState(() {});
   }
