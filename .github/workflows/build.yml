@@ -109,7 +109,12 @@ jobs:
           # nikt nie może sam założyć konta
           code=$(curl -s -o /dev/null -w '%{http_code}' $api/users/records -H 'content-type: application/json' \
             -d '{"email":"x@test.pl","password":"test-haslo-123","passwordConfirm":"test-haslo-123","role":"owner"}')
-          test "$code" = 403
+          echo "Rejestracja bez logowania: HTTP $code"
+          case "$code" in 400|403) ;; *) exit 1 ;; esac
+          # i takie konto naprawdę nie istnieje
+          login=$(curl -s -o /dev/null -w '%{http_code}' $api/users/auth-with-password -H 'content-type: application/json' \
+            -d '{"identity":"x@test.pl","password":"test-haslo-123"}')
+          test "$login" = 400
       - run: flutter test test/sync_test.dart
         env:
           OBWOD_TEST_SERVER: http://127.0.0.1:8090
