@@ -52,8 +52,16 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
         row.create = row.item == null && similarItems(items, line.name).isEmpty;
         rows.add(row);
       }
+      // suma pasuje dopiero po doliczeniu VAT, więc ceny są netto
+      final total = documentTotal;
+      if (total != null && isNetSum(sumOfRows, total, rows.length)) {
+        gross = false;
+      }
     });
   }
+
+  int get sumOfRows =>
+      rows.fold(0, (s, r) => s + (r.line.total ?? r.line.computed));
 
   Future<void> photo(ImageSource source) async {
     setState(() => busy = true);
@@ -109,7 +117,11 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
         ..qty = parseQty(v[1])!
         ..unit = v[2].isEmpty ? 'szt.' : v[2]
         ..price = parseMoney(v[3])!;
-      if (changed) line.total = null;
+      if (changed) {
+        line
+          ..total = null
+          ..discount = 0;
+      }
     });
   }
 
@@ -203,13 +215,23 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
       message('Wybierz materiał dla pozycji: $undecided.');
       return;
     }
-    final otherUnit = rows
-        .where((r) => r.item != null && r.item!.unit != r.line.unit)
-        .length;
+    final otherUnit = [
+      for (final r in rows)
+        if (r.item != null && r.item!.unit != r.line.unit)
+          '\n• ${r.item!.name}: ${r.line.unit} zamiast ${r.item!.unit}',
+    ];
+    final again = alreadyReceived(widget.app, rows);
     if (!await confirm(
       context,
-      'Przyjąć na magazyn pozycje: ${rows.length}?'
-      '${otherUnit > 0 ? ' Uwaga: $otherUnit ma inną jednostkę niż w cenniku.' : ''}',
+      [
+        if (again)
+          'Uwaga: te pozycje w tych ilościach były już przyjęte z zakupu. '
+              'Czy to nie ten sam dokument?\n\n',
+        'Przyjąć na magazyn pozycje: ${rows.length}?',
+        if (otherUnit.isNotEmpty)
+          '\n\nInna jednostka niż w cenniku, ilość nie będzie przeliczona:'
+              '${otherUnit.join()}',
+      ].join(),
     )) {
       return;
     }
@@ -241,7 +263,9 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
             Text(line.name, style: theme.textTheme.titleSmall),
             Text(
               '${formatQty(line.qty)} ${line.unit} × '
-              '${formatMoney(line.price)} = '
+              '${formatMoney(line.price)}'
+              '${line.discount > 0 ? ' − rabat ${formatMoney(line.discount)}' : ''}'
+              ' = '
               '${formatMoney(line.total ?? line.computed)}',
             ),
             if (!line.consistent)
@@ -296,8 +320,11 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
   @override
   Widget build(BuildContext context) {
     final levels = stockLevels(widget.app);
-    final sum = rows.fold(0, (s, r) => s + (r.line.total ?? r.line.computed));
+    final sum = sumOfRows;
     final total = documentTotal;
+    final matching =
+        total != null &&
+        (total == sum || !gross && isNetSum(sum, total, rows.length));
     return PopScope(
       canPop: rows.isEmpty,
       onPopInvokedWithResult: (popped, _) async {
@@ -364,15 +391,14 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                     child: Text(
                       [
                         'Pozycji: ${rows.length}, razem ${formatMoney(sum)}',
-                        if (total != null && total == sum)
-                          'zgadza się z sumą dokumentu',
-                        if (total != null && total != sum)
+                        if (matching) 'zgadza się z sumą dokumentu',
+                        if (total != null && !matching)
                           'na dokumencie ${formatMoney(total)}, różnica '
                               '${formatMoney(total - sum)}',
                       ].join(' · '),
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: total != null && total != sum
+                        color: total != null && !matching
                             ? Theme.of(context).colorScheme.error
                             : null,
                       ),

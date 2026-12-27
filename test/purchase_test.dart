@@ -61,6 +61,53 @@ void main() {
     expect(r.total, 36716);
   });
 
+  test('kwoty od tysiąca ze spacją', () {
+    final r = parseReceipt([
+      'PARAGON FISKALNY',
+      'SZAFA 1 SZT*1 234.56 1 234.56A',
+      'SUMA: PLN 1 234.56',
+    ]);
+    expect(r.lines.single.price, 123456);
+    expect(r.sum, r.total);
+    final f = parseReceipt([
+      '1 Przewód YDY 5x10 m 500 12,00 6 000,00 23% 7 380,00',
+    ]);
+    expect(f.lines.single.total, 600000);
+    expect(f.lines.single.qty, 500000);
+  });
+
+  test('rabat pod pozycją nie trafia do nazwy następnej', () {
+    final r = parseReceipt([
+      'PARAGON FISKALNY',
+      'PUSZKA 10 SZT*1.00 10.00A',
+      'RABAT -2.00 8.00A',
+      'LISTWA 1 SZT*5.00 5.00A',
+      'SUMA: PLN 13.00',
+    ]);
+    expect(r.lines.map((l) => l.name), ['PUSZKA', 'LISTWA']);
+    expect(r.lines.first.total, 800);
+    expect(r.lines.first.unitPrice, 80);
+    expect(r.lines.first.consistent, isTrue);
+    expect(r.sum, r.total);
+  });
+
+  test('suma brutto przy cenach netto, ten sam zakup drugi raz', () {
+    expect(isNetSum(1000, 1230, 1), isTrue);
+    expect(isNetSum(1000, 1000, 1), isFalse);
+    final app = AppData(openDatabase(null), '.');
+    List<PurchaseRow> rows() => [
+      PurchaseRow(DocLine(name: 'Puszka', qty: 10000, unit: 'szt.', price: 100))
+        ..create = true,
+    ];
+    final first = rows();
+    expect(alreadyReceived(app, first), isFalse);
+    receive(app, first, gross: false);
+    final again = rows()..first.item = app.prices.all().single;
+    expect(alreadyReceived(app, again), isTrue);
+    again.first.line.qty = 20000;
+    expect(alreadyReceived(app, again), isFalse);
+  });
+
   test('przekrzywione zdjęcie: kolumny sklejają się w wiersze', () {
     Piece piece(String text, double x, double y) =>
         (text: text, x: x, y: y + x * 0.05, height: 20, angle: 0.05);

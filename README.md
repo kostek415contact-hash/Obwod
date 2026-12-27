@@ -2,7 +2,8 @@
 
 <img src="assets/icon/obwod.png" alt="Ikona Obwód" width="128">
 
-Program dla elektryka na Androida, Linuksa i Windowsa: klienci, cennik, wyceny w PDF.
+Program dla elektryka na Androida, Linuksa i Windowsa: klienci, zlecenia i płatności,
+cennik i wyceny w PDF, zakupy i magazyn, rozdzielnice i protokoły pomiarów.
 
 **[Pobierz z Releases](https://github.com/kostek415contact-hash/Obwod/releases)** ·
 [Zmiany](CHANGELOG.md) · [Plan prac](ROADMAP.md) · [Serwer danych](docs/SERWER.md)
@@ -56,6 +57,26 @@ Program przy starcie sprawdza, czy w Releases jest nowsza wersja, i pyta o insta
 
 Zapisana wycena zachowuje swoje ceny, nawet gdy zmienisz cennik.
 
+## Zlecenia i płatności
+**Kalendarz** trzyma terminy i przypomina o przeglądach. Zaliczki i wpłaty
+dopisujesz przy wycenie. Na karcie klienta widać wcześniejsze prace, zdjęcia,
+protokoły i zakupy.
+
+## Zakupy i magazyn
+**Zakupy** to lista ogólna i osobne listy dla klientów. Przycisk magazynu otwiera
+stany: przyjęcia, wydania i rezerwacje (rezerwację można cofnąć). Ustaw minimum
+przy materiale, a program przypomni, że trzeba go dokupić.
+
+**Magazyn → Paragon / faktura:** na telefonie zrób zdjęcie, na komputerze wklej
+tekst. Zanim cokolwiek trafi na stan, sprawdź pozycje, ilości, jednostki
+i przełącznik **brutto / netto** (program liczy VAT 23%). Odczyt ze zdjęcia bywa
+niedokładny. Jeden materiał może mieć wiele kodów rozdzielonych `;`, a `kod*100`
+oznacza karton po 100.
+
+## Rozdzielnice
+Opis obwodów, zdjęcia, naklejka na drzwiczki z kodem QR i wczytanie obwodów
+do protokołu.
+
 ## Zdjęcia instalacji
 **Klienci → ikona aparatu** przy kliencie (albo przy wycenie). Wybierz pomieszczenie
 i rób zdjęcia jedno po drugim, cofnięcie w aparacie kończy serię. Zdjęcia trafiają
@@ -67,6 +88,8 @@ PDF (pętla zwarcia, izolacja, RCD). Ocenę zawsze sprawdź sam: program nie
 zastępuje osoby z uprawnieniami.
 
 ## Synchronizacja
+Pierwsze konto właściciela na nowym serwerze zakłada się na ekranie logowania.
+Obok bazy głównej można trzymać testową: [docs/SERWER.md](docs/SERWER.md).
 Po zalogowaniu program sam wysyła zmiany kilka sekund po edycji i co 2 minuty
 pobiera cudze. Stan pokazuje pasek na dole. Gdy 10 lub więcej rekordów ma zostać
 usuniętych naraz, program czeka na potwierdzenie. Przed przyjęciem zmian z serwera

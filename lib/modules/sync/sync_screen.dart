@@ -175,7 +175,7 @@ class _SyncScreenState extends State<SyncScreen> {
                   subtitle: sync.managesUsers
                       ? null
                       : const Text(
-                          'Najpierw zaktualizuj serwer: uruchom na nim konto.sh',
+                          'Serwer ma starszą wersję. Zaktualizuj go: obwod-update',
                         ),
                   trailing: const Icon(Icons.chevron_right),
                   enabled: sync.managesUsers,

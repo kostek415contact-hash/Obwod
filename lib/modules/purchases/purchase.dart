@@ -1,4 +1,5 @@
 import '../../core/app.dart';
+import '../../core/database.dart';
 import '../../core/money.dart';
 import '../pricelist/codes.dart';
 import '../pricelist/markup.dart';
@@ -39,13 +40,39 @@ PriceItem? sureMatch(Iterable<PriceItem> items, DocLine line) {
 int netPrice(int price, {required bool gross}) =>
     gross ? (price * 100 / 123).round() : price;
 
+/// Czy pozycje z cenami netto dają sumę brutto z dokumentu (VAT 23%).
+/// Zaokrąglenia mogą się różnić o grosz na pozycji.
+bool isNetSum(int sum, int total, int lines) =>
+    sum > 0 && (total - (sum * 1.23).round()).abs() <= (lines < 2 ? 2 : lines);
+
+const purchaseNote = 'z zakupu';
+
+/// Czy wszystkie te pozycje były już przyjęte z zakupu w ostatnich 60 dniach,
+/// czyli pewnie ten sam dokument drugi raz.
+bool alreadyReceived(AppData app, List<PurchaseRow> rows) {
+  final since = now() - const Duration(days: 60).inMilliseconds;
+  final earlier = app.stock
+      .all()
+      .where((m) => m.note == purchaseNote && m.day >= since)
+      .toList();
+  if (rows.isEmpty) return false;
+  for (final row in rows) {
+    final i = earlier.indexWhere(
+      (m) => m.itemId == row.item?.id && m.qty == row.line.qty,
+    );
+    if (i < 0) return false;
+    earlier.removeAt(i);
+  }
+  return true;
+}
+
 /// Przyjmuje pozycje na magazyn: zakłada nowe materiały, poprawia ceny zakupu
 /// i zapamiętuje kody oraz nazwy z dokumentu.
 void receive(AppData app, List<PurchaseRow> rows, {required bool gross}) {
   final markup = parseMarkup(app.settings.get('markup')) ?? 0;
   for (final row in rows) {
     final line = row.line;
-    final net = netPrice(line.price, gross: gross);
+    final net = netPrice(line.unitPrice, gross: gross);
     final all = app.prices.all();
     final known = row.create
         ? materialFor(all, line.name, line.unit)
@@ -70,6 +97,6 @@ void receive(AppData app, List<PurchaseRow> rows, {required bool gross}) {
       item.code = addAlias(item.code, line.name);
     }
     app.prices.save(item);
-    app.stock.add(item, MoveKind.receive, line.qty, note: 'z zakupu');
+    app.stock.add(item, MoveKind.receive, line.qty, note: purchaseNote);
   }
 }

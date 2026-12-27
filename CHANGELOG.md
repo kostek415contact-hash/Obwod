@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.20.1
+- paragon: kwoty od tysiąca ze spacją, rabat pod pozycją, ceny netto rozpoznawane po sumie
+- ostrzeżenie przed przyjęciem drugi raz tego samego zakupu
+- w wycenie kod kartonu dodaje całe opakowanie
+- aktualne komunikaty o aktualizacji serwera i opis w README
+
 ## 0.20.0
 - paragon albo faktura: odczyt ze zdjęcia na telefonie (albo z wklejonego tekstu), sprawdzenie sum, podobne pozycje i przyjęcie na magazyn
 - wiele kodów na jeden materiał, także karton (kod*100)

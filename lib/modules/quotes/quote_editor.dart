@@ -83,13 +83,13 @@ class _QuoteEditorState extends State<QuoteEditor> {
                 l.price == i.price &&
                 l.unit == i.unit,
           );
-          void add(PriceItem i) {
+          void add(PriceItem i, [int count = 1]) {
             change(() {
               final found = same(i);
               if (found.isEmpty) {
-                q.lines.add(QuoteLine.fromItem(i));
+                q.lines.add(QuoteLine.fromItem(i)..qty = count * 1000);
               } else {
-                found.first.qty += 1000;
+                found.first.qty += count * 1000;
               }
             });
             setSheet(() {});
@@ -123,8 +123,9 @@ class _QuoteEditorState extends State<QuoteEditor> {
                   hint: 'Nazwa lub kod…',
                   onChanged: (v) => setSheet(() => query = v),
                   onCode: (code) {
-                    final found = findCode(items, code)?.item;
-                    if (found != null) add(found);
+                    // kod z kartonu dodaje całe opakowanie
+                    final found = findCode(items, code);
+                    if (found != null) add(found.item, found.pack);
                     return found != null;
                   },
                 ),

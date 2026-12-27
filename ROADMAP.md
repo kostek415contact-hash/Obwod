@@ -16,6 +16,7 @@
 - [x] instrukcja serwera PocketBase na Proxmox i kopii zapasowych
 - [x] logowanie i role wymuszane na serwerze
 - [x] pracownicy i uprawnienia zarządzane w programie
+- [x] baza główna i testowa na jednym serwerze
 - [x] synchronizacja telefonu i PC, odkładanie zmian przy konflikcie
 - [x] automatyczna synchronizacja z zabezpieczeniami
 - [x] przywracanie kopii bazy

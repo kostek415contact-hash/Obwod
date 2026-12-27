@@ -10,12 +10,19 @@ class DocLine {
     required this.unit,
     required this.price,
     this.total,
+    this.discount = 0,
   });
   String name, unit;
   int qty, price;
   int? total;
 
-  int get computed => (qty * price / 1000).round();
+  /// Rabat do tej pozycji, w groszach.
+  int discount;
+
+  int get computed => (qty * price / 1000).round() - discount;
+
+  /// Cena za jednostkę po rabacie.
+  int get unitPrice => discount == 0 ? price : (computed * 1000 / qty).round();
 
   /// Ilość razy cena zgadza się z wartością z dokumentu (grosz na zaokrąglenie).
   bool get consistent => total == null || (computed - total!).abs() <= 1;
@@ -32,7 +39,8 @@ class Receipt {
 }
 
 const _units = r'(szt|sztuk|mb|m|kpl|opk|op|opak|kg|l|rol)';
-const _money = r'(\d{1,6}[.,]\d{2})';
+// od tysiąca kwota bywa ze spacją: 1 234,56
+const _money = r'(\d{1,3}(?: \d{3})+[.,]\d{2}|\d{1,6}[.,]\d{2})';
 
 /// Paragon: ilość jednostka * cena.
 final _times = RegExp(
@@ -62,6 +70,8 @@ final _sum = RegExp(
   r'(\d[\d ]*[.,]\d{2})',
   caseSensitive: false,
 );
+
+final _discount = RegExp(r'^(rabat|upust|opust)\b', caseSensitive: false);
 
 int _grosze(String s) =>
     (double.parse(s.replaceAll(' ', '').replaceAll(',', '.')) * 100).round();
@@ -100,6 +110,21 @@ Receipt parseReceipt(List<String> rows) {
     if (sum != null) total ??= _grosze(sum[2]!);
     if (ended || _end.hasMatch(row)) {
       ended = true;
+      continue;
+    }
+
+    // rabat stoi pod pozycją, której dotyczy
+    if (_discount.hasMatch(row)) {
+      final amounts = RegExp(_money).allMatches(row);
+      if (amounts.isNotEmpty && lines.isNotEmpty) {
+        // „-2,00 8,00”: kwota rabatu ma minus, druga to wartość po rabacie
+        final minus = RegExp('-\\s*$_money').firstMatch(row);
+        final amount = _grosze(minus?[1] ?? amounts.first[1]!);
+        final last = lines.last;
+        last.discount += amount;
+        if (last.total != null) last.total = last.total! - amount;
+      }
+      pending.clear();
       continue;
     }
 

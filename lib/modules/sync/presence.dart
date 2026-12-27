@@ -179,7 +179,7 @@ class EditBanner extends StatelessWidget {
           ? (
               Icons.info_outline,
               colors.surfaceContainerHighest,
-              'Zaktualizuj serwer (konto.sh), aby widzieć, kto edytuje.',
+              'Zaktualizuj serwer (obwod-update), aby widzieć, kto edytuje.',
             )
           : null;
       if (b == null) return const SizedBox.shrink();
