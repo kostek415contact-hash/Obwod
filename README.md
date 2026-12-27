@@ -2,7 +2,7 @@
 
 <img src="assets/icon/obwod.png" alt="Ikona Obwód" width="128">
 
-Program dla elektryka na Androida i Linuksa. Plan prac: [ROADMAP.md](ROADMAP.md).
+Program dla elektryka na Androida i Linuksa. Plan prac: [ROADMAP.md](ROADMAP.md). Serwer danych: [docs/SERWER.md](docs/SERWER.md).
 
 ## Co działa w 0.1
 - klienci

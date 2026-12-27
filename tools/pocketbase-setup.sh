@@ -1,0 +1,55 @@
+#!/bin/sh
+# Uruchom jako root WEWNĄTRZ kontenera z Debianem (nie na hoście Proxmox).
+set -eu
+VER=${VER:-0.43.3}
+BASE=https://ganigeorgiev.com/meta/pocketbase/pocketbase/download/v$VER
+ZIP=pocketbase_${VER}_linux_amd64.zip
+
+[ -e /etc/pve ] && { echo "To jest host Proxmox. Uruchom w kontenerze."; exit 1; }
+[ -e /opt/pocketbase/pocketbase ] && { echo "PocketBase już jest zainstalowany."; exit 1; }
+
+apt-get update
+apt-get install -y curl unzip ca-certificates
+id pocketbase >/dev/null 2>&1 || useradd --system --home /opt/pocketbase --shell /usr/sbin/nologin pocketbase
+
+tmp=$(mktemp -d)
+cd "$tmp"
+curl -fLO "$BASE/$ZIP"
+curl -fLO "$BASE/checksums.txt"
+grep " $ZIP\$" checksums.txt | sha256sum -c -
+unzip -q "$ZIP" pocketbase
+install -d -o pocketbase -g pocketbase -m 750 /opt/pocketbase /opt/pocketbase/pb_data
+install -m 755 pocketbase /opt/pocketbase/pocketbase
+rm -rf "$tmp"
+
+cat > /etc/systemd/system/pocketbase.service <<EOF
+[Unit]
+Description=PocketBase (Obwod)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pocketbase
+WorkingDirectory=/opt/pocketbase
+ExecStart=/opt/pocketbase/pocketbase serve --http=0.0.0.0:8090 --dir=/opt/pocketbase/pb_data
+Restart=always
+RestartSec=5
+LimitNOFILE=4096
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+printf 'E-mail administratora: '
+read -r email
+printf 'Hasło (minimum 10 znaków): '
+stty -echo; read -r pass; stty echo; echo
+runuser -u pocketbase -- /opt/pocketbase/pocketbase superuser upsert "$email" "$pass" --dir=/opt/pocketbase/pb_data
+unset pass
+
+systemctl daemon-reload
+systemctl enable --now pocketbase
+sleep 3
+curl -fsS http://127.0.0.1:8090/api/health && echo
+echo "Gotowe. Panel: http://$(hostname -I | awk '{print $1}'):8090/_/"
