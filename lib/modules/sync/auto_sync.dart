@@ -9,6 +9,7 @@ const _watched = {
   'quotes',
   'quote_lines',
   'protocols',
+  'shopping',
   'photos',
 };
 

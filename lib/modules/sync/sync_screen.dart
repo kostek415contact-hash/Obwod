@@ -11,6 +11,7 @@ const _kindNames = {
   'item': 'Cennik',
   'quote': 'Wycena',
   'protocol': 'Protokół',
+  'shopping': 'Zakupy',
   'photo': 'Zdjęcie',
   'company': 'Dane firmy',
 };

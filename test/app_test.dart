@@ -57,7 +57,13 @@ void main() {
         addTearDown(t.view.reset);
         final app = AppData(openDatabase(null), '.');
         await t.pumpWidget(ObwodApp(app));
-        for (final label in ['Cennik', 'Ustawienia', 'Protokoły', 'Klienci']) {
+        for (final label in [
+          'Cennik',
+          'Ustawienia',
+          'Protokoły',
+          'Zakupy',
+          'Klienci',
+        ]) {
           await t.tap(find.text(label).last);
           await t.pumpAndSettle();
           expect(t.takeException(), isNull);
@@ -71,6 +77,25 @@ void main() {
       },
     );
   }
+
+  testWidgets('zakupy: ręczne dodanie i odhaczenie, ekran 360', (t) async {
+    t.view.physicalSize = const Size(360, 740);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = AppData(openDatabase(null), '.');
+    await t.pumpWidget(ObwodApp(app));
+    await t.tap(find.text('Zakupy'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Dodaj ręcznie'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'Taśma');
+    await t.tap(find.text('Zapisz'));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(Checkbox));
+    await t.pumpAndSettle();
+    expect(app.shopping.all().single.done, isTrue);
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets('ekran synchronizacji, ekran 360', (t) async {
     t.view.physicalSize = const Size(360, 800);

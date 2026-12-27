@@ -9,6 +9,7 @@ import 'modules/pricelist/pricelist_screen.dart';
 import 'modules/protocols/protocols_screen.dart';
 import 'modules/quotes/quotes_screen.dart';
 import 'modules/settings/settings_screen.dart';
+import 'modules/shopping/shopping_screen.dart';
 import 'modules/sync/auto_sync.dart';
 import 'modules/sync/sync_bar.dart';
 import 'modules/updates/update_dialog.dart';
@@ -48,6 +49,11 @@ final modules =
         icon: Icons.fact_check_outlined,
         screen: ProtocolsScreen.new,
       ),
+      (
+        label: 'Zakupy',
+        icon: Icons.shopping_cart_outlined,
+        screen: ShoppingScreen.new,
+      ),
       (label: 'Klienci', icon: Icons.people_outline, screen: ClientsScreen.new),
       (label: 'Cennik', icon: Icons.list_alt, screen: PriceListScreen.new),
       (
@@ -71,6 +77,12 @@ ThemeData obwodTheme(Brightness brightness) {
         ? const Color(0xFF121416)
         : const Color(0xFFF3F4F2),
     fontFamily: 'DejaVu',
+    // sześć zakładek musi się zmieścić na wąskim telefonie
+    navigationBarTheme: const NavigationBarThemeData(
+      labelTextStyle: WidgetStatePropertyAll(
+        TextStyle(fontSize: 9.5, fontFamily: 'DejaVu'),
+      ),
+    ),
   );
 }
 

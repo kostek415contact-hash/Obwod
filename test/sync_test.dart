@@ -7,6 +7,7 @@ import 'package:obwod/core/database.dart';
 import 'package:obwod/modules/clients/clients.dart';
 import 'package:obwod/modules/pricelist/pricelist.dart';
 import 'package:obwod/modules/quotes/quotes.dart';
+import 'package:obwod/modules/shopping/shopping.dart';
 import 'package:obwod/modules/protocols/protocols.dart';
 import 'package:obwod/modules/sync/api.dart';
 import 'package:obwod/modules/sync/auto_sync.dart';
@@ -29,6 +30,55 @@ void main() {
     );
     expect(() => normalizeServer('http://example.com'), throwsFormatException);
     expect(() => normalizeServer('172.32.0.1'), throwsFormatException);
+  });
+
+  test('lista zakupów: z wyceny, scalanie i synchronizacja', () async {
+    final fake = FakeServer();
+    await fake.start();
+    addTearDown(() => fake.http.close(force: true));
+    Future<AppData> device() async {
+      final dir = await Directory.systemTemp.createTemp('obwod-test');
+      addTearDown(() => dir.delete(recursive: true));
+      final app = AppData(openDatabase(null), dir.path);
+      await app.sync.login(fake.url, 'owner@test.pl', 'test-haslo-123');
+      return app;
+    }
+
+    final a = await device();
+    final quote = Quote(title: 'Test')
+      ..lines.add(
+        QuoteLine.fromItem(
+          PriceItem(
+            name: 'Przewód',
+            price: 500,
+            unit: 'm',
+            kind: ItemKind.material,
+          ),
+        )..qty = 25000,
+      );
+    expect(a.shopping.addQuote(quote), 1);
+    a.shopping.save(a.shopping.all().single..done = true);
+    quote.lines.single.qty = 30000;
+    a.shopping.addQuote(quote); // bez dubla, stan "kupione" zostaje
+    expect(a.shopping.all().single.qty, 30000);
+    expect(a.shopping.all().single.done, isTrue);
+    for (var i = 0; i < 12; i++) {
+      a.shopping.add(ShopItem(name: 'Puszka $i'));
+    }
+    a.shopping.add(ShopItem(name: 'puszka 0', qty: 2000));
+    expect(a.shopping.all().length, 13);
+    await a.sync.run();
+
+    final b = await device();
+    await b.sync.run();
+    expect(b.shopping.all().length, 13);
+    for (final i in b.shopping.all()) {
+      b.shopping.delete(i.id);
+    }
+    // czyszczenie listy nie wymaga potwierdzenia mimo progu usunięć
+    expect((await b.sync.run())!.held, 0);
+    expect((await a.sync.run())!.held, 0);
+    expect(a.shopping.all(), isEmpty);
   });
 
   test('synchronizacja, konflikty i role', () async {

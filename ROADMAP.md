@@ -36,7 +36,7 @@
 - [ ] eksport do programu do faktur
 
 ## 0.5: magazyn
-- [ ] lista zakupów: ogólna i dla klienta
+- [x] lista zakupów: ogólna i dla klienta
 - [ ] stany, rezerwacje, przyjęcia i wydania zapisywane jako historia
 
 ## 0.6: kalkulatory i pomiary

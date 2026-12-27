@@ -28,7 +28,15 @@ class Doc {
   bool same(Doc? other) => other != null && other.canonical == canonical;
 }
 
-const kinds = ['client', 'item', 'quote', 'protocol', 'photo', 'company'];
+const kinds = [
+  'client',
+  'item',
+  'quote',
+  'protocol',
+  'shopping',
+  'photo',
+  'company',
+];
 
 const _columns = {
   'client': ('clients', ['name', 'phone', 'address']),
@@ -45,6 +53,7 @@ const _columns = {
     ],
   ),
   'protocol': ('protocols', ['client_id', 'title', 'created_at', 'data']),
+  'shopping': ('shopping', ['client_id', 'name', 'unit', 'qty', 'done']),
 };
 const _photo = ('photos', ['client_id', 'room', 'note', 'ext', 'created_at']);
 const _line = ['id', 'kind', 'name', 'unit', 'price', 'qty'];
@@ -100,6 +109,14 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
     if (!['labor', 'material'].contains(d['kind'])) {
       throw const FormatException('item');
     }
+  }
+  if (kind == 'shopping') {
+    (
+      d['name'] as String,
+      d['unit'] as String,
+      d['qty'] as int,
+      d['done'] as int,
+    );
   }
   if (kind == 'protocol') {
     // uszkodzony zapis obwodów nie może wejść do bazy

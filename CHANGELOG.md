@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.8.0
+- lista zakupów: ogólna i dla klientów, dodawanie ręczne, z cennika i z wyceny
+- po aktualizacji programu zaktualizuj serwer (konto.sh)
+
 ## 0.7.0
 - protokół w układzie jak w PE6: strona tytułowa, orzeczenie, wyniki, legenda,
   kryteria, akty prawne, załączniki, informacje, statystyki, terminy, spis treści

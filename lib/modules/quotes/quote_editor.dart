@@ -321,6 +321,19 @@ class _QuoteEditorState extends State<QuoteEditor> {
                 icon: const Icon(Icons.add),
                 label: const Text('Dodaj z cennika'),
               ),
+              if (q.lines.any((l) => l.kind == ItemKind.material)) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    final n = widget.app.shopping.addQuote(q);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Na liście zakupów, pozycji: $n')),
+                    );
+                  },
+                  icon: const Icon(Icons.shopping_cart_outlined),
+                  label: const Text('Materiały na listę zakupów'),
+                ),
+              ],
               const SizedBox(height: 16),
               discountBar(),
               const SizedBox(height: 8),

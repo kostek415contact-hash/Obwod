@@ -150,7 +150,10 @@ class Sync {
     final local = {for (final k in kinds) k: readDocs(db, k)};
     return remote.where((r) {
       final doc = local[r['kind']]?[r['rid']];
-      return r['deleted'] == true && doc != null && !doc.deleted;
+      return r['kind'] != 'shopping' &&
+          r['deleted'] == true &&
+          doc != null &&
+          !doc.deleted;
     }).length;
   }
 
@@ -305,7 +308,7 @@ class Sync {
     var holdDeletes = false;
     if (!confirmDeletes) {
       var deletes = 0;
-      for (final kind in kinds) {
+      for (final kind in kinds.where((k) => k != 'shopping')) {
         for (final e in readDocs(db, kind).entries) {
           final base = _base(kind, e.key);
           if (e.value.deleted && base != null && !base.doc.deleted) deletes++;
@@ -321,7 +324,7 @@ class Sync {
         final doc = e.value;
         final base = _base(kind, e.key);
         if (base == null ? doc.deleted : doc.same(base.doc)) continue;
-        if (holdDeletes && doc.deleted) continue;
+        if (holdDeletes && doc.deleted && kind != 'shopping') continue;
         final rev = (base?.rev ?? 0) + 1;
         final body = {'data': doc.data, 'deleted': doc.deleted, 'rev': rev};
         try {

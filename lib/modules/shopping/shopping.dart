@@ -1,0 +1,94 @@
+import 'package:sqlite3/sqlite3.dart';
+
+import '../../core/database.dart';
+import '../../core/money.dart';
+import '../quotes/quotes.dart';
+import '../pricelist/pricelist.dart';
+
+/// Pozycja listy zakupów. Bez klienta trafia na listę ogólną.
+class ShopItem {
+  ShopItem({
+    String? id,
+    this.clientId,
+    required this.name,
+    this.unit = 'szt.',
+    this.qty = 1000,
+    this.done = false,
+  }) : id = id ?? newId();
+  final String id;
+  String? clientId;
+  String name, unit;
+
+  /// W tysięcznych częściach jednostki, jak w wycenach.
+  int qty;
+  bool done;
+}
+
+class ShoppingRepo {
+  ShoppingRepo(this.db);
+  final Database db;
+
+  ShopItem _from(Row r) => ShopItem(
+    id: r['id'] as String,
+    clientId: r['client_id'] as String?,
+    name: r['name'] as String,
+    unit: r['unit'] as String,
+    qty: r['qty'] as int,
+    done: r['done'] == 1,
+  );
+
+  /// Do kupienia na górze, kupione na dole.
+  List<ShopItem> all() =>
+      db.select('SELECT * FROM shopping WHERE deleted=0').map(_from).toList()
+        ..sort(
+          (a, b) => a.done == b.done
+              ? fold(a.name).compareTo(fold(b.name))
+              : (a.done ? 1 : -1),
+        );
+
+  void save(ShopItem i) => db.execute(
+    'INSERT OR REPLACE INTO shopping(id,client_id,name,unit,qty,done,updated_at,deleted) VALUES(?,?,?,?,?,?,?,0)',
+    [i.id, i.clientId, i.name, i.unit, i.qty, i.done ? 1 : 0, now()],
+  );
+
+  /// Ta sama niekupiona pozycja na tej samej liście zwiększa ilość.
+  void add(ShopItem item) {
+    final same = all().where(
+      (i) =>
+          !i.done &&
+          i.clientId == item.clientId &&
+          i.unit == item.unit &&
+          fold(i.name) == fold(item.name),
+    );
+    if (same.isEmpty) {
+      save(item);
+    } else {
+      save(same.first..qty += item.qty);
+    }
+  }
+
+  /// Materiały z wyceny. Pozycja listy ma id pozycji wyceny, więc ponowne
+  /// dodanie poprawia ilość zamiast ją dublować. Zwraca liczbę pozycji.
+  int addQuote(Quote q) {
+    final known = {for (final i in all()) i.id: i};
+    final lines = q.lines.where((l) => l.kind == ItemKind.material).toList();
+    for (final l in lines) {
+      save(
+        ShopItem(
+          id: l.id,
+          clientId: q.clientId,
+          name: l.name,
+          unit: l.unit,
+          qty: l.qty,
+          done: known[l.id]?.done ?? false,
+        ),
+      );
+    }
+    return lines.length;
+  }
+
+  void delete(String id) => db.execute(
+    'UPDATE shopping SET deleted=1, updated_at=? WHERE id=?',
+    [now(), id],
+  );
+}
