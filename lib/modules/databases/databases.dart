@@ -123,7 +123,7 @@ class Databases extends ChangeNotifier {
     final url = open(id).sync.server;
     final other = url.isEmpty ? null : sharedServer(id, url, main: id);
     if (other != null) {
-      return 'Ta baza i „$other” używają tego samego serwera.';
+      return 'Ta baza i „$other” używają tego samego adresu serwera.';
     }
     mainId = id;
     _save();

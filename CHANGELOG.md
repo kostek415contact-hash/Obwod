@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.17.2
+- dane testowe na tym samym serwerze: tools/serwer-testowy.sh (osobny katalog danych, port 8091)
+- w bazie testowej adres serwera sam się podpowiada
+
 ## 0.17.1
 - magazyn: cofanie rezerwacji (całej albo części) przy materiale i na karcie klienta
 

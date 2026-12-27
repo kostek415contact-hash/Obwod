@@ -54,6 +54,22 @@ Uwaga: kto przejmie Twoje konto GitHub, może w ten sposób uruchomić swój kod
 serwerze. Włącz logowanie dwuskładnikowe. Wyłączenie:
 `systemctl disable --now obwod-update.timer`.
 
+## Dane testowe na tym samym serwerze (opcjonalnie)
+
+Raz, wewnątrz tego samego kontenera:
+
+```
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/tools/serwer-testowy.sh)"
+```
+
+Powstanie drugi, pusty katalog danych (`pb_data_test`) na porcie **8091**. Serwer i program
+PocketBase są te same, a dane i konta osobne, więc próby nie ruszają głównych danych. Skrypt
+poprosi o konto testowe (może mieć ten sam e-mail i hasło). W programie włącz bazę testową
+(**Ustawienia → Bazy danych**) i zaloguj się adresem z portem 8091.
+
+Kolejne konta testowe: uruchom skrypt jeszcze raz. Usunięcie danych testowych:
+`systemctl disable --now pocketbase-test && rm -rf /opt/pocketbase/pb_data_test`.
+
 ## Krok 3. Zaloguj się w programie
 
 **Ustawienia → Synchronizacja z serwerem**, wpisz adres z kroku 2, e-mail i hasło:

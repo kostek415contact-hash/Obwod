@@ -30,7 +30,7 @@ class SyncScreen extends StatefulWidget {
 }
 
 class _SyncScreenState extends State<SyncScreen> {
-  late final server = TextEditingController(text: widget.app.sync.server);
+  late final server = TextEditingController(text: startServer());
   late final email = TextEditingController(text: widget.app.sync.email);
   final password = TextEditingController();
   bool busy = false;
@@ -43,6 +43,18 @@ class _SyncScreenState extends State<SyncScreen> {
     super.dispose();
   }
 
+  /// W bazie testowej podpowiada ten sam serwer co w głównej, z portem danych
+  /// testowych (tools/serwer-testowy.sh).
+  String startServer() {
+    final databases = widget.app.databases;
+    final own = widget.app.sync.server;
+    if (own.isNotEmpty || databases == null) return own;
+    if (databases.activeId == databases.mainId) return own;
+    final main = Uri.tryParse(databases.open(databases.mainId).sync.server);
+    if (main == null || main.host.isEmpty || main.scheme != 'http') return own;
+    return main.replace(port: 8091).toString();
+  }
+
   Future<void> login() async {
     setState(() => busy = true);
     try {
@@ -53,8 +65,8 @@ class _SyncScreenState extends State<SyncScreen> {
       );
       if (other != null) {
         throw FormatException(
-          'Ten serwer należy do bazy „$other”. Testowa i główna muszą mieć '
-          'osobne serwery.',
+          'Ten adres należy do bazy „$other”. Testowa i główna muszą mieć '
+          'osobne dane: na tym samym serwerze to adres z portem 8091.',
         );
       }
       await widget.app.sync.login(server.text, email.text, password.text);
