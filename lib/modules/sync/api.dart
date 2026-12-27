@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 class ApiException implements Exception {
   ApiException(this.status, this.message);
@@ -52,6 +53,79 @@ class Api {
     String path, {
     Map<String, String>? query,
     Object? body,
+  }) => _send(
+    method,
+    path,
+    query: query,
+    type: body == null ? null : ContentType.json.toString(),
+    bytes: body == null ? null : utf8.encode(jsonEncode(body)),
+  ).then(_json);
+
+  /// Formularz z jednym plikiem.
+  Future<void> upload(
+    String path,
+    Map<String, String> fields,
+    String fileField,
+    String fileName,
+    File file,
+  ) async {
+    final boundary = 'obwod-${DateTime.now().microsecondsSinceEpoch}';
+    final body = BytesBuilder();
+    void add(String s) => body.add(utf8.encode(s));
+    for (final f in fields.entries) {
+      add(
+        '--$boundary\r\ncontent-disposition: form-data; name="${f.key}"'
+        '\r\n\r\n${f.value}\r\n',
+      );
+    }
+    add(
+      '--$boundary\r\ncontent-disposition: form-data; name="$fileField"; '
+      'filename="$fileName"\r\ncontent-type: application/octet-stream\r\n\r\n',
+    );
+    body.add(await file.readAsBytes());
+    add('\r\n--$boundary--\r\n');
+    _json(
+      await _send(
+        'POST',
+        path,
+        type: 'multipart/form-data; boundary=$boundary',
+        bytes: body.takeBytes(),
+        timeout: const Duration(minutes: 3),
+      ),
+    );
+  }
+
+  Future<List<int>> download(String path, Map<String, String> query) async {
+    final r = await _send(
+      'GET',
+      path,
+      query: query,
+      timeout: const Duration(minutes: 3),
+    );
+    if (r.status != 200) throw ApiException(r.status, 'Błąd ${r.status}');
+    return r.bytes;
+  }
+
+  Map<String, dynamic> _json(({int status, List<int> bytes}) r) {
+    final text = utf8.decode(r.bytes);
+    final json = text.isEmpty ? <String, dynamic>{} : jsonDecode(text);
+    if (r.status >= 300 || json is! Map<String, dynamic>) {
+      final message = json is Map ? json['message'] : null;
+      throw ApiException(
+        r.status,
+        '${message ?? 'Błąd serwera'} (${r.status})',
+      );
+    }
+    return json;
+  }
+
+  Future<({int status, List<int> bytes})> _send(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    String? type,
+    List<int>? bytes,
+    Duration timeout = const Duration(seconds: 30),
   }) async {
     final uri = Uri.parse('$server$path').replace(queryParameters: query);
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
@@ -61,22 +135,16 @@ class Api {
         // token nie może trafić pod inny adres
         request.followRedirects = false;
         if (token != null) request.headers.set('authorization', token!);
-        if (body != null) {
-          request.headers.contentType = ContentType.json;
-          request.add(utf8.encode(jsonEncode(body)));
+        if (bytes != null) {
+          request.headers.set('content-type', type!);
+          request.contentLength = bytes.length;
+          request.add(bytes);
         }
         final response = await request.close();
-        final text = await utf8.decodeStream(response);
-        final json = text.isEmpty ? <String, dynamic>{} : jsonDecode(text);
-        if (response.statusCode >= 300 || json is! Map<String, dynamic>) {
-          final message = json is Map ? json['message'] : null;
-          throw ApiException(
-            response.statusCode,
-            '${message ?? 'Błąd serwera'} (${response.statusCode})',
-          );
-        }
-        return json;
-      }().timeout(const Duration(seconds: 30));
+        final data = BytesBuilder();
+        await response.forEach(data.add);
+        return (status: response.statusCode, bytes: data.takeBytes());
+      }().timeout(timeout);
     } finally {
       client.close(force: true);
     }

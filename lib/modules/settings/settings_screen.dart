@@ -59,6 +59,7 @@ class SettingsScreen extends StatelessWidget {
           icon: const Icon(Icons.save_alt),
           label: const Text('Zrób kopię zapasową bazy'),
         ),
+        const Text('Kopia nie zawiera zdjęć: kopię zdjęć daje serwer.'),
         const SizedBox(height: 8),
         ListTile(
           contentPadding: EdgeInsets.zero,

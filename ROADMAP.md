@@ -22,7 +22,7 @@
 
 ## 0.3: w terenie
 - [ ] skanowanie kodów i własne naklejki QR
-- [ ] zdjęcia instalacji przed tynkowaniem (z podziałem na pomieszczenia)
+- [x] zdjęcia instalacji przed tynkowaniem (z podziałem na pomieszczenia)
 - [ ] rozdzielnice: obwody, zdjęcia, etykiety
 - [ ] podpis klienta na telefonie
 

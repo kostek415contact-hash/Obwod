@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/database.dart';
 import 'package:obwod/main.dart';
+import 'package:obwod/modules/photos/photos_screen.dart';
+import 'package:obwod/modules/photos/photos.dart';
+import 'package:obwod/modules/clients/clients.dart';
 import 'package:obwod/modules/users/users_screen.dart';
 import 'package:obwod/modules/pricelist/pricelist.dart';
 
@@ -100,6 +103,30 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     expect(find.text('Nowe konto'), findsOneWidget);
     expect(find.text('Może zmieniać cennik'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('zdjęcia: pomieszczenia, ekran 360', (t) async {
+    t.view.physicalSize = const Size(360, 640);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = AppData(openDatabase(null), '.');
+    final client = Client(name: 'Jan');
+    app.clients.save(client);
+    app.photos.save(
+      Photo(
+        id: 'a' * 32,
+        clientId: client.id,
+        ext: 'jpg',
+        createdAt: 1,
+        room: 'Kuchnia',
+      ),
+    );
+    await t.pumpWidget(MaterialApp(home: PhotosScreen(app, client)));
+    expect(find.text('Kuchnia (1)'), findsOneWidget);
+    await t.tap(find.text('Dodaj zdjęcia'));
+    await t.pumpAndSettle();
+    expect(find.text('Pomieszczenie'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }

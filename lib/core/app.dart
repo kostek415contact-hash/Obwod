@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' show ThemeMode, ValueNotifier;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../modules/clients/clients.dart';
+import '../modules/photos/photos.dart';
 import '../modules/pricelist/pricelist.dart';
 import '../modules/quotes/quotes.dart';
 import '../modules/settings/settings.dart';
@@ -14,7 +15,8 @@ class AppData {
       prices = PriceRepo(db),
       quotes = QuoteRepo(db),
       settings = SettingsRepo(db),
-      sync = Sync(db) {
+      photos = PhotoRepo(db, directory),
+      sync = Sync(db, directory) {
     theme.value =
         ThemeMode.values.asNameMap()[settings.get('theme')] ?? ThemeMode.system;
   }
@@ -32,6 +34,7 @@ class AppData {
   final PriceRepo prices;
   final QuoteRepo quotes;
   final SettingsRepo settings;
+  final PhotoRepo photos;
   final Sync sync;
 
   /// Rośnie, gdy dane zmieniły się poza otwartym ekranem.
@@ -52,7 +55,7 @@ class AppData {
       final d = DateTime.now();
       syncStatus.value =
           '$r (${d.hour}:${d.minute.toString().padLeft(2, '0')})';
-      if (r.received > 0 || r.conflicts > 0) revision.value++;
+      if (r.received > 0 || r.conflicts > 0 || r.files > 0) revision.value++;
     } catch (e) {
       syncStatus.value = 'Brak synchronizacji: ${describeError(e)}';
     } finally {

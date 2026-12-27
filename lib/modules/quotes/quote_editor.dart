@@ -7,6 +7,7 @@ import '../../core/money.dart';
 import '../../core/widgets.dart';
 import '../clients/clients.dart';
 import '../clients/clients_screen.dart';
+import '../photos/photos_screen.dart';
 import '../pricelist/pricelist.dart';
 import 'quote_pdf.dart';
 import 'quotes.dart';
@@ -272,7 +273,17 @@ class _QuoteEditorState extends State<QuoteEditor> {
   Widget build(BuildContext context) {
     final client = widget.app.clients.byId(q.clientId);
     return Scaffold(
-      appBar: AppBar(title: const Text('Wycena')),
+      appBar: AppBar(
+        title: const Text('Wycena'),
+        actions: [
+          if (widget.app.clients.byId(q.clientId) case final client?)
+            IconButton(
+              icon: const Icon(Icons.photo_camera_outlined),
+              tooltip: 'Zdjęcia klienta',
+              onPressed: () => openPhotos(context, widget.app, client),
+            ),
+        ],
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),

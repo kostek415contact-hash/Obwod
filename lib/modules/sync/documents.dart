@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../core/database.dart';
+import '../photos/photos.dart';
 import '../settings/settings.dart';
 
 /// Rekord w postaci wysyłanej na serwer. Wycena zawiera swoje pozycje,
@@ -26,7 +27,7 @@ class Doc {
   bool same(Doc? other) => other != null && other.canonical == canonical;
 }
 
-const kinds = ['client', 'item', 'quote', 'company'];
+const kinds = ['client', 'item', 'quote', 'photo', 'company'];
 
 const _columns = {
   'client': ('clients', ['name', 'phone', 'address']),
@@ -43,6 +44,7 @@ const _columns = {
     ],
   ),
 };
+const _photo = ('photos', ['client_id', 'room', 'note', 'ext', 'created_at']);
 const _line = ['id', 'kind', 'name', 'unit', 'price', 'qty'];
 
 /// Wszystkie lokalne rekordy danego rodzaju, także usunięte.
@@ -54,7 +56,7 @@ Map<String, Doc> readDocs(Database db, String kind) {
           r['key'] as String: Doc({'value': r['value']}),
     };
   }
-  final (table, columns) = _columns[kind]!;
+  final (table, columns) = kind == 'photo' ? _photo : _columns[kind]!;
   return {
     for (final r in db.select('SELECT * FROM $table'))
       r['id'] as String: Doc({
@@ -79,7 +81,7 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
     SettingsRepo(db).set(id, doc.deleted ? '' : d['value'] as String);
     return;
   }
-  final (table, columns) = _columns[kind]!;
+  final (table, columns) = kind == 'photo' ? _photo : _columns[kind]!;
   if (doc.deleted) {
     db.execute('UPDATE $table SET deleted=1, updated_at=? WHERE id=?', [
       now(),
@@ -88,6 +90,9 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
     return;
   }
   // sprawdzenie typów przed zapisem
+  if (kind == 'photo' && !safePhoto(id, d['ext'] as String)) {
+    throw const FormatException('photo');
+  }
   if (kind == 'item') {
     (d['name'] as String, d['price'] as int);
     if (!['labor', 'material'].contains(d['kind'])) {

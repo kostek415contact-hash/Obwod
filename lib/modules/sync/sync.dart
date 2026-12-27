@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../core/database.dart';
+import '../photos/photo_sync.dart';
 import '../settings/settings.dart';
 import 'api.dart';
 import 'documents.dart';
@@ -22,19 +23,24 @@ class Conflict {
 
 class SyncResult {
   int received = 0, sent = 0, conflicts = 0, skipped = 0;
+  int files = 0, failedFiles = 0;
   @override
   String toString() => [
     'Pobrane: $received',
     'wysłane: $sent',
     if (conflicts > 0) 'konflikty: $conflicts',
     if (skipped > 0) 'niewysłane: $skipped',
+    if (files > 0) 'zdjęcia: $files',
+    if (failedFiles > 0)
+      'zdjęcia nieprzesłane: $failedFiles (czy serwer jest zaktualizowany?)',
   ].join(', ');
 }
 
 /// Logowanie i synchronizacja. Stan trzymany w bazie programu.
 class Sync {
-  Sync(this.db) : _settings = SettingsRepo(db);
+  Sync(this.db, this.directory) : _settings = SettingsRepo(db);
   final Database db;
+  final String directory;
   final SettingsRepo _settings;
 
   String get server => _settings.get('sync.server');
@@ -58,6 +64,7 @@ class Sync {
     if (_settings.get('sync.account') != account) {
       // inny serwer lub użytkownik: poprzedni stan synchronizacji nie pasuje
       db.execute('DELETE FROM sync_state');
+      db.execute('DELETE FROM photo_uploads');
       _settings.set('sync.cursor', '');
       _settings.set('sync.account', account);
     }
@@ -87,6 +94,10 @@ class Sync {
       if (canApply != null && !canApply()) return null;
       _apply(remote, result);
       await _push(api, result);
+      final (files, failed) = await syncPhotoFiles(db, directory, api);
+      result
+        ..files = files
+        ..failedFiles = failed;
       return result;
     } on ApiException catch (e) {
       if (e.status == 401) {

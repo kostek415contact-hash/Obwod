@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/app.dart';
 import '../../core/money.dart';
 import '../../core/widgets.dart';
+import '../photos/photos_screen.dart';
 import 'clients.dart';
 
 Future<Client?> editClient(BuildContext context, AppData app, Client c) async {
@@ -68,19 +69,29 @@ class _ClientsScreenState extends State<ClientsScreen> {
                       ].where((s) => s.isNotEmpty).join(' · '),
                     ),
                     onTap: () => edit(c),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Usuń',
-                      onPressed: () async {
-                        if (!await confirm(
-                          context,
-                          'Usunąć klienta ${c.name}?',
-                        )) {
-                          return;
-                        }
-                        widget.app.clients.delete(c.id);
-                        if (mounted) setState(() {});
-                      },
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.photo_camera_outlined),
+                          tooltip: 'Zdjęcia',
+                          onPressed: () => openPhotos(context, widget.app, c),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline),
+                          tooltip: 'Usuń',
+                          onPressed: () async {
+                            if (!await confirm(
+                              context,
+                              'Usunąć klienta ${c.name}?',
+                            )) {
+                              return;
+                            }
+                            widget.app.clients.delete(c.id);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                      ],
                     ),
                   ),
               ],

@@ -9,6 +9,7 @@ const _kindNames = {
   'client': 'Klient',
   'item': 'Cennik',
   'quote': 'Wycena',
+  'photo': 'Zdjęcie',
   'company': 'Dane firmy',
 };
 

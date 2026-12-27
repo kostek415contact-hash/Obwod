@@ -6,6 +6,7 @@ import 'dart:io';
 class FakeServer {
   late HttpServer http;
   final records = <Map<String, dynamic>>[];
+  final files = <Map<String, dynamic>>[];
   final users = <String, Map<String, dynamic>>{
     for (final r in ['owner', 'worker', 'viewer'])
       r: {
@@ -27,11 +28,25 @@ class FakeServer {
   }
 
   Future<void> _handle(HttpRequest req) async {
-    final text = await utf8.decodeStream(req);
-    final body = text.isEmpty
-        ? <String, dynamic>{}
-        : jsonDecode(text) as Map<String, dynamic>;
+    final raw = await req.fold<List<int>>([], (all, part) => all..addAll(part));
     final path = req.uri.path;
+    if (path.startsWith('/api/files/') && !path.endsWith('token')) {
+      final file = files
+          .where((f) => f['id'] == path.split('/')[4])
+          .firstOrNull;
+      if (file == null || req.uri.queryParameters['token'] != 'plik') {
+        req.response.statusCode = 404;
+      } else {
+        req.response.add(file['bytes'] as List<int>);
+      }
+      await req.response.close();
+      return;
+    }
+    final multipart =
+        req.headers.contentType?.mimeType == 'multipart/form-data';
+    final body = raw.isEmpty || multipart
+        ? <String, dynamic>{}
+        : jsonDecode(utf8.decode(raw)) as Map<String, dynamic>;
     Object reply = {'message': 'odmowa'};
     var status = 200;
     Map<String, dynamic> session(Map<String, dynamic> u) => {
@@ -55,6 +70,37 @@ class FakeServer {
       status = 401;
     } else if (path.endsWith('auth-refresh')) {
       reply = session(me);
+    } else if (path == '/api/files/token') {
+      reply = {'token': 'plik'};
+    } else if (path.contains('/photos/')) {
+      if (req.method == 'GET') {
+        final filter = req.uri.queryParameters['filter']!;
+        reply = {
+          'items': [
+            for (final f in files)
+              if (filter.contains(f['rid'] as String))
+                {'id': f['id'], 'rid': f['rid'], 'file': 'x.png'},
+          ],
+        };
+      } else {
+        // latin1 zachowuje bajty jeden do jednego
+        final text = latin1.decode(raw);
+        final rid = RegExp(r'name="rid"\r\n\r\n([0-9a-f]+)')
+            .firstMatch(text)![1]!;
+        final start = text.indexOf('\r\n\r\n', text.indexOf('filename=')) + 4;
+        final end = text.lastIndexOf('\r\n--');
+        if (role == 'viewer' || files.any((f) => f['rid'] == rid)) {
+          status = 400;
+        } else {
+          final file = {
+            'id': 'f${++_clock}',
+            'rid': rid,
+            'bytes': raw.sublist(start, end),
+          };
+          files.add(file);
+          reply = {'id': file['id']};
+        }
+      }
     } else if (path.contains('/users/')) {
       final id = path.split('/').last;
       final other = users.entries.where((e) => e.value['id'] == id);
@@ -119,6 +165,7 @@ class FakeServer {
       (u['role'] == 'worker' &&
           (kind == 'client' ||
               kind == 'quote' ||
+              kind == 'photo' ||
               (kind == 'item' && u['can_prices'] == true)) &&
           (deleted == false || u['can_delete'] == true));
 

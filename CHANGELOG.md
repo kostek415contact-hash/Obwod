@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.3.0
+- zdjęcia instalacji przy kliencie, z podziałem na pomieszczenia i opisem
+- seria zdjęć aparatem na telefonie, synchronizacja przez własny serwer
+- po aktualizacji programu zaktualizuj serwer (konto.sh)
+
 ## 0.2.1
 - pracownicy i uprawnienia w programie (tylko właściciel)
 - pracownikowi można pozwolić na zmianę cennika i usuwanie

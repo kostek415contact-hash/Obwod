@@ -43,7 +43,7 @@ EOF
 
 # kolekcje i uprawnienia programu
 install -d -o pocketbase -g pocketbase -m 750 /opt/pocketbase/pb_migrations
-for m in 1798000000_obwod.js 1798400000_users.js; do
+for m in 1798000000_obwod.js 1798400000_users.js 1798500000_photos.js; do
   curl -fL -o "/opt/pocketbase/pb_migrations/$m" \
     "https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/server/pb_migrations/$m"
 done

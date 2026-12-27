@@ -27,6 +27,12 @@ const _migrations = <List<String>>[
     'CREATE TABLE sync_state(kind TEXT NOT NULL, rid TEXT NOT NULL, rev INTEGER NOT NULL, pb_id TEXT NOT NULL, doc TEXT NOT NULL, PRIMARY KEY(kind, rid))',
     'CREATE TABLE conflicts(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, rid TEXT NOT NULL, doc TEXT NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL)',
   ],
+  [
+    'CREATE TABLE photos(id TEXT PRIMARY KEY, client_id TEXT NOT NULL, room TEXT NOT NULL, note TEXT NOT NULL, ext TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)',
+    'CREATE TABLE photo_uploads(id TEXT PRIMARY KEY)',
+    // starsza wersja pomijała nieznane rodzaje: pobierz wszystko jeszcze raz
+    "DELETE FROM settings WHERE key='sync.cursor'",
+  ],
 ];
 
 Database openDatabase(String? path) {

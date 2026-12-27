@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -36,7 +37,9 @@ void main() {
       url = fake.url;
     }
     Future<AppData> device(String who) async {
-      final app = AppData(openDatabase(null), '.');
+      final dir = await Directory.systemTemp.createTemp('obwod-test');
+      addTearDown(() => dir.delete(recursive: true));
+      final app = AppData(openDatabase(null), dir.path);
       await app.sync.login(url!, '$who@test.pl', 'test-haslo-123');
       return app;
     }
@@ -129,6 +132,24 @@ void main() {
     await repo.delete(added);
     await expectLater(n.sync.run(), throwsA(isA<ApiException>()));
     expect(n.sync.loggedIn, isFalse);
+
+    // zdjęcie od pracownika: opis i plik docierają do właściciela
+    final png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpH2wAAAABJRU5ErkJggg==',
+    );
+    final source = File('${w.directory}/aparat.png')..writeAsBytesSync(png);
+    final photo = await w.photos.add(client.id, 'Kuchnia', source.path);
+    final up = (await w.sync.run())!;
+    expect([up.sent, up.files, up.failedFiles], [1, 1, 0]);
+    final down = (await a.sync.run())!;
+    expect([down.files, down.failedFiles], [1, 0]);
+    expect(a.photos.ofClient(client.id).single.room, 'Kuchnia');
+    expect(a.photos.file(photo).readAsBytesSync(), png);
+    expect((await a.sync.run())!.files, 0);
+    a.photos.delete(photo);
+    await a.sync.run();
+    await w.sync.run();
+    expect(w.photos.file(photo).existsSync(), isFalse);
 
     // usunięcie przez właściciela dochodzi do innych
     a.quotes.delete(quote.id);

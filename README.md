@@ -56,6 +56,11 @@ Program przy starcie sprawdza, czy w Releases jest nowsza wersja, i pyta o insta
 
 Zapisana wycena zachowuje swoje ceny, nawet gdy zmienisz cennik.
 
+## Zdjęcia instalacji
+**Klienci → ikona aparatu** przy kliencie (albo przy wycenie). Wybierz pomieszczenie
+i rób zdjęcia jedno po drugim, cofnięcie w aparacie kończy serię. Zdjęcia trafiają
+na serwer przy synchronizacji. Bez serwera są tylko na tym urządzeniu.
+
 ## Kopia zapasowa
 **Ustawienia → Zrób kopię zapasową bazy.** Na telefonie wyślij ją poza telefon.
 
