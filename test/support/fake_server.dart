@@ -67,6 +67,16 @@ class FakeServer {
       } else {
         reply = session(u.first);
       }
+    } else if (me == null &&
+        users.isEmpty &&
+        req.method == 'POST' &&
+        path.endsWith('/users/records') &&
+        body['role'] == 'owner') {
+      reply = users['owner'] = {...body, 'id': 'id-owner', 'can_prices': false};
+    } else if (me == null &&
+        req.method == 'POST' &&
+        path.endsWith('/users/records')) {
+      status = 400;
     } else if (me == null) {
       status = 401;
     } else if (path.endsWith('auth-refresh')) {

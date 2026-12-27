@@ -20,7 +20,7 @@ Na pytania wybierz ustawienia domyślne (**Default**). Zapisz numer kontenera
 Żeby adres serwera się nie zmieniał: w MikroTiku **IP → DHCP Server → Leases**,
 prawy przycisk na kontenerze → **Make Static**.
 
-## Krok 2. Załóż konto
+## Krok 2. Włącz aktualizacje serwera
 
 W tym samym oknie, zamiast `100` wpisz numer kontenera:
 
@@ -31,28 +31,18 @@ pct enter 100
 Potem wklej:
 
 ```
-sh -c "$(curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/tools/konto.sh)"
-```
-
-Podaj e-mail, hasło i rolę (Enter = właściciel). Na końcu skrypt pokaże **adres serwera**.
-Konta pracowników dodasz potem w programie: **Ustawienia → Synchronizacja →
-Pracownicy i uprawnienia**.
-
-## Niech serwer aktualizuje się sam
-
-Raz, wewnątrz kontenera:
-
-```
 sh -c "$(curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/tools/serwer-auto.sh)"
 ```
 
-Co 10 minut sprawdzi ostatnie wydanie, pobierze z niego nowe uprawnienia i kolekcje Obwodu, a jeśli
-serwer po tym nie wstanie, cofnie zmiany i nie będzie ponawiać tego samego wydania. Sprawdzenie od ręki: `obwod-update`.
-Nie aktualizuje samego PocketBase ani systemu.
+Skrypt od razu pobierze uprawnienia i kolekcje Obwodu, a potem co 10 minut sprawdzi ostatnie
+wydanie. Jeśli serwer po zmianie nie wstanie, cofnie ją i nie będzie ponawiać tego samego wydania.
+Sprawdzenie od ręki: `obwod-update`. Nie aktualizuje samego PocketBase ani systemu.
 
-Uwaga: kto przejmie Twoje konto GitHub, może w ten sposób uruchomić swój kod na
-serwerze. Włącz logowanie dwuskładnikowe. Wyłączenie:
-`systemctl disable --now obwod-update.timer`.
+Uwaga: kto przejmie Twoje konto GitHub, może w ten sposób uruchomić swój kod na serwerze.
+Włącz logowanie dwuskładnikowe. Wyłączenie: `systemctl disable --now obwod-update.timer`.
+
+Konto możesz też założyć już przy tworzeniu serwera, w konsoli kontenera:
+`sh -c "$(curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/tools/konto.sh)"`
 
 ## Dane testowe na tym samym serwerze (opcjonalnie)
 
@@ -63,16 +53,19 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Obwo
 ```
 
 Powstanie drugi, pusty katalog danych (`pb_data_test`) na porcie **8091**. Serwer i program
-PocketBase są te same, a dane i konta osobne, więc próby nie ruszają głównych danych. Skrypt
-poprosi o konto testowe (może mieć ten sam e-mail i hasło). W programie włącz bazę testową
-(**Ustawienia → Bazy danych**) i zaloguj się adresem z portem 8091.
+PocketBase są te same, a dane i konta osobne, więc próby nie ruszają głównych danych. W programie
+włącz bazę testową (**Ustawienia → Bazy danych**), wpisz adres z portem 8091 i utwórz pierwsze konto (skrypt też o nie zapyta, możesz pominąć Enterem).
 
-Kolejne konta testowe: uruchom skrypt jeszcze raz. Usunięcie danych testowych:
+Usunięcie danych testowych:
 `systemctl disable --now pocketbase-test && rm -rf /opt/pocketbase/pb_data_test`.
 
-## Krok 3. Zaloguj się w programie
+## Krok 3. Załóż konto w programie
 
-**Ustawienia → Synchronizacja z serwerem**, wpisz adres z kroku 2, e-mail i hasło:
+**Ustawienia → Synchronizacja z serwerem**, wpisz adres kontenera z portem (przy instalacji
+jak wyżej `:8080`), naciśnij **Utwórz pierwsze konto właściciela**, podaj e-mail i hasło
+(minimum 8 znaków). To działa tylko, dopóki na serwerze nie ma żadnego konta. Konta pracowników
+dodasz potem w **Ustawienia → Synchronizacja → Pracownicy i uprawnienia**. Na kolejnych
+urządzeniach po prostu się zaloguj.
 
 ![Ekran logowania w programie](img/logowanie.png)
 

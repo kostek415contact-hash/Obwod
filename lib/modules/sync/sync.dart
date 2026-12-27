@@ -81,6 +81,34 @@ class Sync {
   bool get managesUsers => _settings.get('sync.users') == '1';
   Api get api => Api(server, _settings.get('sync.token'));
 
+  /// Zakłada pierwsze konto na pustym serwerze i od razu się loguje.
+  Future<void> createOwner(
+    String address,
+    String email,
+    String password,
+  ) async {
+    try {
+      await Api(normalizeServer(address)).call(
+        'POST',
+        '$_users/records',
+        body: {
+          'email': email.trim(),
+          'password': password,
+          'passwordConfirm': password,
+          'role': 'owner',
+        },
+      );
+    } on ApiException catch (e) {
+      if (e.status != 400 && e.status != 403) rethrow;
+      throw const FormatException(
+        'Konto nie powstało. Jeśli na serwerze są już konta, zaloguj się. '
+        'Jeśli to nowy serwer, sprawdź e-mail i czy serwer ma już '
+        'aktualizację.',
+      );
+    }
+    await login(address, email, password);
+  }
+
   Future<void> login(String address, String identity, String password) async {
     final url = normalizeServer(address);
     final r = await Api(url).call(

@@ -33,6 +33,10 @@ class _SyncScreenState extends State<SyncScreen> {
   late final server = TextEditingController(text: startServer());
   late final email = TextEditingController(text: widget.app.sync.email);
   final password = TextEditingController();
+  final repeat = TextEditingController();
+
+  /// Zakładanie pierwszego konta zamiast logowania.
+  bool creating = false;
   bool busy = false;
 
   @override
@@ -40,6 +44,7 @@ class _SyncScreenState extends State<SyncScreen> {
     server.dispose();
     email.dispose();
     password.dispose();
+    repeat.dispose();
     super.dispose();
   }
 
@@ -69,13 +74,34 @@ class _SyncScreenState extends State<SyncScreen> {
           'osobne dane: na tym samym serwerze to adres z portem 8091.',
         );
       }
-      await widget.app.sync.login(server.text, email.text, password.text);
+      if (creating) {
+        if (password.text.length < 8) {
+          throw const FormatException('Hasło musi mieć co najmniej 8 znaków.');
+        }
+        if (password.text != repeat.text) {
+          throw const FormatException('Hasła nie są takie same.');
+        }
+        await widget.app.sync.createOwner(
+          server.text,
+          email.text,
+          password.text,
+        );
+        creating = false;
+      } else {
+        await widget.app.sync.login(server.text, email.text, password.text);
+      }
       password.clear();
+      repeat.clear();
       await widget.app.syncNow();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Logowanie nieudane: ${describeError(e)}')),
+          SnackBar(
+            content: Text(
+              '${creating ? 'Nie udało się' : 'Logowanie nieudane'}: '
+              '${describeError(e)}',
+            ),
+          ),
         );
       }
     }
@@ -113,16 +139,27 @@ class _SyncScreenState extends State<SyncScreen> {
           children: [
             if (!sync.loggedIn) ...[
               const Text(
-                'Konto zakłada właściciel w programie albo skrypt na serwerze. Po zalogowaniu '
+                'Konta pracowników zakłada właściciel w programie. Po zalogowaniu '
                 'dane z tego urządzenia zostaną wysłane na serwer.',
               ),
               field(server, 'Adres serwera, np. 192.168.1.50:8090'),
               field(email, 'E-mail'),
               field(password, 'Hasło', hidden: true),
+              if (creating) field(repeat, 'Powtórz hasło', hidden: true),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: busy ? null : login,
-                child: const Text('Zaloguj'),
+                child: Text(creating ? 'Utwórz konto i zaloguj' : 'Zaloguj'),
+              ),
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : () => setState(() => creating = !creating),
+                child: Text(
+                  creating
+                      ? 'Mam już konto'
+                      : 'Nowy serwer? Utwórz pierwsze konto właściciela',
+                ),
               ),
             ] else ...[
               ListTile(

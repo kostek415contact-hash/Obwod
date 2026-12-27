@@ -1,5 +1,8 @@
 # Zmiany
 
+## 0.19.0
+- pierwsze konto właściciela można założyć w programie (albo jak dotąd przy tworzeniu serwera)
+
 ## 0.18.0
 - zakupy pokazują, ile jest na stanie
 - minimum w magazynie dla każdego materiału i ostrzeżenie „Trzeba dokupić” z dopisaniem na listę

@@ -25,6 +25,19 @@ import 'support/fake_server.dart';
 /// Bez zmiennej OBWOD_TEST_SERVER testy używają atrapy. W GitHub Actions
 /// wskazuje ona prawdziwy PocketBase ze świeżą bazą i trzema kontami.
 void main() {
+  test('pierwsze konto właściciela na pustym serwerze', () async {
+    final server = FakeServer()..users.clear();
+    await server.start();
+    addTearDown(server.http.close);
+    final app = AppData(openDatabase(null), '.');
+    await app.sync.createOwner(server.url, 'a@test.pl', 'test-haslo-123');
+    expect(app.sync.role, 'owner');
+    await expectLater(
+      app.sync.createOwner(server.url, 'b@test.pl', 'test-haslo-123'),
+      throwsFormatException,
+    );
+  });
+
   test('adres serwera', () {
     expect(
       normalizeServer(' 192.168.1.50:8090/_/ '),

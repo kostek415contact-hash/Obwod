@@ -123,6 +123,24 @@ jobs:
           login=$(curl -s -o /dev/null -w '%{http_code}' $api/users/auth-with-password -H 'content-type: application/json' \
             -d '{"identity":"x@test.pl","password":"test-haslo-123"}')
           test "$login" = 400
+      - name: Pierwsze konto na pustym serwerze (tak jak zakłada je program)
+        run: |
+          cd /tmp/pb
+          nohup ./pocketbase serve --http=127.0.0.1:8092 --dir=/tmp/pb/pb_data_pusty > serve2.log 2>&1 &
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8092/api/health
+          api=http://127.0.0.1:8092/api/collections/users
+          create() {
+            curl -s -o /dev/null -w '%{http_code}' $api/records -H 'content-type: application/json' \
+              -d "{\"email\":\"$1\",\"password\":\"test-haslo-123\",\"passwordConfirm\":\"test-haslo-123\",\"role\":\"$2\"}"
+          }
+          code=$(create pracownik@test.pl worker); echo "pracownik: $code"
+          case "$code" in 400|403) ;; *) exit 1 ;; esac
+          code=$(create pierwszy@test.pl owner); echo "pierwszy: $code"
+          test "$code" = 200
+          code=$(create drugi@test.pl owner); echo "drugi: $code"
+          case "$code" in 400|403) ;; *) exit 1 ;; esac
+          curl -fsS $api/auth-with-password -H 'content-type: application/json' \
+            -d '{"identity":"pierwszy@test.pl","password":"test-haslo-123"}' >/dev/null
       - run: flutter test test/sync_test.dart
         env:
           OBWOD_TEST_SERVER: http://127.0.0.1:8090
