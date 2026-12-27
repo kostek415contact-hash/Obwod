@@ -1,0 +1,376 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/app.dart';
+import '../../core/files.dart';
+import '../../core/money.dart';
+import '../../core/widgets.dart';
+import '../clients/clients.dart';
+import '../clients/clients_screen.dart';
+import '../pricelist/pricelist.dart';
+import 'quote_pdf.dart';
+import 'quotes.dart';
+
+/// Wycena zapisuje się sama po każdej zmianie.
+class QuoteEditor extends StatefulWidget {
+  const QuoteEditor(this.app, this.quote, {super.key});
+  final AppData app;
+  final Quote quote;
+  @override
+  State<QuoteEditor> createState() => _QuoteEditorState();
+}
+
+class _QuoteEditorState extends State<QuoteEditor> {
+  Quote get q => widget.quote;
+
+  void change(VoidCallback f) {
+    setState(f);
+    widget.app.quotes.save(q);
+  }
+
+  Future<void> pickClient() async {
+    final picked = await showDialog<Client>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: const Text('Klient'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(c, Client(id: '')),
+            child: const Text('+ Nowy klient'),
+          ),
+          for (final client in widget.app.clients.all())
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(c, client),
+              child: Text(client.name),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final client = picked.id.isEmpty
+        ? await editClient(context, widget.app, Client())
+        : picked;
+    if (client != null && mounted) change(() => q.clientId = client.id);
+  }
+
+  Future<void> addItems() async {
+    final items = widget.app.prices.all();
+    var query = '';
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setSheet) {
+          final list = items
+              .where((i) => matches('${i.name} ${i.code}', query))
+              .toList();
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
+            child: Column(
+              children: [
+                SearchField(
+                  hint: 'Szukaj w cenniku…',
+                  onChanged: (v) => setSheet(() => query = v),
+                ),
+                if (items.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text(
+                      'Cennik jest pusty. Dodaj pozycje w zakładce Cennik.',
+                    ),
+                  ),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      for (final i in list)
+                        ListTile(
+                          title: Text(i.name),
+                          subtitle: Text(
+                            '${i.kind.label} · ${formatMoney(i.price)} / ${i.unit}',
+                          ),
+                          trailing: const Icon(Icons.add_circle),
+                          onTap: () {
+                            change(() {
+                              // ta sama pozycja w tej samej cenie zwiększa ilość
+                              final same = q.lines.where(
+                                (l) =>
+                                    l.kind == i.kind &&
+                                    l.name == i.name &&
+                                    l.price == i.price &&
+                                    l.unit == i.unit,
+                              );
+                              if (same.isEmpty) {
+                                q.lines.add(QuoteLine.fromItem(i));
+                              } else {
+                                same.first.qty += 1000;
+                              }
+                            });
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text('Dodano: ${i.name}'),
+                                  duration: const Duration(seconds: 1),
+                                ),
+                              );
+                            setSheet(() {});
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(c),
+                    child: Text('Gotowe (pozycji: ${q.lines.length})'),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> editQty(QuoteLine l) async {
+    final v = await askFields(
+      context,
+      l.name,
+      {'Ilość (${l.unit})': formatQty(l.qty)},
+      validate: (v) =>
+          (parseQty(v[0]) ?? 0) > 0 ? null : 'Podaj ilość większą od zera.',
+    );
+    if (v != null && mounted) change(() => l.qty = parseQty(v[0])!);
+  }
+
+  Future<void> customDiscount() async {
+    final v = await askFields(
+      context,
+      'Rabat na robociznę',
+      {
+        'Procent': q.discountPercent > 0 ? '${q.discountPercent}' : '',
+        'albo kwota (zł)': '',
+      },
+      validate: (v) {
+        final p = int.tryParse(v[0]);
+        if (v[0].isNotEmpty && v[1].isNotEmpty) {
+          return 'Wypełnij tylko jedno pole.';
+        }
+        if (v[0].isNotEmpty && (p == null || p < 0 || p > 100)) {
+          return 'Procent od 0 do 100.';
+        }
+        if (v[1].isNotEmpty && parseMoney(v[1]) == null) return 'Błędna kwota.';
+        return null;
+      },
+    );
+    if (v == null || !mounted) return;
+    change(() {
+      q.discountPercent = int.tryParse(v[0]) ?? 0;
+      q.discountAmount = parseMoney(v[1]) ?? 0;
+    });
+  }
+
+  Future<void> pdf() async {
+    final bytes = await buildQuotePdf(
+      quote: q,
+      client: widget.app.clients.byId(q.clientId),
+      setting: widget.app.settings.get,
+      regular: await rootBundle.load('assets/fonts/DejaVuSans.ttf'),
+      bold: await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'),
+    );
+    if (!mounted) return;
+    final d = DateTime.fromMillisecondsSinceEpoch(q.createdAt);
+    await deliverFile(
+      context,
+      'Wycena-${d.year}-${d.month}-${d.day}-${q.id.substring(0, 6)}.pdf',
+      bytes,
+      'application/pdf',
+    );
+  }
+
+  Widget line(QuoteLine l) => Card(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l.name,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${formatMoney(l.price)} / ${l.unit}\n= ${formatMoney(l.value)}',
+                ),
+              ),
+              IconButton.outlined(
+                tooltip: 'Mniej',
+                onPressed: l.qty > 1000
+                    ? () => change(() => l.qty -= 1000)
+                    : null,
+                icon: const Icon(Icons.remove),
+              ),
+              TextButton(
+                onPressed: () => editQty(l),
+                child: Text(
+                  formatQty(l.qty),
+                  style: const TextStyle(fontSize: 18),
+                ),
+              ),
+              IconButton.filled(
+                tooltip: 'Więcej',
+                onPressed: () => change(() => l.qty += 1000),
+                icon: const Icon(Icons.add),
+              ),
+              IconButton(
+                tooltip: 'Usuń pozycję',
+                onPressed: () => change(() => q.lines.remove(l)),
+                icon: const Icon(Icons.delete_outline),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget discountBar() => Wrap(
+    spacing: 8,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      const Text('Rabat na robociznę'),
+      for (final p in [0, 5, 10])
+        ChoiceChip(
+          label: Text('$p%'),
+          selected: q.discountAmount == 0 && q.discountPercent == p,
+          onSelected: (_) => change(() {
+            q.discountPercent = p;
+            q.discountAmount = 0;
+          }),
+        ),
+      ChoiceChip(
+        label: Text(
+          q.discountAmount > 0
+              ? formatMoney(q.discountAmount)
+              : [0, 5, 10].contains(q.discountPercent)
+              ? 'Inny'
+              : '${q.discountPercent}%',
+        ),
+        selected:
+            q.discountAmount > 0 || ![0, 5, 10].contains(q.discountPercent),
+        onSelected: (_) => customDiscount(),
+      ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final client = widget.app.clients.byId(q.clientId);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Wycena')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.all(12),
+            children: [
+              ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: Text(client?.name ?? 'Wybierz klienta'),
+                onTap: pickClient,
+              ),
+              TextFormField(
+                initialValue: q.title,
+                decoration: const InputDecoration(
+                  labelText: 'Nazwa / adres zlecenia',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (v) => change(() => q.title = v),
+              ),
+              const SizedBox(height: 8),
+              for (final k in ItemKind.values)
+                if (q.lines.any((l) => l.kind == k)) ...[
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(
+                      '${k.label}: ${formatMoney(q.sum(k))}',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  for (final l in q.lines.where((l) => l.kind == k)) line(l),
+                ],
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: addItems,
+                icon: const Icon(Icons.add),
+                label: const Text('Dodaj z cennika'),
+              ),
+              const SizedBox(height: 16),
+              discountBar(),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('VAT'),
+                  for (final v in [8, 23])
+                    ChoiceChip(
+                      label: Text('$v%'),
+                      selected: q.vat == v,
+                      onSelected: (_) => change(() => q.vat = v),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: Material(
+        color: const Color(0xFF17191C),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Netto ${formatMoney(q.net)}${q.discount > 0 ? ' (rabat ${formatMoney(q.discount)})' : ''}',
+                        style: const TextStyle(color: Color(0xFFC4C9CF)),
+                      ),
+                      Text(
+                        'Brutto ${formatMoney(q.gross)}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFFFC53D),
+                    foregroundColor: const Color(0xFF17191C),
+                    minimumSize: const Size(72, 52),
+                  ),
+                  onPressed: q.lines.isEmpty ? null : pdf,
+                  child: const Text('PDF'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

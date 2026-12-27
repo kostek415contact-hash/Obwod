@@ -6,3 +6,7 @@ build/
 *.jks
 key.properties
 .env
+.flutter-plugins-dependencies
+*.iml
+.idea/
+*.p12

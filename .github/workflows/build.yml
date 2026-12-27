@@ -1,0 +1,42 @@
+name: build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev ninja-build clang cmake pkg-config
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - name: Klucz podpisu
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > android/obwod.p12
+          printf 'storeFile=obwod.p12\nstorePassword=%s\nkeyAlias=obwod\n' "$KEYSTORE_PASSWORD" > android/key.properties
+      - run: flutter build apk --release
+      - run: flutter build linux --release
+      - run: cp tools/install.sh assets/icon/obwod.svg build/linux/x64/release/bundle/ && tar -C build/linux/x64/release -czf obwod-linux.tar.gz bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obwod-android${{ env.KEYSTORE_B64 == '' && '-TESTOWE' || '' }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obwod-linux
+          path: obwod-linux.tar.gz

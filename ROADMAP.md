@@ -1,11 +1,11 @@
 # Plan prac
 
 ## 0.1: pierwsza wersja
-- [ ] szkielet aplikacji i lokalna baza
-- [ ] klienci i zlecenia
-- [ ] cennik usług i materiałów, zmiana cen
-- [ ] wycena: robocizna i materiały osobno, rabat tylko na robociznę, VAT
-- [ ] PDF wyceny (zapisana wycena zachowuje swoje ceny)
+- [x] szkielet aplikacji i lokalna baza
+- [x] klienci i zlecenia
+- [x] cennik usług i materiałów, zmiana cen
+- [x] wycena: robocizna i materiały osobno, rabat tylko na robociznę, VAT
+- [x] PDF wyceny (zapisana wycena zachowuje swoje ceny)
 
 ## 0.2: synchronizacja
 - [ ] serwer PocketBase na Proxmox i kopie zapasowe

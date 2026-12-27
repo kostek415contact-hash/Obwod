@@ -1,0 +1,93 @@
+import 'package:flutter/material.dart';
+
+import '../../core/app.dart';
+import '../../core/money.dart';
+import '../../core/widgets.dart';
+import 'clients.dart';
+
+Future<Client?> editClient(BuildContext context, AppData app, Client c) async {
+  final v = await askFields(context, 'Klient', {
+    'Imię i nazwisko / firma': c.name,
+    'Telefon': c.phone,
+    'Adres': c.address,
+  }, validate: (v) => v[0].isEmpty ? 'Podaj nazwę klienta.' : null);
+  if (v == null) return null;
+  c
+    ..name = v[0]
+    ..phone = v[1]
+    ..address = v[2];
+  app.clients.save(c);
+  return c;
+}
+
+class ClientsScreen extends StatefulWidget {
+  const ClientsScreen(this.app, {super.key});
+  final AppData app;
+  @override
+  State<ClientsScreen> createState() => _ClientsScreenState();
+}
+
+class _ClientsScreenState extends State<ClientsScreen> {
+  String query = '';
+
+  Future<void> edit(Client c) async {
+    await editClient(context, widget.app, c);
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.app.clients
+        .all()
+        .where((c) => matches('${c.name} ${c.address} ${c.phone}', query))
+        .toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Klienci')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => edit(Client()),
+        icon: const Icon(Icons.add),
+        label: const Text('Dodaj klienta'),
+      ),
+      body: Column(
+        children: [
+          SearchField(
+            hint: 'Szukaj klienta…',
+            onChanged: (v) => setState(() => query = v),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 88),
+              children: [
+                for (final c in list)
+                  ListTile(
+                    title: Text(c.name),
+                    subtitle: Text(
+                      [
+                        c.address,
+                        c.phone,
+                      ].where((s) => s.isNotEmpty).join(' · '),
+                    ),
+                    onTap: () => edit(c),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      tooltip: 'Usuń',
+                      onPressed: () async {
+                        if (!await confirm(
+                          context,
+                          'Usunąć klienta ${c.name}?',
+                        )) {
+                          return;
+                        }
+                        widget.app.clients.delete(c.id);
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

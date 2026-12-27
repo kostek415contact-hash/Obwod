@@ -1,0 +1,70 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:obwod/core/app.dart';
+import 'package:obwod/core/database.dart';
+import 'package:obwod/main.dart';
+import 'package:obwod/modules/pricelist/pricelist.dart';
+
+void main() {
+  for (final size in const [Size(360, 740), Size(1280, 800)]) {
+    testWidgets('nowa wycena z cennika, ekran ${size.width.toInt()}', (
+      t,
+    ) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final app = AppData(openDatabase(null), '.');
+      app.prices.save(
+        PriceItem(
+          name: 'Punkt gniazdowy z bardzo długą nazwą pozycji',
+          price: 100000000,
+        ),
+      );
+      await t.pumpWidget(ObwodApp(app));
+      await t.tap(find.text('Nowa wycena'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Dodaj z cennika'));
+      await t.pumpAndSettle();
+      await t.tap(find.textContaining('Punkt gniazdowy'));
+      await t.pumpAndSettle();
+      await t.tap(find.textContaining('Gotowe'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Więcej'));
+      await t.pumpAndSettle();
+      expect(app.quotes.all().single.lines.single.qty, 2000);
+      await t.scrollUntilVisible(
+        find.text('10%'),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await t.ensureVisible(find.text('10%'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('10%'));
+      await t.pumpAndSettle();
+      expect(app.quotes.all().single.discount, 20000000);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets(
+      'wszystkie zakładki i dodanie klienta, ekran ${size.width.toInt()}',
+      (t) async {
+        t.view.physicalSize = size;
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        final app = AppData(openDatabase(null), '.');
+        await t.pumpWidget(ObwodApp(app));
+        for (final label in ['Cennik', 'Ustawienia', 'Klienci']) {
+          await t.tap(find.text(label).last);
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull);
+        }
+        await t.tap(find.text('Dodaj klienta'));
+        await t.pumpAndSettle();
+        await t.enterText(find.byType(TextField).at(1), 'Jan');
+        await t.tap(find.text('Zapisz'));
+        await t.pumpAndSettle();
+        expect(find.text('Podaj nazwę klienta.'), findsNothing);
+      },
+    );
+  }
+}

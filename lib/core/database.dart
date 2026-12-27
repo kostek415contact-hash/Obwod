@@ -1,0 +1,44 @@
+import 'dart:math';
+
+import 'package:sqlite3/sqlite3.dart';
+
+/// Każdy rekord ma stałe id, datę zmiany i znacznik usunięcia
+/// (przygotowanie pod synchronizację).
+String newId() {
+  final r = Random.secure();
+  return List.generate(
+    16,
+    (_) => r.nextInt(256),
+  ).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+}
+
+int now() => DateTime.now().millisecondsSinceEpoch;
+
+/// Migracje: nowe wersje tylko DOPISUJĄ kolejne wpisy.
+const _migrations = <List<String>>[
+  [
+    'CREATE TABLE clients(id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL, address TEXT NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)',
+    'CREATE TABLE items(id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, unit TEXT NOT NULL, price INTEGER NOT NULL, buy_price INTEGER, code TEXT NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)',
+    'CREATE TABLE quotes(id TEXT PRIMARY KEY, client_id TEXT, title TEXT NOT NULL, created_at INTEGER NOT NULL, vat INTEGER NOT NULL, discount_percent INTEGER NOT NULL, discount_amount INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)',
+    'CREATE TABLE quote_lines(id TEXT PRIMARY KEY, quote_id TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, unit TEXT NOT NULL, price INTEGER NOT NULL, qty INTEGER NOT NULL, position INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)',
+    'CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+  ],
+];
+
+Database openDatabase(String? path) {
+  final db = path == null ? sqlite3.openInMemory() : sqlite3.open(path);
+  final version = db.select('PRAGMA user_version').first.values.first as int;
+  if (version > _migrations.length) {
+    db.close();
+    throw StateError('Baza pochodzi z nowszej wersji programu.');
+  }
+  for (var v = version; v < _migrations.length; v++) {
+    db.execute('BEGIN');
+    for (final sql in _migrations[v]) {
+      db.execute(sql);
+    }
+    db.execute('PRAGMA user_version = ${v + 1}');
+    db.execute('COMMIT');
+  }
+  return db;
+}
