@@ -46,6 +46,9 @@ Program przy starcie sprawdza, czy w Releases jest nowsza wersja, i pyta o insta
 - Linux: działa po instalacji przez `install.sh`.
 
 ## Pierwsze kroki
+Na telefonie na dole są: Dziś, Wyceny, Klienci, Zakupy i Więcej (zlecenia,
+protokoły, cennik, magazyn, synchronizacja, wygląd i ustawienia).
+
 1. **Ustawienia:** wpisz dane firmy, pojawią się na PDF.
 2. **Cennik:** dodaj pozycje ręcznie albo użyj ikony schowka. Jeden wiersz to
    `nazwa;jednostka;cena`, np. `Punkt gniazdowy;szt.;100,00`. Można też wkleić

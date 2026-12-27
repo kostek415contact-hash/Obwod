@@ -30,6 +30,8 @@ import 'package:obwod/modules/clients/clients.dart';
 import 'package:obwod/modules/users/users_screen.dart';
 import 'package:obwod/modules/pricelist/pricelist.dart';
 
+import 'support/nav.dart';
+
 void main() {
   for (final size in const [Size(360, 740), Size(1280, 800)]) {
     testWidgets('nowa wycena z cennika, ekran ${size.width.toInt()}', (
@@ -46,7 +48,7 @@ void main() {
         ),
       );
       await t.pumpWidget(ObwodApp(app));
-      await t.tap(find.text('Wyceny'));
+      await openModule(t, 'Wyceny');
       await t.pumpAndSettle();
       await t.tap(find.text('Nowa wycena'));
       await t.pumpAndSettle();
@@ -56,7 +58,9 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.textContaining('Gotowe'));
       await t.pumpAndSettle();
-      await t.tap(find.byTooltip('Więcej'));
+      await t.ensureVisible(find.byTooltip('Więcej').first);
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Więcej').first);
       await t.pumpAndSettle();
       expect(app.quotes.all().single.lines.single.qty, 2000);
       await t.scrollUntilVisible(
@@ -80,15 +84,7 @@ void main() {
         addTearDown(t.view.reset);
         final app = AppData(openDatabase(null), '.');
         await t.pumpWidget(ObwodApp(app));
-        // ustawienia: na telefonie ikona na ekranie startowym
-        if (size.width < 800) {
-          await t.tap(find.byTooltip('Ustawienia'));
-          await t.pumpAndSettle();
-          await t.pageBack();
-        } else {
-          await t.tap(find.text('Ustawienia'));
-        }
-        await t.pumpAndSettle();
+        await openModule(t, 'Ustawienia');
         expect(t.takeException(), isNull);
         for (final label in [
           'Wyceny',
@@ -97,8 +93,7 @@ void main() {
           'Zakupy',
           'Klienci',
         ]) {
-          await t.tap(find.text(label).last);
-          await t.pumpAndSettle();
+          await openModule(t, label);
           expect(t.takeException(), isNull);
         }
         await t.tap(find.text('Dodaj klienta'));
@@ -117,7 +112,7 @@ void main() {
     addTearDown(t.view.reset);
     final app = AppData(openDatabase(null), '.');
     await t.pumpWidget(ObwodApp(app));
-    await t.tap(find.text('Zakupy'));
+    await openModule(t, 'Zakupy');
     await t.pumpAndSettle();
     await t.tap(find.text('Dodaj ręcznie'));
     await t.pumpAndSettle();
@@ -136,7 +131,7 @@ void main() {
     addTearDown(t.view.reset);
     final app = AppData(openDatabase(null), '.');
     await t.pumpWidget(ObwodApp(app));
-    await t.tap(find.text('Cennik'));
+    await openModule(t, 'Cennik');
     await t.pumpAndSettle();
     await t.tap(find.text('Materiały'));
     await t.pumpAndSettle();
@@ -157,7 +152,7 @@ void main() {
     expect((item.buyPrice, item.price, item.unit), (1000, 1250, 'szt.'));
     expect(app.settings.get('markup'), '25');
 
-    await t.tap(find.text('Zakupy'));
+    await openModule(t, 'Zakupy');
     await t.pumpAndSettle();
     await t.tap(find.text('Z cennika'));
     await t.pumpAndSettle();
@@ -198,7 +193,7 @@ void main() {
     expect(app.shopping.history(client.id).single.doneAt, isNotNull);
 
     await t.pumpWidget(ObwodApp(app));
-    await t.tap(find.text('Klienci'));
+    await openModule(t, 'Klienci');
     await t.pumpAndSettle();
     await t.tap(find.text('Adam'));
     await t.pumpAndSettle();
@@ -214,6 +209,8 @@ void main() {
     await t.tap(find.text('Zapisz'));
     await t.pumpAndSettle();
     expect(find.text('Wymiana gniazdek'), findsOneWidget);
+    await t.tap(find.text('Materiały'));
+    await t.pumpAndSettle();
     await t.scrollUntilVisible(
       find.text('Pozycji: 1'),
       200,
@@ -221,12 +218,16 @@ void main() {
     );
     await t.drag(find.byType(Scrollable).last, const Offset(0, 2000));
     await t.pumpAndSettle();
+    await t.tap(find.text('Instalacja'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Nowy protokół'));
     await t.pumpAndSettle();
     expect(find.text('Protokół'), findsWidgets);
     await t.pageBack();
     await t.pumpAndSettle();
-    await t.tap(find.text('Zakupy'));
+    await t.tap(find.text('Materiały'));
+    await t.pumpAndSettle();
+    await openModule(t, 'Zakupy');
     await t.pumpAndSettle();
     expect(find.text('Lista jest pusta.'), findsOneWidget);
     expect(t.takeException(), isNull);
@@ -246,7 +247,7 @@ void main() {
     app.quotes.save(Quote(title: 'Do usunięcia'));
 
     await t.pumpWidget(ObwodApp(app));
-    await t.tap(find.text('Wyceny'));
+    await openModule(t, 'Wyceny');
     await t.pumpAndSettle();
     await t.tap(find.textContaining('Do usunięcia'));
     await t.pumpAndSettle();
@@ -281,7 +282,7 @@ void main() {
         find.descendant(of: find.byType(Dialog), matching: f);
 
     await t.pumpWidget(ObwodApp(app));
-    await t.tap(find.text('Wyceny'));
+    await openModule(t, 'Wyceny');
     await t.pumpAndSettle();
     await t.tap(find.textContaining('Kuchnia'));
     await t.pumpAndSettle();
@@ -301,7 +302,7 @@ void main() {
     await t.pageBack();
     await t.pumpAndSettle();
 
-    await t.tap(find.text('Protokoły'));
+    await openModule(t, 'Protokoły');
     await t.pumpAndSettle();
     await t.tap(find.text('Nowy protokół'));
     await t.pumpAndSettle();
@@ -326,9 +327,11 @@ void main() {
     app.clients.save(client);
 
     await t.pumpWidget(ObwodApp(app));
-    await t.tap(find.text('Klienci'));
+    await openModule(t, 'Klienci');
     await t.pumpAndSettle();
     await t.tap(find.text('Adam'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Instalacja'));
     await t.pumpAndSettle();
     await t.tap(find.text('Nowa rozdzielnica'));
     await t.pumpAndSettle();
@@ -567,7 +570,7 @@ void main() {
     await t.pumpWidget(ObwodRoot(all));
     await t.pumpAndSettle();
     expect(find.textContaining('Baza główna'), findsNothing);
-    await t.tap(find.byTooltip('Ustawienia'));
+    await openModule(t, 'Ustawienia');
     await t.pumpAndSettle();
     await t.scrollUntilVisible(
       find.text('Bazy danych'),
@@ -669,7 +672,7 @@ void main() {
     );
     app.prices.save(item);
     await t.pumpWidget(ObwodApp(app));
-    await t.tap(find.text('Zakupy'));
+    await openModule(t, 'Zakupy');
     await t.pumpAndSettle();
     await t.tap(find.text('Trzeba dokupić: 1'));
     await t.pumpAndSettle();
@@ -696,7 +699,7 @@ void main() {
     final app = AppData(openDatabase(null), '.');
     app.prices.save(PriceItem(name: 'Puszka', kind: ItemKind.material));
     await t.pumpWidget(ObwodApp(app));
-    await t.tap(find.text('Zakupy'));
+    await openModule(t, 'Zakupy');
     await t.pumpAndSettle();
     await t.tap(find.text('Magazyn'));
     await t.pumpAndSettle();
@@ -786,7 +789,7 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(ObwodApp(AppData(openDatabase(null), '.')));
-    await t.tap(find.byTooltip('Ustawienia'));
+    await openModule(t, 'Ustawienia');
     await t.pumpAndSettle();
     await t.scrollUntilVisible(
       find.text('Synchronizacja z serwerem'),
@@ -806,9 +809,14 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final app = AppData(openDatabase(null), '.');
+    // właściciel zalogowany do serwera z zarządzaniem kontami
+    app.settings.set('sync.token', 'x');
+    app.settings.set('sync.role', 'owner');
+    app.settings.set('sync.users', '1');
     await t.pumpWidget(MaterialApp(home: UsersScreen(app)));
     await t.pump(const Duration(seconds: 1));
-    await t.tap(find.text('Dodaj'));
+    await t.tap(find.text('Dodaj pracownika'));
+    await t.pump();
     await t.pump(const Duration(seconds: 1));
     expect(find.text('Nowe konto'), findsOneWidget);
     expect(find.text('Może zmieniać cennik'), findsOneWidget);
@@ -846,7 +854,7 @@ void main() {
       addTearDown(t.view.reset);
       final app = AppData(openDatabase(null), '.');
       await t.pumpWidget(ObwodApp(app));
-      await t.tap(find.text('Protokoły').last);
+      await openModule(t, 'Protokoły');
       await t.pumpAndSettle();
       await t.tap(find.text('Nowy protokół'));
       await t.pumpAndSettle();

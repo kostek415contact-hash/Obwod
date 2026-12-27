@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app.dart';
-import '../settings/settings_screen.dart';
+import '../../core/ui.dart';
 import 'job_editor.dart';
 import 'job_list.dart';
 import 'jobs.dart';
@@ -128,35 +128,15 @@ class _JobsScreenState extends State<JobsScreen> {
     final today = dayStart(DateTime.now());
     final ofDay = jobs.where((j) => j.day == selected).toList();
     final late = jobs.where((j) => !j.done && j.day < today).toList();
-    final narrow = MediaQuery.sizeOf(context).width < 800;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Zlecenia'),
-        actions: [
-          // na wąskim ekranie ustawienia nie mieszczą się w zakładkach
-          if (narrow)
-            IconButton(
-              icon: const Icon(Icons.settings_outlined),
-              tooltip: 'Ustawienia',
-              onPressed: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => SettingsScreen(app)),
-                );
-                refresh();
-              },
-            ),
-        ],
-      ),
-      floatingActionButton: canPlan(app)
-          ? FloatingActionButton.extended(
-              onPressed: () async {
+      appBar: AppBar(title: const Text('Zlecenia')),
+      bottomNavigationBar: canPlan(app)
+          ? ActionBar([
+              BarAction('Nowe zlecenie', () async {
                 await openJob(context, app, Job(day: selected));
                 refresh();
-              },
-              icon: const Icon(Icons.add),
-              label: const Text('Nowe zlecenie'),
-            )
+              }, accent: true),
+            ])
           : null,
       body: Center(
         child: ConstrainedBox(

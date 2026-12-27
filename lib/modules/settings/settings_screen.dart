@@ -7,6 +7,8 @@ import 'package:path/path.dart' as p;
 import '../../core/app.dart';
 import '../../core/database.dart';
 import '../../core/files.dart';
+import '../../core/theme.dart';
+import 'look_screen.dart';
 import '../../core/version.dart';
 import '../../core/widgets.dart';
 import '../databases/databases_screen.dart';
@@ -67,9 +69,7 @@ class SettingsScreen extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     try {
       restoreDatabase(app.db, path, app.directory);
-      app.theme.value =
-          ThemeMode.values.asNameMap()[app.settings.get('theme')] ??
-          ThemeMode.system;
+      app.look.value = Look.decode(app.settings.get('theme'));
       app.revision.value++;
       messenger.showSnackBar(
         const SnackBar(content: Text('Przywrócono kopię.')),
@@ -147,18 +147,15 @@ class SettingsScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         const Divider(height: 32),
-        const Text('Wygląd'),
-        const SizedBox(height: 8),
-        ValueListenableBuilder(
-          valueListenable: app.theme,
-          builder: (_, mode, _) => SegmentedButton<ThemeMode>(
-            segments: const [
-              ButtonSegment(value: ThemeMode.system, label: Text('System')),
-              ButtonSegment(value: ThemeMode.light, label: Text('Jasny')),
-              ButtonSegment(value: ThemeMode.dark, label: Text('Ciemny')),
-            ],
-            selected: {mode},
-            onSelectionChanged: (s) => app.setTheme(s.first),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.palette_outlined),
+          title: const Text('Wygląd'),
+          subtitle: const Text('motyw, wielkość przycisków i tekstu'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => LookScreen(app)),
           ),
         ),
         const Divider(height: 32),

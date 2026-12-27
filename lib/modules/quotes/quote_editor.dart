@@ -4,12 +4,16 @@ import 'package:flutter/services.dart';
 import '../../core/app.dart';
 import '../../core/files.dart';
 import '../../core/money.dart';
+import '../../core/theme.dart';
+import '../../core/ui.dart';
 import '../../core/widgets.dart';
 import '../clients/client_picker.dart';
+import '../clients/contact.dart';
 import '../payments/payments_section.dart';
 import '../photos/photos_screen.dart';
 import '../pricelist/codes.dart';
 import '../pricelist/pricelist.dart';
+import '../scanner/scanner.dart';
 import '../sync/presence.dart';
 import 'profit_section.dart';
 import 'quote_pdf.dart';
@@ -257,53 +261,98 @@ class _QuoteEditorState extends State<QuoteEditor> {
     Navigator.pop(context);
   }
 
-  Widget line(QuoteLine l) => Card(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l.name,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${formatMoney(l.price)} / ${l.unit}\n= ${formatMoney(l.value)}',
+  Widget line(QuoteLine l) {
+    final muted = Palette.of(context).muted;
+    const bold = TextStyle(fontWeight: FontWeight.bold, fontSize: 16);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(l.name, style: bold)),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(formatMoney(l.value), style: bold),
+                  ),
                 ),
-              ),
-              IconButton.outlined(
-                tooltip: 'Mniej',
-                onPressed: l.qty > 1000
-                    ? () => change(() => l.qty -= 1000)
-                    : null,
-                icon: const Icon(Icons.remove),
-              ),
-              TextButton(
-                onPressed: () => editQty(l),
-                child: Text(
-                  formatQty(l.qty),
-                  style: const TextStyle(fontSize: 18),
+                IconButton(
+                  tooltip: 'Usuń pozycję',
+                  onPressed: () => change(() => q.lines.remove(l)),
+                  icon: Icon(Icons.close, size: 18, color: muted),
                 ),
-              ),
-              IconButton.filled(
-                tooltip: 'Więcej',
-                onPressed: () => change(() => l.qty += 1000),
-                icon: const Icon(Icons.add),
-              ),
-              IconButton(
-                tooltip: 'Usuń pozycję',
-                onPressed: () => change(() => q.lines.remove(l)),
-                icon: const Icon(Icons.delete_outline),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${formatMoney(l.price)} / ${l.unit}',
+                    style: TextStyle(color: muted),
+                  ),
+                ),
+                IconButton.outlined(
+                  tooltip: 'Mniej',
+                  onPressed: l.qty > 1000
+                      ? () => change(() => l.qty -= 1000)
+                      : null,
+                  icon: const Icon(Icons.remove),
+                ),
+                TextButton(
+                  onPressed: () => editQty(l),
+                  child: Text(
+                    formatQty(l.qty),
+                    style: const TextStyle(fontSize: 20),
+                  ),
+                ),
+                IconButton.filled(
+                  style: IconButton.styleFrom(
+                    backgroundColor: Palette.of(context).accent,
+                    foregroundColor: Palette.of(context).onAccent,
+                  ),
+                  tooltip: 'Więcej',
+                  onPressed: () => change(() => l.qty += 1000),
+                  icon: const Icon(Icons.add),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+
+  /// Kod z kartonu dodaje całe opakowanie.
+  Future<void> scanItem() async {
+    final code = await scanCode(context);
+    if (code == null || !mounted) return;
+    final found = findCode(widget.app.prices.all(), code);
+    if (found == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Nie ma w cenniku kodu $code.')));
+      return;
+    }
+    final item = found.item;
+    change(() {
+      final same = q.lines.where(
+        (l) =>
+            l.kind == item.kind &&
+            l.name == item.name &&
+            l.price == item.price &&
+            l.unit == item.unit,
+      );
+      if (same.isEmpty) {
+        q.lines.add(QuoteLine.fromItem(item)..qty = found.pack * 1000);
+      } else {
+        same.first.qty += found.pack * 1000;
+      }
+    });
+  }
 
   Widget discountBar() => Wrap(
     spacing: 8,
@@ -338,19 +387,166 @@ class _QuoteEditorState extends State<QuoteEditor> {
   List<Widget> _lockable(List<Widget> children) =>
       locked ? [for (final c in children) IgnorePointer(child: c)] : children;
 
+  /// Lewa kolumna na komputerze, góra ekranu na telefonie.
+  List<Widget> content() {
+    final client = widget.app.clients.byId(q.clientId);
+    return [
+      if (q.draft)
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.hourglass_top),
+            title: const Text('Szkic do zatwierdzenia'),
+            trailing: isWorker
+                ? null
+                : FilledButton(
+                    onPressed: () => change(() => q.draft = false),
+                    child: const Text('Zatwierdź'),
+                  ),
+          ),
+        )
+      else if (locked)
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.lock_outline),
+            title: Text('Zatwierdzona, tylko do odczytu'),
+          ),
+        ),
+      Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          ActionChip(
+            avatar: const Icon(Icons.person_outline),
+            label: Text(client?.name ?? 'Wybierz klienta'),
+            onPressed: chooseClient,
+          ),
+          if (client != null)
+            ActionChip(
+              avatar: const Icon(Icons.photo_camera_outlined),
+              label: const Text('Zdjęcia'),
+              onPressed: () => openPhotos(context, widget.app, client),
+            ),
+        ],
+      ),
+      if (client != null) ContactButtons(client),
+      const SizedBox(height: 8),
+      TextFormField(
+        initialValue: q.title,
+        decoration: const InputDecoration(labelText: 'Nazwa / adres zlecenia'),
+        onChanged: (v) => change(() => q.title = v),
+      ),
+      for (final k in ItemKind.values)
+        if (q.lines.any((l) => l.kind == k)) ...[
+          SectionLabel(k.label, value: formatMoney(q.sum(k))),
+          for (final l in q.lines.where((l) => l.kind == k)) line(l),
+        ],
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: addItems,
+        icon: const Icon(Icons.add),
+        label: const Text('Dodaj z cennika'),
+      ),
+      if (q.lines.any((l) => l.kind == ItemKind.material)) ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () {
+            final n = widget.app.shopping.addQuote(q);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Na liście zakupów, pozycji: $n')),
+            );
+          },
+          icon: const Icon(Icons.shopping_cart_outlined),
+          label: const Text('Materiały na listę zakupów'),
+        ),
+        if (q.clientId != null) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: reserve,
+            icon: const Icon(Icons.warehouse_outlined),
+            label: const Text('Zarezerwuj w magazynie'),
+          ),
+        ],
+      ],
+    ];
+  }
+
+  /// Rozliczenie: prawa kolumna na komputerze.
+  List<Widget> summary() => [
+    if (!isWorker) ...[discountBar(), const SizedBox(height: 8)],
+    Wrap(
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        const Text('VAT'),
+        for (final v in [8, 23])
+          ChoiceChip(
+            label: Text('$v%'),
+            selected: q.vat == v,
+            onSelected: (_) => change(() => q.vat = v),
+          ),
+      ],
+    ),
+    // pracownik nie podpisuje z klientem szkicu ani zmian
+    if (!isWorker) ...[
+      const SizedBox(height: 8),
+      QuoteSignature(
+        widget.app,
+        q,
+        onChanged: (v) {
+          if (mounted) change(() => q.signature = v);
+        },
+      ),
+    ],
+    if (seesMoney(widget.app)) ...[
+      const SizedBox(height: 16),
+      PaymentsSection(widget.app, q),
+      const SizedBox(height: 16),
+      ProfitSection(widget.app, q),
+    ],
+  ];
+
+  Widget totals() => Column(
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Netto ${formatMoney(q.net)} · VAT ${q.vat}%'
+              '${q.discount > 0 ? ' · rabat ${formatMoney(q.discount)}' : ''}',
+              style: const TextStyle(color: Color(0xFFC4C9CF), fontSize: 12),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                formatMoney(q.gross),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
+
+  Widget column(List<Widget> children) => ListView(
+    padding: const EdgeInsets.all(12),
+    children: _lockable(children),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final client = widget.app.clients.byId(q.clientId);
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Wycena'),
         actions: [
-          if (widget.app.clients.byId(q.clientId) case final client?)
-            IconButton(
-              icon: const Icon(Icons.photo_camera_outlined),
-              tooltip: 'Zdjęcia klienta',
-              onPressed: () => openPhotos(context, widget.app, client),
-            ),
           if (!locked)
             IconButton(
               icon: const Icon(Icons.delete_outline),
@@ -359,169 +555,35 @@ class _QuoteEditorState extends State<QuoteEditor> {
             ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: EditArea(
-            presence,
-            ListView(
-              padding: const EdgeInsets.all(12),
-              children: _lockable([
-                if (q.draft)
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.hourglass_top),
-                      title: const Text('Szkic do zatwierdzenia'),
-                      trailing: isWorker
-                          ? null
-                          : FilledButton(
-                              onPressed: () => change(() => q.draft = false),
-                              child: const Text('Zatwierdź'),
-                            ),
-                    ),
-                  )
-                else if (locked)
-                  const Card(
-                    child: ListTile(
-                      leading: Icon(Icons.lock_outline),
-                      title: Text('Zatwierdzona, tylko do odczytu'),
-                    ),
-                  ),
-                ListTile(
-                  leading: const Icon(Icons.person_outline),
-                  title: Text(client?.name ?? 'Wybierz klienta'),
-                  onTap: chooseClient,
-                ),
-                TextFormField(
-                  initialValue: q.title,
-                  decoration: const InputDecoration(
-                    labelText: 'Nazwa / adres zlecenia',
-                    border: OutlineInputBorder(),
-                  ),
-                  onChanged: (v) => change(() => q.title = v),
-                ),
-                const SizedBox(height: 8),
-                for (final k in ItemKind.values)
-                  if (q.lines.any((l) => l.kind == k)) ...[
-                    Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Text(
-                        '${k.label}: ${formatMoney(q.sum(k))}',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    for (final l in q.lines.where((l) => l.kind == k)) line(l),
-                  ],
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: addItems,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Dodaj z cennika'),
-                ),
-                if (q.lines.any((l) => l.kind == ItemKind.material)) ...[
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      final n = widget.app.shopping.addQuote(q);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Na liście zakupów, pozycji: $n'),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.shopping_cart_outlined),
-                    label: const Text('Materiały na listę zakupów'),
-                  ),
-                  if (q.clientId != null) ...[
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: reserve,
-                      icon: const Icon(Icons.warehouse_outlined),
-                      label: const Text('Zarezerwuj w magazynie'),
-                    ),
-                  ],
-                ],
-                const SizedBox(height: 16),
-                if (!isWorker) ...[discountBar(), const SizedBox(height: 8)],
-                Wrap(
-                  spacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+      body: Narrow(
+        width: wide ? 1200 : 760,
+        child: EditArea(
+          presence,
+          wide
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('VAT'),
-                    for (final v in [8, 23])
-                      ChoiceChip(
-                        label: Text('$v%'),
-                        selected: q.vat == v,
-                        onSelected: (_) => change(() => q.vat = v),
-                      ),
+                    Expanded(flex: 3, child: column(content())),
+                    Expanded(flex: 2, child: column(summary())),
                   ],
-                ),
-                // pracownik nie podpisuje z klientem szkicu ani zmian
-                if (!isWorker) ...[
-                  const SizedBox(height: 8),
-                  QuoteSignature(
-                    widget.app,
-                    q,
-                    onChanged: (v) {
-                      if (mounted) change(() => q.signature = v);
-                    },
-                  ),
-                ],
-                if (seesMoney(widget.app)) ...[
+                )
+              : column([
+                  ...content(),
                   const SizedBox(height: 16),
-                  PaymentsSection(widget.app, q),
-                  const SizedBox(height: 16),
-                  ProfitSection(widget.app, q),
-                ],
-              ]),
-            ),
-          ),
+                  ...summary(),
+                ]),
         ),
       ),
-      bottomNavigationBar: Material(
-        color: const Color(0xFF17191C),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Netto ${formatMoney(q.net)}${q.discount > 0 ? ' (rabat ${formatMoney(q.discount)})' : ''}',
-                        style: const TextStyle(color: Color(0xFFC4C9CF)),
-                      ),
-                      Text(
-                        'Brutto ${formatMoney(q.gross)}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFFFC53D),
-                    foregroundColor: const Color(0xFF17191C),
-                    minimumSize: const Size(72, 52),
-                  ),
-                  // szkic pracownika nie trafia do klienta
-                  onPressed: q.lines.isEmpty || (isWorker && q.draft)
-                      ? null
-                      : pdf,
-                  child: const Text('PDF'),
-                ),
-              ],
-            ),
-          ),
+      bottomNavigationBar: ActionBar(header: totals(), [
+        if (!locked) BarAction('+ Dodaj', addItems, accent: true),
+        if (!locked && canScan) BarAction('Skanuj', scanItem),
+        // szkic pracownika nie trafia do klienta
+        BarAction(
+          'PDF',
+          q.lines.isEmpty || (isWorker && q.draft) ? null : pdf,
+          accent: locked,
         ),
-      ),
+      ]),
     );
   }
 }

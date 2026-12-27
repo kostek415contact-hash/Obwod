@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' show ThemeMode, ValueNotifier;
+import 'package:flutter/material.dart' show ValueNotifier;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../modules/boards/boards.dart';
@@ -16,6 +16,7 @@ import '../modules/shopping/shopping.dart';
 import '../modules/stock/stock.dart';
 import '../modules/sync/api.dart';
 import '../modules/sync/sync.dart';
+import 'theme.dart';
 
 class AppData {
   AppData(this.db, this.directory)
@@ -32,13 +33,12 @@ class AppData {
       jobs = JobRepo(db),
       stock = StockRepo(db),
       sync = Sync(db, directory) {
-    theme.value =
-        ThemeMode.values.asNameMap()[settings.get('theme')] ?? ThemeMode.system;
+    look.value = Look.decode(settings.get('theme'));
   }
-  final theme = ValueNotifier(ThemeMode.system);
-  void setTheme(ThemeMode mode) {
-    settings.set('theme', mode.name);
-    theme.value = mode;
+  final look = ValueNotifier(const Look(system: true));
+  void setLook(Look value) {
+    settings.set('theme', value.encode());
+    look.value = value;
   }
 
   final Database db;

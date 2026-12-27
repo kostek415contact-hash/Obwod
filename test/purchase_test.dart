@@ -10,6 +10,8 @@ import 'package:obwod/modules/purchases/receipt_parser.dart';
 import 'package:obwod/modules/purchases/rows.dart';
 import 'package:obwod/modules/purchases/similar.dart';
 
+import 'support/nav.dart';
+
 // zmyślony paragon z układami, które się zdarzają
 const receipt = '''
 Hurtownia Przykładowa
@@ -182,7 +184,7 @@ void main() {
       PriceItem(kind: ItemKind.material, name: 'Puszka fi60', unit: 'szt.'),
     );
     await t.pumpWidget(ObwodApp(app));
-    await t.tap(find.text('Zakupy'));
+    await openModule(t, 'Zakupy');
     await t.pumpAndSettle();
     await t.tap(find.text('Magazyn'));
     await t.pumpAndSettle();

@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'core/app.dart';
+import 'core/theme.dart';
+import 'modules/home/more_screen.dart';
+import 'modules/home/today_screen.dart';
+import 'modules/stock/stock_screen.dart';
+import 'modules/users/users_screen.dart';
 import 'core/widgets.dart';
 import 'modules/clients/clients_screen.dart';
 import 'modules/databases/database_bar.dart';
@@ -53,56 +58,49 @@ class ObwodRoot extends StatelessWidget {
   );
 }
 
-/// Moduły: dodanie nowego to jeden wpis na tej liście.
-final modules =
-    <({String label, IconData icon, Widget Function(AppData) screen})>[
-      (label: 'Zlecenia', icon: Icons.event_outlined, screen: JobsScreen.new),
-      (
-        label: 'Wyceny',
-        icon: Icons.request_quote_outlined,
-        screen: QuotesScreen.new,
-      ),
-      (
-        label: 'Protokoły',
-        icon: Icons.fact_check_outlined,
-        screen: ProtocolsScreen.new,
-      ),
-      (
-        label: 'Zakupy',
-        icon: Icons.shopping_cart_outlined,
-        screen: ShoppingScreen.new,
-      ),
-      (label: 'Klienci', icon: Icons.people_outline, screen: ClientsScreen.new),
-      (label: 'Cennik', icon: Icons.list_alt, screen: PriceListScreen.new),
-      (
-        label: 'Ustawienia',
-        icon: Icons.settings_outlined,
-        screen: SettingsScreen.new,
-      ),
-    ];
+typedef Module = ({
+  String label,
+  IconData icon,
+  Widget Function(AppData) screen,
+});
 
-ThemeData obwodTheme(Brightness brightness) {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF1F5AA6),
-    brightness: brightness,
-  );
-  final dark = brightness == Brightness.dark;
-  return ThemeData(
-    colorScheme: dark
-        ? scheme
-        : scheme.copyWith(primary: const Color(0xFF1F5AA6)),
-    scaffoldBackgroundColor: dark
-        ? const Color(0xFF121416)
-        : const Color(0xFFF3F4F2),
-    fontFamily: 'DejaVu',
-    // sześć zakładek musi się zmieścić na wąskim telefonie
-    navigationBarTheme: const NavigationBarThemeData(
-      labelTextStyle: WidgetStatePropertyAll(
-        TextStyle(fontSize: 9.5, fontFamily: 'DejaVu'),
-      ),
-    ),
-  );
-}
+/// Moduły: dodanie nowego to jeden wpis na tej liście (menu na komputerze).
+/// Na telefonie cztery są na dolnym pasku, reszta w „Więcej”.
+final modules = <Module>[
+  (label: 'Dziś', icon: Icons.today_outlined, screen: TodayScreen.new),
+  (label: 'Zlecenia', icon: Icons.event_outlined, screen: JobsScreen.new),
+  (
+    label: 'Wyceny',
+    icon: Icons.request_quote_outlined,
+    screen: QuotesScreen.new,
+  ),
+  (label: 'Klienci', icon: Icons.people_outline, screen: ClientsScreen.new),
+  (
+    label: 'Protokoły',
+    icon: Icons.fact_check_outlined,
+    screen: ProtocolsScreen.new,
+  ),
+  (label: 'Cennik', icon: Icons.list_alt, screen: PriceListScreen.new),
+  (
+    label: 'Zakupy',
+    icon: Icons.shopping_cart_outlined,
+    screen: ShoppingScreen.new,
+  ),
+  (label: 'Magazyn', icon: Icons.warehouse_outlined, screen: StockScreen.new),
+  (label: 'Pracownicy', icon: Icons.badge_outlined, screen: UsersScreen.new),
+  (
+    label: 'Ustawienia',
+    icon: Icons.settings_outlined,
+    screen: SettingsScreen.new,
+  ),
+];
+
+Module _module(String label) => modules.firstWhere((m) => m.label == label);
+
+List<Module> _phoneTabs() => [
+  for (final l in ['Dziś', 'Wyceny', 'Klienci', 'Zakupy']) _module(l),
+  (label: 'Więcej', icon: Icons.menu, screen: MoreScreen.new),
+];
 
 class ObwodApp extends StatelessWidget {
   const ObwodApp(this.app, {super.key, this.checkUpdates = false});
@@ -111,16 +109,30 @@ class ObwodApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: app.theme,
-    builder: (_, mode, _) => MaterialApp(
+    valueListenable: app.look,
+    builder: (_, look, _) => MaterialApp(
       title: 'Obwód',
       debugShowCheckedModeBanner: false,
-      theme: obwodTheme(Brightness.light),
-      darkTheme: obwodTheme(Brightness.dark),
-      themeMode: mode,
-      builder: app.databases == null
-          ? null
-          : (_, child) => DatabaseBar(app.databases!, child!),
+      theme: obwodTheme(look.palette(Brightness.light), look),
+      darkTheme: obwodTheme(look.palette(Brightness.dark), look),
+      themeMode: look.system
+          ? ThemeMode.system
+          : palettes[look.theme]!.brightness == Brightness.dark
+          ? ThemeMode.dark
+          : ThemeMode.light,
+      builder: (context, child) {
+        var page = child!;
+        if (look.largeText) {
+          final media = MediaQuery.of(context);
+          page = MediaQuery(
+            data: media.copyWith(
+              textScaler: TextScaler.linear(media.textScaler.scale(1) * 1.15),
+            ),
+            child: page,
+          );
+        }
+        return app.databases == null ? page : DatabaseBar(app.databases!, page);
+      },
       home: Home(app, checkUpdates: checkUpdates),
     ),
   );
@@ -175,29 +187,72 @@ class _HomeState extends State<Home> {
     }
   }
 
+  /// Menu boczne na komputerze i tablecie.
+  Widget sideMenu(
+    List<Module> items,
+    int selected,
+    ValueChanged<int> select,
+    Widget Function(Module) icon,
+  ) {
+    final p = Palette.of(context);
+    return Material(
+      color: p.card,
+      child: SizedBox(
+        width: 200,
+        child: ListView(
+          padding: const EdgeInsets.all(8),
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: Text(
+                'Obwód',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              ),
+            ),
+            for (final (i, m) in items.indexed)
+              ListTile(
+                selected: i == selected,
+                selectedTileColor: p.primary,
+                selectedColor: p.onPrimary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                leading: icon(m),
+                title: Text(m.label),
+                onTap: () => select(i),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 800;
-    // na telefonie ustawienia otwiera się z ekranu zleceń
-    final tabs = wide ? modules : modules.sublist(0, modules.length - 1);
+    final tabs = wide
+        ? [
+            for (final m in modules)
+              if (m.label != 'Pracownicy' || managesUsers(widget.app)) m,
+          ]
+        : _phoneTabs();
     if (index >= tabs.length) index = 0;
     // ustawienia mają pola tekstowe: nowe dane wymagają ich odtworzenia
     final body = ValueListenableBuilder(
       valueListenable: widget.app.revision,
       builder: (_, revision, _) => KeyedSubtree(
-        key: ValueKey((index, revision)),
-        child: modules[index].screen(widget.app),
+        key: ValueKey((tabs[index].label, revision)),
+        child: tabs[index].screen(widget.app),
       ),
     );
     void select(int i) => setState(() => index = i);
     final due = reminders(widget.app.protocols.all()).length;
     final missing = shortages(widget.app).length;
-    Widget icon(
-      ({String label, IconData icon, Widget Function(AppData) screen}) m,
-    ) {
+    Widget icon(Module m) {
       final count = switch (m.label) {
         'Protokoły' => due,
         'Zakupy' => missing,
+        'Więcej' => due,
         _ => 0,
       };
       return count > 0
@@ -205,39 +260,22 @@ class _HomeState extends State<Home> {
           : Icon(m.icon);
     }
 
+    final content = Column(
+      children: [
+        Expanded(child: body),
+        SyncBar(widget.app),
+      ],
+    );
     return Scaffold(
       body: wide
           ? Row(
               children: [
-                NavigationRail(
-                  selectedIndex: index,
-                  onDestinationSelected: select,
-                  labelType: NavigationRailLabelType.all,
-                  destinations: [
-                    for (final m in modules)
-                      NavigationRailDestination(
-                        icon: icon(m),
-                        label: Text(m.label),
-                      ),
-                  ],
-                ),
+                sideMenu(tabs, index, select, icon),
                 const VerticalDivider(width: 1),
-                Expanded(
-                  child: Column(
-                    children: [
-                      Expanded(child: body),
-                      SyncBar(widget.app),
-                    ],
-                  ),
-                ),
+                Expanded(child: content),
               ],
             )
-          : Column(
-              children: [
-                Expanded(child: body),
-                SyncBar(widget.app),
-              ],
-            ),
+          : content,
       bottomNavigationBar: wide
           ? null
           : NavigationBar(

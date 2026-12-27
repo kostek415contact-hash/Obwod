@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app.dart';
 import '../../core/money.dart';
+import '../../core/ui.dart';
 import '../../core/widgets.dart';
 import '../clients/client_screen.dart';
 import 'quote_editor.dart';
@@ -36,11 +37,9 @@ class _QuotesScreenState extends State<QuotesScreen> {
     ].where((r) => matches('${r.client} ${r.quote.title}', query)).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Wyceny')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => open(Quote()),
-        icon: const Icon(Icons.add),
-        label: const Text('Nowa wycena'),
-      ),
+      bottomNavigationBar: ActionBar([
+        BarAction('Nowa wycena', () => open(Quote()), accent: true),
+      ]),
       body: Column(
         children: [
           SearchField(
@@ -52,28 +51,41 @@ class _QuotesScreenState extends State<QuotesScreen> {
               padding: const EdgeInsets.only(bottom: 88),
               children: [
                 for (final r in rows)
-                  ListTile(
-                    title: Text(r.client),
-                    subtitle: Text(
-                      '${formatDay(r.quote.createdAt)}  ${r.quote.title}\n'
-                      '${formatMoney(r.quote.gross)} brutto'
-                      '${r.quote.draft ? ' · szkic' : ''}',
+                  Card(
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
                     ),
-                    isThreeLine: true,
-                    onTap: () => open(r.quote),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Usuń',
-                      onPressed: () async {
-                        if (!await confirm(
-                          context,
-                          'Usunąć wycenę (${r.client})?',
-                        )) {
-                          return;
-                        }
-                        widget.app.quotes.delete(r.quote.id);
-                        if (mounted) setState(() {});
-                      },
+                    child: ListTile(
+                      title: Text(
+                        r.quote.title.isEmpty ? r.client : r.quote.title,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: Text(
+                        '${r.client} · ${formatDay(r.quote.createdAt)}\n'
+                        '${formatMoney(r.quote.gross)} brutto'
+                        '${r.quote.draft
+                            ? ' · szkic'
+                            : r.quote.signed != null
+                            ? ' · podpisana'
+                            : ''}',
+                      ),
+                      isThreeLine: true,
+                      onTap: () => open(r.quote),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        tooltip: 'Usuń',
+                        onPressed: () async {
+                          if (!await confirm(
+                            context,
+                            'Usunąć wycenę (${r.client})?',
+                          )) {
+                            return;
+                          }
+                          widget.app.quotes.delete(r.quote.id);
+                          if (mounted) setState(() {});
+                        },
+                      ),
                     ),
                   ),
               ],

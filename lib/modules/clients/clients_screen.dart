@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app.dart';
 import '../../core/money.dart';
+import '../../core/ui.dart';
 import '../../core/widgets.dart';
 import 'client_screen.dart';
 import 'clients.dart';
@@ -45,11 +46,9 @@ class _ClientsScreenState extends State<ClientsScreen> {
         .toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Klienci')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => edit(Client()),
-        icon: const Icon(Icons.add),
-        label: const Text('Dodaj klienta'),
-      ),
+      bottomNavigationBar: ActionBar([
+        BarAction('Dodaj klienta', () => edit(Client()), accent: true),
+      ]),
       body: Column(
         children: [
           SearchField(
@@ -58,46 +57,48 @@ class _ClientsScreenState extends State<ClientsScreen> {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.only(bottom: 88),
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
               children: [
                 for (final c in list)
-                  ListTile(
-                    title: Text(c.name),
-                    subtitle: Text(
-                      [
-                        c.address,
-                        c.phone,
-                      ].where((s) => s.isNotEmpty).join(' · '),
-                    ),
-                    onTap: () async {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => ClientScreen(widget.app, c),
-                        ),
-                      );
-                      if (mounted) setState(() {});
-                    },
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline),
-                          tooltip: 'Usuń',
-                          onPressed: () async {
-                            if (!await confirm(
-                              context,
-                              'Usunąć klienta ${c.name}? Wyceny i protokoły '
-                              'zostaną jako „Bez klienta”, a zdjęć i opisów '
-                              'prac nie będzie już widać.',
-                            )) {
-                              return;
-                            }
-                            widget.app.clients.delete(c.id);
-                            if (mounted) setState(() {});
-                          },
-                        ),
-                      ],
+                  Card(
+                    child: ListTile(
+                      title: Text(c.name),
+                      subtitle: Text(
+                        [
+                          c.address,
+                          c.phone,
+                        ].where((s) => s.isNotEmpty).join(' · '),
+                      ),
+                      onTap: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => ClientScreen(widget.app, c),
+                          ),
+                        );
+                        if (mounted) setState(() {});
+                      },
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline),
+                            tooltip: 'Usuń',
+                            onPressed: () async {
+                              if (!await confirm(
+                                context,
+                                'Usunąć klienta ${c.name}? Wyceny i protokoły '
+                                'zostaną jako „Bez klienta”, a zdjęć i opisów '
+                                'prac nie będzie już widać.',
+                              )) {
+                                return;
+                              }
+                              widget.app.clients.delete(c.id);
+                              if (mounted) setState(() {});
+                            },
+                          ),
+                        ],
+                      ),
                     ),
                   ),
               ],

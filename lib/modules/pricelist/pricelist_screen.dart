@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/app.dart';
 import '../../core/money.dart';
 import '../../core/units.dart';
+import '../../core/ui.dart';
 import '../../core/widgets.dart';
 import 'markup.dart';
 import 'pricelist.dart';
@@ -160,11 +161,13 @@ class _PriceListScreenState extends State<PriceListScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => edit(PriceItem(kind: kind)),
-        icon: const Icon(Icons.add),
-        label: const Text('Dodaj pozycję'),
-      ),
+      bottomNavigationBar: ActionBar([
+        BarAction(
+          'Dodaj pozycję',
+          () => edit(PriceItem(kind: kind)),
+          accent: true,
+        ),
+      ]),
       body: Column(
         children: [
           Padding(
@@ -185,26 +188,30 @@ class _PriceListScreenState extends State<PriceListScreen> {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.only(bottom: 88),
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
               children: [
                 for (final i in list)
-                  ListTile(
-                    title: Text(i.name),
-                    subtitle: Text('${formatMoney(i.price)} netto / ${i.unit}'),
-                    onTap: () => edit(i),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Usuń',
-                      onPressed: () async {
-                        if (!await confirm(
-                          context,
-                          'Usunąć „${i.name}” z cennika?',
-                        )) {
-                          return;
-                        }
-                        widget.app.prices.delete(i.id);
-                        if (mounted) setState(() {});
-                      },
+                  Card(
+                    child: ListTile(
+                      title: Text(i.name),
+                      subtitle: Text(
+                        '${formatMoney(i.price)} netto / ${i.unit}',
+                      ),
+                      onTap: () => edit(i),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        tooltip: 'Usuń',
+                        onPressed: () async {
+                          if (!await confirm(
+                            context,
+                            'Usunąć „${i.name}” z cennika?',
+                          )) {
+                            return;
+                          }
+                          widget.app.prices.delete(i.id);
+                          if (mounted) setState(() {});
+                        },
+                      ),
                     ),
                   ),
               ],

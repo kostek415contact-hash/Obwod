@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.22.0
+- nowy wygląd: sześć motywów (Warsztat, Noc, Słońce, Czarny OLED, Miedź, Las), duże przyciski, większy tekst, zwarta lista
+- ekran „Dziś”: następne zlecenie, szybkie działania i sprawy do załatwienia
+- na telefonie pięć zakładek (reszta w „Więcej”), na komputerze menu z boku
+- wycena i karta klienta w nowym układzie z paskiem przycisków na dole; na szerokim ekranie w dwóch kolumnach
+- pracownicy: nowa lista kont, szkice do zatwierdzenia i strona konta
+
 ## 0.21.0
 - podpis klienta pod wyceną (także na PDF); zmiana wyceny unieważnia podpis
 - zysk na zleceniu: ceny zakupu materiałów i dopisane koszty, widoczne dla właściciela

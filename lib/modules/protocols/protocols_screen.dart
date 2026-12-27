@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app.dart';
 import '../../core/money.dart';
+import '../../core/ui.dart';
 import '../../core/widgets.dart';
 import '../clients/client_screen.dart';
 import '../clients/contact.dart';
@@ -108,11 +109,13 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
     ].where((r) => matches('${r.client} ${r.protocol.title}', query)).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Protokoły')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => open(blankProtocol(widget.app)),
-        icon: const Icon(Icons.add),
-        label: const Text('Nowy protokół'),
-      ),
+      bottomNavigationBar: ActionBar([
+        BarAction(
+          'Nowy protokół',
+          () => open(blankProtocol(widget.app)),
+          accent: true,
+        ),
+      ]),
       body: Column(
         children: [
           SearchField(
@@ -125,30 +128,32 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
               children: [
                 if (query.isEmpty) ...dueSoon(),
                 for (final r in rows)
-                  ListTile(
-                    leading: Icon(
-                      verdictIcon(r.protocol.verdict),
-                      color: verdictColor(r.protocol.verdict),
-                    ),
-                    title: Text(r.client),
-                    subtitle: Text(
-                      '${formatDay(r.protocol.createdAt)}  ${r.protocol.title}\nobwody: ${r.protocol.circuits.length}, ${r.protocol.verdict.label}',
-                    ),
-                    isThreeLine: true,
-                    onTap: () => open(r.protocol),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Usuń',
-                      onPressed: () async {
-                        if (!await confirm(
-                          context,
-                          'Usunąć protokół (${r.client})?',
-                        )) {
-                          return;
-                        }
-                        widget.app.protocols.delete(r.protocol.id);
-                        if (mounted) setState(() {});
-                      },
+                  Card(
+                    child: ListTile(
+                      leading: Icon(
+                        verdictIcon(r.protocol.verdict),
+                        color: verdictColor(r.protocol.verdict),
+                      ),
+                      title: Text(r.client),
+                      subtitle: Text(
+                        '${formatDay(r.protocol.createdAt)}  ${r.protocol.title}\nobwody: ${r.protocol.circuits.length}, ${r.protocol.verdict.label}',
+                      ),
+                      isThreeLine: true,
+                      onTap: () => open(r.protocol),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        tooltip: 'Usuń',
+                        onPressed: () async {
+                          if (!await confirm(
+                            context,
+                            'Usunąć protokół (${r.client})?',
+                          )) {
+                            return;
+                          }
+                          widget.app.protocols.delete(r.protocol.id);
+                          if (mounted) setState(() {});
+                        },
+                      ),
                     ),
                   ),
               ],

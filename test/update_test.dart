@@ -5,6 +5,8 @@ import 'package:obwod/core/database.dart';
 import 'package:obwod/main.dart';
 import 'package:obwod/modules/updates/updater.dart';
 
+import 'support/nav.dart';
+
 void main() {
   test('wybór pliku z SHA256SUMS', () {
     const sums =
@@ -36,22 +38,21 @@ void main() {
     addTearDown(t.view.reset);
     final db = openDatabase(null);
     await t.pumpWidget(ObwodApp(AppData(db, '.')));
-    await t.tap(find.byTooltip('Ustawienia'));
+    await openModule(t, 'Ustawienia');
     await t.pumpAndSettle();
     await t.scrollUntilVisible(
-      find.text('Ciemny'),
+      find.text('Wygląd'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await t.ensureVisible(find.text('Ciemny'));
+    await t.ensureVisible(find.text('Wygląd'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Ciemny'));
+    await t.tap(find.text('Wygląd'));
     await t.pumpAndSettle();
-    expect(
-      Theme.of(t.element(find.text('Ciemny'))).brightness,
-      Brightness.dark,
-    );
-    expect(AppData(db, '.').theme.value, ThemeMode.dark);
+    await t.tap(find.text('Noc'));
+    await t.pumpAndSettle();
+    expect(Theme.of(t.element(find.text('Noc'))).brightness, Brightness.dark);
+    expect(AppData(db, '.').look.value.theme, 'noc');
     expect(t.takeException(), isNull);
   });
 }
