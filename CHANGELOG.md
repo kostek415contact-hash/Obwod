@@ -1,5 +1,8 @@
 # Zmiany
 
+## 0.3.1
+- serwer może aktualizować się sam (tools/serwer-auto.sh)
+
 ## 0.3.0
 - zdjęcia instalacji przy kliencie, z podziałem na pomieszczenia i opisem
 - seria zdjęć aparatem na telefonie, synchronizacja przez własny serwer

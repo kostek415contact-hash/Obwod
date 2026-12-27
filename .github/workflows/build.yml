@@ -22,6 +22,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle # mniej pobierania z Maven Central
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.50.4
@@ -35,7 +36,14 @@ jobs:
         run: |
           echo "$KEYSTORE_B64" | base64 -d > android/obwod.p12
           printf 'storeFile=obwod.p12\nstorePassword=%s\nkeyAlias=obwod\n' "$KEYSTORE_PASSWORD" > android/key.properties
-      - run: flutter build apk --release
+      # Maven Central bywa przeciążony (HTTP 429): trzy próby
+      - name: Budowanie APK
+        run: |
+          for n in 1 2 3; do
+            flutter build apk --release && exit 0
+            [ $n = 3 ] || sleep 120
+          done
+          exit 1
       - run: flutter build linux --release
       - name: Pliki wydania
         run: |

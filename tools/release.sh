@@ -11,6 +11,8 @@ if gh release view "$tag" >/dev/null 2>&1; then
 fi
 
 # pliki z poprzednich zadań leżą w dist/
+# uprawnienia serwera: stąd bierze je tools/serwer-auto.sh
+tar -czf dist/obwod-serwer.tar.gz -C server/pb_migrations .
 (cd dist && sha256sum obwod-* > SHA256SUMS)
 
 awk -v h="## $ver" '$0==h{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md

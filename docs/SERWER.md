@@ -38,8 +38,21 @@ Podaj e-mail, hasło i rolę (Enter = właściciel). Na końcu skrypt pokaże **
 Konta pracowników dodasz potem w programie: **Ustawienia → Synchronizacja →
 Pracownicy i uprawnienia**.
 
-**Aktualizacja serwera** po nowej wersji programu: to samo polecenie, a na pytanie
-o e-mail sam Enter.
+## Niech serwer aktualizuje się sam
+
+Raz, wewnątrz kontenera:
+
+```
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/tools/serwer-auto.sh)"
+```
+
+Codziennie pobierze z ostatniego wydania nowe uprawnienia i kolekcje Obwodu, a jeśli
+serwer po tym nie wstanie, cofnie zmiany. Sprawdzenie od ręki: `obwod-update`.
+Nie aktualizuje samego PocketBase ani systemu.
+
+Uwaga: kto przejmie Twoje konto GitHub, może w ten sposób uruchomić swój kod na
+serwerze. Włącz logowanie dwuskładnikowe. Wyłączenie:
+`systemctl disable --now obwod-update.timer`.
 
 ## Krok 3. Zaloguj się w programie
 
