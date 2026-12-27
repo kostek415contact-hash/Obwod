@@ -64,6 +64,7 @@ class Sync {
   String get server => _settings.get('sync.server');
   String get email => _settings.get('sync.email');
   String get role => _settings.get('sync.role');
+  bool get isWorker => role == 'worker';
   String get userId => _settings.get('sync.account').split(' ').last;
 
   /// Losowy znak tego urządzenia.

@@ -19,8 +19,8 @@
 - [x] synchronizacja telefonu i PC, odkładanie zmian przy konflikcie
 - [x] automatyczna synchronizacja z zabezpieczeniami
 - [x] przywracanie kopii bazy
-- [ ] pracownik widzi tylko przydzielone zlecenia
-- [ ] wycena pracownika jako szkic do zatwierdzenia, bez rabatu
+- [x] pracownik widzi tylko przydzielone zlecenia
+- [x] wycena pracownika jako szkic do zatwierdzenia, bez rabatu
 
 ## 0.3: w terenie
 - [x] skanowanie kodów kreskowych
@@ -33,7 +33,7 @@
 
 ## 0.4: firma
 - [x] telefon i nawigacja do klienta
-- [ ] kalendarz zleceń
+- [x] kalendarz zleceń
 - [x] płatności i zaliczki
 - [ ] zysk na zleceniu
 - [x] przypomnienia o przeglądach

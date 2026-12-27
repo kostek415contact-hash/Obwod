@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/database.dart';
 import 'package:obwod/main.dart';
+import 'package:obwod/modules/jobs/jobs.dart';
 import 'package:obwod/modules/payments/payments_section.dart';
 import 'package:obwod/modules/payments/payments.dart';
 import 'package:obwod/modules/clients/contact.dart';
@@ -41,6 +42,8 @@ void main() {
         ),
       );
       await t.pumpWidget(ObwodApp(app));
+      await t.tap(find.text('Wyceny'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Nowa wycena'));
       await t.pumpAndSettle();
       await t.tap(find.text('Dodaj z cennika'));
@@ -73,9 +76,19 @@ void main() {
         addTearDown(t.view.reset);
         final app = AppData(openDatabase(null), '.');
         await t.pumpWidget(ObwodApp(app));
+        // ustawienia: na telefonie ikona na ekranie startowym
+        if (size.width < 800) {
+          await t.tap(find.byTooltip('Ustawienia'));
+          await t.pumpAndSettle();
+          await t.pageBack();
+        } else {
+          await t.tap(find.text('Ustawienia'));
+        }
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
         for (final label in [
+          'Wyceny',
           'Cennik',
-          'Ustawienia',
           'Protokoły',
           'Zakupy',
           'Klienci',
@@ -229,6 +242,8 @@ void main() {
     app.quotes.save(Quote(title: 'Do usunięcia'));
 
     await t.pumpWidget(ObwodApp(app));
+    await t.tap(find.text('Wyceny'));
+    await t.pumpAndSettle();
     await t.tap(find.textContaining('Do usunięcia'));
     await t.pumpAndSettle();
     await t.tap(find.text('Dodaj z cennika'));
@@ -262,6 +277,8 @@ void main() {
         find.descendant(of: find.byType(Dialog), matching: f);
 
     await t.pumpWidget(ObwodApp(app));
+    await t.tap(find.text('Wyceny'));
+    await t.pumpAndSettle();
     await t.tap(find.textContaining('Kuchnia'));
     await t.pumpAndSettle();
     await t.tap(find.text('Wybierz klienta'));
@@ -499,6 +516,14 @@ void main() {
     expect(list.map((r) => r.days), [-7, 9]);
   });
 
+  test('godzina zlecenia', () {
+    expect(parseTime(''), '');
+    expect(parseTime('8'), '08:00');
+    expect(parseTime('14.30'), '14:30');
+    expect(parseTime('24:00'), isNull);
+    expect(parseTime('rano'), isNull);
+  });
+
   test('telefon, mapa i saldo wyceny', () {
     expect(phoneUri('600 100-200, 601')?.toString(), 'tel:600100200');
     expect(phoneUri('brak'), isNull);
@@ -566,7 +591,7 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(ObwodApp(AppData(openDatabase(null), '.')));
-    await t.tap(find.text('Ustawienia'));
+    await t.tap(find.byTooltip('Ustawienia'));
     await t.pumpAndSettle();
     await t.scrollUntilVisible(
       find.text('Synchronizacja z serwerem'),

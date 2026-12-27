@@ -32,6 +32,7 @@ class Quote {
     this.vat = 23,
     this.discountPercent = 0,
     this.discountAmount = 0,
+    this.draft = false,
     List<QuoteLine>? lines,
   }) : id = id ?? newId(),
        createdAt = createdAt ?? now(),
@@ -45,6 +46,9 @@ class Quote {
   /// Rabat liczony tylko od robocizny: albo procent, albo kwota.
   int discountPercent, discountAmount;
   final List<QuoteLine> lines;
+
+  /// Szkic pracownika czekający na zatwierdzenie przez właściciela.
+  bool draft;
 
   int sum(ItemKind k) =>
       lines.where((l) => l.kind == k).fold(0, (s, l) => s + l.value);
@@ -74,6 +78,7 @@ class QuoteRepo {
     vat: r['vat'] as int,
     discountPercent: r['discount_percent'] as int,
     discountAmount: r['discount_amount'] as int,
+    draft: r['draft'] == 1,
     lines: db
         .select(
           'SELECT * FROM quote_lines WHERE quote_id=? AND deleted=0 ORDER BY position',
@@ -101,7 +106,7 @@ class QuoteRepo {
     final t = now();
     db.execute('BEGIN');
     db.execute(
-      'INSERT OR REPLACE INTO quotes(id,client_id,title,created_at,vat,discount_percent,discount_amount,updated_at,deleted) VALUES(?,?,?,?,?,?,?,?,0)',
+      'INSERT OR REPLACE INTO quotes(id,client_id,title,created_at,vat,discount_percent,discount_amount,draft,updated_at,deleted) VALUES(?,?,?,?,?,?,?,?,?,0)',
       [
         q.id,
         q.clientId,
@@ -110,6 +115,7 @@ class QuoteRepo {
         q.vat,
         q.discountPercent,
         q.discountAmount,
+        q.draft ? 1 : null,
         t,
       ],
     );

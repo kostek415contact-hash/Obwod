@@ -1,0 +1,87 @@
+import 'package:flutter/material.dart';
+
+import '../../core/app.dart';
+import '../../core/widgets.dart';
+import '../clients/client_screen.dart';
+import '../clients/contact.dart';
+import 'job_editor.dart';
+import 'jobs.dart';
+
+/// Zlecenia widoczne na tym koncie.
+List<Job> visibleJobs(AppData app) => [
+  for (final j in app.jobs.all())
+    if (!app.sync.isWorker || j.worker == app.sync.email) j,
+];
+
+/// Wiersz zlecenia; [showDay] dla list obejmujących różne dni.
+class JobTile extends StatelessWidget {
+  const JobTile(
+    this.app,
+    this.job, {
+    super.key,
+    required this.onChanged,
+    this.showDay = false,
+  });
+  final AppData app;
+  final Job job;
+  final VoidCallback onChanged;
+  final bool showDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final client = app.clients.byId(job.clientId);
+    final details = [
+      if (showDay) formatDay(job.day),
+      job.time,
+      client?.name ?? '',
+      // sam początek adresu mieści się w wierszu
+      if (!app.sync.isWorker) job.worker.split('@').first,
+    ].where((s) => s.isNotEmpty).join(' · ');
+    return Card(
+      child: ListTile(
+        leading: Checkbox(
+          value: job.done,
+          onChanged: app.sync.role == 'viewer'
+              ? null
+              : (v) {
+                  app.jobs.save(job..done = v ?? false);
+                  onChanged();
+                },
+        ),
+        title: Text(
+          job.title,
+          style: job.done
+              ? const TextStyle(decoration: TextDecoration.lineThrough)
+              : null,
+        ),
+        subtitle: details.isEmpty ? null : Text(details),
+        trailing: client == null ? null : ContactButtons(client, compact: true),
+        onTap: () async {
+          await openJob(context, app, job);
+          onChanged();
+        },
+      ),
+    );
+  }
+}
+
+/// Właściciel edytuje, pozostali tylko czytają.
+Future<void> openJob(BuildContext context, AppData app, Job job) async {
+  if (canPlan(app)) {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => JobEditor(app, job)),
+    );
+    return;
+  }
+  final client = app.clients.byId(job.clientId);
+  await showMessage(
+    context,
+    job.title,
+    [
+      '${formatDay(job.day)} ${job.time}'.trim(),
+      if (client != null) ...[client.name, client.address, client.phone],
+      job.note,
+    ].where((s) => s.isNotEmpty).join('\n'),
+  );
+}

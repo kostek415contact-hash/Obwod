@@ -263,3 +263,19 @@ class QtyStepper extends StatelessWidget {
     ],
   );
 }
+
+/// Krótkie okno z treścią do przeczytania.
+Future<void> showMessage(BuildContext context, String title, String text) =>
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(child: Text(text)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Zamknij'),
+          ),
+        ],
+      ),
+    );

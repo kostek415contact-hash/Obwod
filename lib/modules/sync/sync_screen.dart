@@ -15,6 +15,7 @@ const _kindNames = {
   'visit': 'Opis pracy',
   'board': 'Rozdzielnica',
   'payment': 'Wpłata',
+  'job': 'Zlecenie',
   'photo': 'Zdjęcie',
   'company': 'Dane firmy',
 };

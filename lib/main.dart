@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'core/app.dart';
 import 'core/database.dart';
 import 'modules/clients/clients_screen.dart';
+import 'modules/jobs/jobs_screen.dart';
 import 'modules/pricelist/pricelist_screen.dart';
 import 'modules/protocols/protocols_screen.dart';
 import 'modules/protocols/reminders.dart';
@@ -40,6 +41,7 @@ Future<void> main() async {
 /// Moduły: dodanie nowego to jeden wpis na tej liście.
 final modules =
     <({String label, IconData icon, Widget Function(AppData) screen})>[
+      (label: 'Zlecenia', icon: Icons.event_outlined, screen: JobsScreen.new),
       (
         label: 'Wyceny',
         icon: Icons.request_quote_outlined,
@@ -146,6 +148,9 @@ class _HomeState extends State<Home> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 800;
+    // na telefonie ustawienia otwiera się z ekranu zleceń
+    final tabs = wide ? modules : modules.sublist(0, modules.length - 1);
+    if (index >= tabs.length) index = 0;
     // ustawienia mają pola tekstowe: nowe dane wymagają ich odtworzenia
     final body = ValueListenableBuilder(
       valueListenable: widget.app.revision,
@@ -200,7 +205,7 @@ class _HomeState extends State<Home> {
               selectedIndex: index,
               onDestinationSelected: select,
               destinations: [
-                for (final m in modules)
+                for (final m in tabs)
                   NavigationDestination(icon: icon(m), label: m.label),
               ],
             ),

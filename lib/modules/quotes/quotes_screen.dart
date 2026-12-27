@@ -56,7 +56,8 @@ class _QuotesScreenState extends State<QuotesScreen> {
                     title: Text(r.client),
                     subtitle: Text(
                       '${formatDay(r.quote.createdAt)}  ${r.quote.title}\n'
-                      '${formatMoney(r.quote.gross)} brutto',
+                      '${formatMoney(r.quote.gross)} brutto'
+                      '${r.quote.draft ? ' · szkic' : ''}',
                     ),
                     isThreeLine: true,
                     onTap: () => open(r.quote),

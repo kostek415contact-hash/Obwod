@@ -40,6 +40,7 @@ const kinds = [
   'photo',
   'company',
   'payment',
+  'job',
 ];
 
 const _columns = {
@@ -54,7 +55,12 @@ const _columns = {
       'vat',
       'discount_percent',
       'discount_amount',
+      'draft',
     ],
+  ),
+  'job': (
+    'jobs',
+    ['client_id', 'title', 'day', 'time', 'worker', 'note', 'done'],
   ),
   'protocol': ('protocols', ['client_id', 'title', 'created_at', 'data']),
   'visit': ('visits', ['client_id', 'day', 'text']),
@@ -66,7 +72,7 @@ const _columns = {
   ),
 };
 const _photo = ('photos', ['client_id', 'room', 'note', 'ext', 'created_at']);
-const _optional = {'done_at', 'archived'};
+const _optional = {'done_at', 'archived', 'draft'};
 const _line = ['id', 'kind', 'name', 'unit', 'price', 'qty'];
 
 /// Wszystkie lokalne rekordy danego rodzaju, także usunięte.
@@ -135,6 +141,18 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
   if (kind == 'visit') {
     (d['client_id'] as String, d['day'] as int, d['text'] as String);
   }
+  if (kind == 'job') {
+    (
+      d['client_id'] as String?,
+      d['title'] as String,
+      d['day'] as int,
+      d['time'] as String,
+      d['worker'] as String,
+      d['note'] as String,
+      d['done'] as int,
+    );
+  }
+  if (kind == 'quote') (d['draft'] as int?,);
   if (kind == 'payment') {
     (
       d['quote_id'] as String,

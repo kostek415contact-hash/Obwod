@@ -29,6 +29,10 @@ class _QuoteEditorState extends State<QuoteEditor> {
   @override
   void initState() {
     super.initState();
+    // nowa wycena pracownika jest szkicem i nie ma rabatu
+    if (isWorker && !widget.app.quotes.all().any((x) => x.id == q.id)) {
+      q.draft = true;
+    }
     presence.start();
   }
 
@@ -38,7 +42,13 @@ class _QuoteEditorState extends State<QuoteEditor> {
     super.dispose();
   }
 
+  bool get isWorker => widget.app.sync.isWorker;
+
+  /// Zatwierdzonej wyceny pracownik już nie zmieni.
+  bool get locked => isWorker && !q.draft;
+
   void change(VoidCallback f) {
+    if (locked) return;
     setState(f);
     widget.app.quotes.save(q);
   }
@@ -308,6 +318,10 @@ class _QuoteEditorState extends State<QuoteEditor> {
     ],
   );
 
+  /// Przy blokadzie listę nadal można przewijać.
+  List<Widget> _lockable(List<Widget> children) =>
+      locked ? [for (final c in children) IgnorePointer(child: c)] : children;
+
   @override
   Widget build(BuildContext context) {
     final client = widget.app.clients.byId(q.clientId);
@@ -321,11 +335,12 @@ class _QuoteEditorState extends State<QuoteEditor> {
               tooltip: 'Zdjęcia klienta',
               onPressed: () => openPhotos(context, widget.app, client),
             ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline),
-            tooltip: 'Usuń wycenę',
-            onPressed: remove,
-          ),
+          if (!locked)
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Usuń wycenę',
+              onPressed: remove,
+            ),
         ],
       ),
       body: Center(
@@ -335,7 +350,27 @@ class _QuoteEditorState extends State<QuoteEditor> {
             presence,
             ListView(
               padding: const EdgeInsets.all(12),
-              children: [
+              children: _lockable([
+                if (q.draft)
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.hourglass_top),
+                      title: const Text('Szkic do zatwierdzenia'),
+                      trailing: isWorker
+                          ? null
+                          : FilledButton(
+                              onPressed: () => change(() => q.draft = false),
+                              child: const Text('Zatwierdź'),
+                            ),
+                    ),
+                  )
+                else if (locked)
+                  const Card(
+                    child: ListTile(
+                      leading: Icon(Icons.lock_outline),
+                      title: Text('Zatwierdzona, tylko do odczytu'),
+                    ),
+                  ),
                 ListTile(
                   leading: const Icon(Icons.person_outline),
                   title: Text(client?.name ?? 'Wybierz klienta'),
@@ -383,8 +418,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
                   ),
                 ],
                 const SizedBox(height: 16),
-                discountBar(),
-                const SizedBox(height: 8),
+                if (!isWorker) ...[discountBar(), const SizedBox(height: 8)],
                 Wrap(
                   spacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -402,7 +436,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
                   const SizedBox(height: 16),
                   PaymentsSection(widget.app, q),
                 ],
-              ],
+              ]),
             ),
           ),
         ),
@@ -440,7 +474,10 @@ class _QuoteEditorState extends State<QuoteEditor> {
                     foregroundColor: const Color(0xFF17191C),
                     minimumSize: const Size(72, 52),
                   ),
-                  onPressed: q.lines.isEmpty ? null : pdf,
+                  // szkic pracownika nie trafia do klienta
+                  onPressed: q.lines.isEmpty || (isWorker && q.draft)
+                      ? null
+                      : pdf,
                   child: const Text('PDF'),
                 ),
               ],

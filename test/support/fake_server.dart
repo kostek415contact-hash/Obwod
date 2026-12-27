@@ -158,12 +158,19 @@ class FakeServer {
         reply = other.first.value;
       }
     } else if (req.method == 'GET') {
-      reply = {'items': _list(req.uri.queryParameters['filter'])};
+      reply = {
+        'items': [
+          for (final r in _list(req.uri.queryParameters['filter']))
+            if (_sees(me, r)) r,
+        ],
+      };
     } else if (req.method == 'POST') {
       final exists = records.any(
         (r) => r['kind'] == body['kind'] && r['rid'] == body['rid'],
       );
-      if (exists || !_allowed(me, body['kind'], body['deleted'])) {
+      if (exists ||
+          !_allowed(me, body['kind'], body['deleted']) && role != 'owner' ||
+          !_draftOnly(me, body['kind'], body['data'])) {
         status = 400;
       } else {
         final r = {
@@ -178,7 +185,10 @@ class FakeServer {
       final r = records.where((r) => r['id'] == path.split('/').last);
       if (r.isEmpty ||
           (body['rev'] as int) <= (r.first['rev'] as int) ||
-          !_allowed(me, r.first['kind'], body['deleted']) ||
+          !(_allowed(me, r.first['kind'], body['deleted']) ||
+              _ownJob(me, r.first, body)) ||
+          !_draftOnly(me, r.first['kind'], body['data']) ||
+          !_draftOnly(me, r.first['kind'], r.first['data']) ||
           (me['can_delete'] != true &&
               role == 'worker' &&
               r.first['deleted'] == true)) {
@@ -194,6 +204,31 @@ class FakeServer {
       ..write(jsonEncode(reply));
     await req.response.close();
   }
+
+  bool _sees(Map<String, dynamic> u, Map<String, dynamic> r) =>
+      (r['kind'] != 'payment' || u['role'] == 'owner') &&
+      (r['kind'] != 'job' ||
+          u['role'] != 'worker' ||
+          (r['data'] as Map)['worker'] == u['email']);
+
+  bool _draftOnly(Map<String, dynamic> u, Object? kind, Object? data) =>
+      u['role'] != 'worker' ||
+      kind != 'quote' ||
+      (data is Map &&
+          data['draft'] == 1 &&
+          data['discount_percent'] == 0 &&
+          data['discount_amount'] == 0);
+
+  bool _ownJob(
+    Map<String, dynamic> u,
+    Map<String, dynamic> r,
+    Map<String, dynamic> body,
+  ) =>
+      u['role'] == 'worker' &&
+      r['kind'] == 'job' &&
+      (r['data'] as Map)['worker'] == u['email'] &&
+      (body['data'] as Map)['worker'] == u['email'] &&
+      body['deleted'] == false;
 
   bool _allowed(Map<String, dynamic> u, Object? kind, Object? deleted) =>
       u['role'] == 'owner' ||

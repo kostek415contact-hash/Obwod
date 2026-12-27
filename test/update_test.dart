@@ -36,7 +36,7 @@ void main() {
     addTearDown(t.view.reset);
     final db = openDatabase(null);
     await t.pumpWidget(ObwodApp(AppData(db, '.')));
-    await t.tap(find.text('Ustawienia'));
+    await t.tap(find.byTooltip('Ustawienia'));
     await t.pumpAndSettle();
     await t.scrollUntilVisible(
       find.text('Ciemny'),

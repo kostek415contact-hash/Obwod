@@ -4,6 +4,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../modules/boards/boards.dart';
 import '../modules/clients/clients.dart';
 import '../modules/clients/visits.dart';
+import '../modules/jobs/jobs.dart';
 import '../modules/payments/payments.dart';
 import '../modules/photos/photos.dart';
 import '../modules/pricelist/pricelist.dart';
@@ -26,6 +27,7 @@ class AppData {
       visits = VisitRepo(db),
       boards = BoardRepo(db),
       payments = PaymentRepo(db),
+      jobs = JobRepo(db),
       sync = Sync(db, directory) {
     theme.value =
         ThemeMode.values.asNameMap()[settings.get('theme')] ?? ThemeMode.system;
@@ -50,6 +52,7 @@ class AppData {
   final VisitRepo visits;
   final BoardRepo boards;
   final PaymentRepo payments;
+  final JobRepo jobs;
   final Sync sync;
 
   /// Rośnie, gdy dane zmieniły się poza otwartym ekranem.

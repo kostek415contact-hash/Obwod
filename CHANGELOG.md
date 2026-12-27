@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.15.0
+- kalendarz zleceń: nowa zakładka Zlecenia, zaległe, zlecenia na karcie klienta
+- zlecenie przydzielone pracownikowi widzi tylko on i właściciel
+- wycena pracownika to szkic bez rabatu; zatwierdza właściciel
+- na telefonie ustawienia otwiera ikona na ekranie Zleceń
+
 ## 0.14.1
 - klient: sprawdzanie formatu numeru telefonu
 

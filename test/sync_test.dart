@@ -7,6 +7,7 @@ import 'package:obwod/core/database.dart';
 import 'package:obwod/modules/boards/boards.dart';
 import 'package:obwod/modules/clients/clients.dart';
 import 'package:obwod/modules/clients/visits.dart';
+import 'package:obwod/modules/jobs/jobs.dart';
 import 'package:obwod/modules/payments/payments.dart';
 import 'package:obwod/modules/pricelist/pricelist.dart';
 import 'package:obwod/modules/quotes/quotes.dart';
@@ -359,9 +360,48 @@ void main() {
     a.payments.save(Payment(quoteId: 'q1', day: 1, amount: 500));
     await a.sync.run();
     await b.sync.run();
-    if (Platform.environment['OBWOD_TEST_SERVER'] != null) {
-      expect(b.payments.ofQuote('q1'), isEmpty);
-    }
+    expect(b.payments.ofQuote('q1'), isEmpty);
+
+    // pracownik dostaje tylko swoje zlecenia i może je odhaczyć
+    final mine = Job(title: 'Moje', day: 1000, worker: 'worker@test.pl');
+    a.jobs
+      ..save(mine)
+      ..save(Job(title: 'Cudze', day: 1000, worker: 'inny@test.pl'));
+    await a.sync.run();
+    await b.sync.run();
+    expect(b.jobs.all().map((j) => j.title), ['Moje']);
+    b.jobs.save(b.jobs.all().single..done = true);
+    expect((await b.sync.run())!.sent, 1);
+    await a.sync.run();
+    expect(a.jobs.all().firstWhere((j) => j.id == mine.id).done, isTrue);
+    // po przekazaniu komuś innemu znika z telefonu pracownika
+    a.jobs.replace(
+      a.jobs.all().firstWhere((j) => j.id == mine.id)..worker = 'inny@test.pl',
+      previousWorker: 'worker@test.pl',
+    );
+    await a.sync.run();
+    await b.sync.run();
+    expect(b.jobs.all(), isEmpty);
+
+    // wycena pracownika: szkic, po zatwierdzeniu już nie do zmiany
+    final offer = Quote(title: 'Szkic', draft: true);
+    b.quotes.save(offer);
+    await b.sync.run();
+    await a.sync.run();
+    Quote at(AppData app) =>
+        app.quotes.all().firstWhere((q) => q.id == offer.id);
+    expect(at(a).draft, isTrue);
+    b.quotes.save(at(b)..title = 'Poprawiony szkic');
+    expect((await b.sync.run())!.sent, 1);
+    await a.sync.run();
+    a.quotes.save(at(a)..draft = false);
+    await a.sync.run();
+    await b.sync.run();
+    b.quotes.save(at(b)..title = 'Po zatwierdzeniu');
+    await b.sync.run();
+    expect(at(b).title, 'Poprawiony szkic');
+    b.quotes.save(Quote(title: 'Bez szkicu'));
+    expect((await b.sync.run())!.skipped, greaterThan(0));
 
     // obecność w edytorze
     final ea = EditPresence(a, 'protocol', protocol.id);

@@ -5,6 +5,9 @@ import '../../core/money.dart';
 import '../../core/widgets.dart';
 import '../boards/board_screen.dart';
 import '../boards/boards.dart';
+import '../jobs/job_editor.dart';
+import '../jobs/job_list.dart';
+import '../jobs/jobs.dart';
 import '../payments/payments_section.dart';
 import '../photos/photos.dart';
 import '../photos/photos_screen.dart';
@@ -193,6 +196,10 @@ class _ClientScreenState extends State<ClientScreen> {
       final day = i.doneAt == null ? 'bez daty' : formatDay(i.doneAt!);
       history.putIfAbsent(day, () => []).add(i);
     }
+    final jobs = visibleJobs(app)
+        .where((j) => j.clientId == client.id)
+        .toList()
+        .reversed;
     return Scaffold(
       appBar: AppBar(
         title: Text(client.name),
@@ -239,6 +246,20 @@ class _ClientScreenState extends State<ClientScreen> {
                     onPressed: () =>
                         open(QuoteEditor(app, Quote(clientId: client.id))),
                   ),
+                  if (canPlan(app))
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.event_outlined),
+                      label: const Text('Nowe zlecenie'),
+                      onPressed: () => open(
+                        JobEditor(
+                          app,
+                          Job(
+                            clientId: client.id,
+                            day: dayStart(DateTime.now()),
+                          ),
+                        ),
+                      ),
+                    ),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.electrical_services),
                     label: const Text('Nowa rozdzielnica'),
@@ -265,6 +286,16 @@ class _ClientScreenState extends State<ClientScreen> {
                   ),
                 ],
               ),
+              if (jobs.isNotEmpty) header('Zlecenia'),
+              for (final j in jobs)
+                JobTile(
+                  app,
+                  j,
+                  showDay: true,
+                  onChanged: () {
+                    if (mounted) setState(() {});
+                  },
+                ),
               header('Rozdzielnice'),
               if (app.boards.ofClient(client.id).isEmpty)
                 empty('Jeszcze nie ma opisanej rozdzielnicy.'),
@@ -317,7 +348,7 @@ class _ClientScreenState extends State<ClientScreen> {
                   ),
                   subtitle: Text(
                     [
-                      '${formatMoney(q.gross)} brutto',
+                      '${formatMoney(q.gross)} brutto${q.draft ? ' · szkic' : ''}',
                       if (seesMoney(app) && app.payments.paid(q.id) > 0)
                         balance(q.gross, app.payments.paid(q.id)),
                     ].join('\n'),
