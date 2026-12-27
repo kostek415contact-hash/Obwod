@@ -6,6 +6,17 @@ import 'dart:io';
 class FakeServer {
   late HttpServer http;
   final records = <Map<String, dynamic>>[];
+  final users = <String, Map<String, dynamic>>{
+    for (final r in ['owner', 'worker', 'viewer'])
+      r: {
+        'id': 'id-$r',
+        'email': '$r@test.pl',
+        'password': 'test-haslo-123',
+        'role': r,
+        'can_prices': false,
+        'can_delete': false,
+      },
+  };
   var _clock = 0;
 
   String get url => 'http://127.0.0.1:${http.port}';
@@ -23,29 +34,55 @@ class FakeServer {
     final path = req.uri.path;
     Object reply = {'message': 'odmowa'};
     var status = 200;
-    Map<String, dynamic> user(String role) => {
-      'token': role,
-      'record': {'id': 'id-$role', 'role': role},
+    Map<String, dynamic> session(Map<String, dynamic> u) => {
+      'token': u['id'],
+      'record': u,
     };
-    final role = req.headers.value('authorization');
+    final token = req.headers.value('authorization');
+    final me = users.values.where((u) => u['id'] == token).firstOrNull;
+    final role = me?['role'] as String?;
     if (path.endsWith('auth-with-password')) {
-      final name = (body['identity'] as String).split('@').first;
-      if (body['password'] == 'test-haslo-123') {
-        reply = user(name);
-      } else {
+      final u = users.values.where(
+        (u) =>
+            u['email'] == body['identity'] && u['password'] == body['password'],
+      );
+      if (u.isEmpty) {
         status = 400;
+      } else {
+        reply = session(u.first);
       }
-    } else if (role == null) {
+    } else if (me == null) {
       status = 401;
     } else if (path.endsWith('auth-refresh')) {
-      reply = user(role);
+      reply = session(me);
+    } else if (path.contains('/users/')) {
+      final id = path.split('/').last;
+      final other = users.entries.where((e) => e.value['id'] == id);
+      if (req.method == 'GET') {
+        reply = {
+          'items': role == 'owner' ? users.values.toList() : [me],
+        };
+      } else if (role != 'owner' || id == me['id']) {
+        status = 403;
+      } else if (req.method == 'POST') {
+        final k = 'u${++_clock}';
+        reply = users[k] = {...body, 'id': 'id-$k'};
+      } else if (other.isEmpty) {
+        status = 404;
+      } else if (req.method == 'DELETE') {
+        users.remove(other.first.key);
+        reply = {};
+      } else {
+        other.first.value.addAll(body);
+        reply = other.first.value;
+      }
     } else if (req.method == 'GET') {
       reply = {'items': _list(req.uri.queryParameters['filter'])};
     } else if (req.method == 'POST') {
       final exists = records.any(
         (r) => r['kind'] == body['kind'] && r['rid'] == body['rid'],
       );
-      if (exists || !_allowed(role, body['kind'], body['deleted'])) {
+      if (exists || !_allowed(me, body['kind'], body['deleted'])) {
         status = 400;
       } else {
         final r = {
@@ -60,8 +97,10 @@ class FakeServer {
       final r = records.where((r) => r['id'] == path.split('/').last);
       if (r.isEmpty ||
           (body['rev'] as int) <= (r.first['rev'] as int) ||
-          !_allowed(role, r.first['kind'], body['deleted']) ||
-          (role == 'worker' && r.first['deleted'] == true)) {
+          !_allowed(me, r.first['kind'], body['deleted']) ||
+          (me['can_delete'] != true &&
+              role == 'worker' &&
+              r.first['deleted'] == true)) {
         status = 404;
       } else {
         r.first.addAll({...body, 'updated': _stamp()});
@@ -75,11 +114,13 @@ class FakeServer {
     await req.response.close();
   }
 
-  bool _allowed(String role, Object? kind, Object? deleted) =>
-      role == 'owner' ||
-      (role == 'worker' &&
-          (kind == 'client' || kind == 'quote') &&
-          deleted == false);
+  bool _allowed(Map<String, dynamic> u, Object? kind, Object? deleted) =>
+      u['role'] == 'owner' ||
+      (u['role'] == 'worker' &&
+          (kind == 'client' ||
+              kind == 'quote' ||
+              (kind == 'item' && u['can_prices'] == true)) &&
+          (deleted == false || u['can_delete'] == true));
 
   String _stamp() => '2026-01-01 00:00:${'${++_clock}'.padLeft(6, '0')}Z';
 

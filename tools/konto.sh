@@ -4,8 +4,8 @@
 set -eu
 DIR=${PB_DIR:-/opt/pocketbase}
 DATA=${PB_DATA:-$DIR/pb_data}
-MIGRATION=1798000000_obwod.js
-SOURCE=${MIGRATION_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/server/pb_migrations/$MIGRATION}
+MIGRATIONS="1798000000_obwod.js 1798400000_users.js"
+SOURCE=${MIGRATION_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/server/pb_migrations}
 # konto techniczne tylko dla tego skryptu: hasło losowane i nigdzie nie zapisywane
 ADMIN=skrypt@obwod.local
 
@@ -29,8 +29,10 @@ find_url() {
 
 if [ -z "${SKIP_SERVICE:-}" ]; then
   mkdir -p "$DIR/pb_migrations"
-  curl -fsSL -o "$DIR/pb_migrations/$MIGRATION" "$SOURCE"
-  chmod 644 "$DIR/pb_migrations/$MIGRATION"
+  for m in $MIGRATIONS; do
+    curl -fsSL -o "$DIR/pb_migrations/$m" "$SOURCE/$m"
+    chmod 644 "$DIR/pb_migrations/$m"
+  done
   systemctl restart pocketbase
 fi
 url=""
@@ -40,8 +42,9 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
 done
 [ -n "$url" ] || fail "serwer nie odpowiada. Zobacz: journalctl -u pocketbase -n 30"
 
-printf 'Twój e-mail: '
-read -r email
+printf 'E-mail nowego konta (sam Enter = tylko aktualizacja serwera): '
+read -r email || email=""
+[ -n "$email" ] || { echo "Serwer zaktualizowany."; exit 0; }
 printf 'Hasło (minimum 8 znaków, nie będzie widoczne): '
 [ -t 0 ] && stty -echo
 read -r pass

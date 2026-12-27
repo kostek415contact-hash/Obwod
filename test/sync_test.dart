@@ -7,6 +7,7 @@ import 'package:obwod/modules/clients/clients.dart';
 import 'package:obwod/modules/pricelist/pricelist.dart';
 import 'package:obwod/modules/quotes/quotes.dart';
 import 'package:obwod/modules/sync/api.dart';
+import 'package:obwod/modules/users/users.dart';
 
 import 'support/fake_server.dart';
 
@@ -90,6 +91,44 @@ void main() {
     v.clients.save(Client(name: 'Od widza'));
     final r = (await v.sync.run())!;
     expect([r.sent, r.skipped], [0, 1]);
+
+    // konta zakłada właściciel, pracownik nie może
+    expect(a.sync.managesUsers, isTrue);
+    final repo = UserRepo(a.sync.api);
+    final before = (await repo.all()).length;
+    await repo.save(User(email: 'nowy@test.pl'), password: 'test-haslo-123');
+    expect(await repo.all(), hasLength(before + 1));
+    final n = await device('nowy');
+    await expectLater(
+      UserRepo(n.sync.api)
+          .save(User(email: 'x@test.pl'), password: 'abcdefgh1'),
+      throwsA(isA<ApiException>()),
+    );
+    expect(await UserRepo(n.sync.api).all(), hasLength(1));
+
+    // uprawnienia włączone przez właściciela działają od razu
+    final added = (await repo.all()).firstWhere(
+      (u) => u.email == 'nowy@test.pl',
+    );
+    await repo.save(User(id: added.id, canPrices: true, canDelete: true));
+    await n.sync.run();
+    n.prices.save(PriceItem(id: price.id, name: 'Punkt', price: 12000));
+    n.clients.delete(client.id);
+    expect((await n.sync.run())!.sent, 2);
+    await a.sync.run();
+    expect(a.prices.all().single.price, 12000);
+
+    // nikt nie zmieni własnej roli, a usunięte konto traci dostęp
+    final self = (await repo.all()).firstWhere(
+      (u) => u.email == 'owner@test.pl',
+    );
+    await expectLater(
+      repo.save(User(id: self.id, role: 'viewer')),
+      throwsA(isA<ApiException>()),
+    );
+    await repo.delete(added);
+    await expectLater(n.sync.run(), throwsA(isA<ApiException>()));
+    expect(n.sync.loggedIn, isFalse);
 
     // usunięcie przez właściciela dochodzi do innych
     a.quotes.delete(quote.id);

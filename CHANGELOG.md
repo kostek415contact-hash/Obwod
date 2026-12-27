@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.2.1
+- pracownicy i uprawnienia w programie (tylko właściciel)
+- pracownikowi można pozwolić na zmianę cennika i usuwanie
+- skrypt tworzący klucz podpisu Androida
+- po aktualizacji programu zaktualizuj serwer (konto.sh)
+
 ## 0.2.0
 - synchronizacja z własnym serwerem PocketBase i logowanie
 - role: właściciel, pracownik, tylko podgląd

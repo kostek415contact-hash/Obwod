@@ -42,6 +42,10 @@ class Sync {
   String get role => _settings.get('sync.role');
   bool get loggedIn => _settings.get('sync.token').isNotEmpty;
 
+  /// Serwer ma migrację z zarządzaniem kontami.
+  bool get managesUsers => _settings.get('sync.users') == '1';
+  Api get api => Api(server, _settings.get('sync.token'));
+
   Future<void> login(String address, String identity, String password) async {
     final url = normalizeServer(address);
     final r = await Api(url).call(
@@ -63,11 +67,10 @@ class Sync {
   }
 
   void _remember(Map<String, dynamic> auth) {
+    final record = auth['record'] as Map<String, dynamic>;
+    _settings.set('sync.users', record.containsKey('can_prices') ? '1' : '0');
     _settings.set('sync.token', auth['token'] as String);
-    _settings.set(
-      'sync.role',
-      (auth['record'] as Map<String, dynamic>)['role'] as String? ?? '',
-    );
+    _settings.set('sync.role', record['role'] as String? ?? '');
   }
 
   void logout() => _settings.set('sync.token', '');

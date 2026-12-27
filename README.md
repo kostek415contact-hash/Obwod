@@ -65,20 +65,17 @@ Przywrócenie na Linuksie: zamknij program i skopiuj kopię jako
 Na telefonie ta wersja nie ma jeszcze przywracania.
 
 ## Klucz podpisu Androida
-Klucz tworzy się raz, na komputerze (potrzebne narzędzie `keytool` z Javy):
+Bez niego telefon **nie aktualizuje się sam**. Klucz tworzy się raz, na komputerze,
+w katalogu projektu:
 
 ```
-keytool -genkeypair -keystore obwod.p12 -storetype PKCS12 -alias obwod -keyalg RSA -keysize 4096 -validity 10000
-base64 -w0 obwod.p12
+sh tools/klucz-androida.sh
 ```
 
-Na GitHubie: **Settings → Secrets and variables → Actions → New repository secret**:
-- `ANDROID_KEYSTORE_B64`: wynik drugiego polecenia
-- `ANDROID_KEYSTORE_PASSWORD`: hasło podane przy tworzeniu
-
-Plik `obwod.p12` i hasło przechowuj w bezpiecznym miejscu i **nie dodawaj do
-repozytorium**. Pierwsze wydanie z kluczem to następna wersja. Jeśli masz już
-wersję testową na telefonie, odinstaluj ją przed instalacją.
+Skrypt zapisze klucz w `~/obwod-klucz` i wpisze sekrety na GitHubie (jeśli masz
+zalogowane `gh`) albo powie, co wkleić. **Zrób kopię tego folderu i nie dodawaj go
+do repozytorium.** Klucz działa od następnej nowej wersji. Wersję `TESTOWY` na
+telefonie trzeba raz odinstalować (najpierw zsynchronizuj dane).
 
 ## Nowe wydanie
 GitHub buduje program po każdym wysłaniu zmian do `main`. Wydanie w Releases

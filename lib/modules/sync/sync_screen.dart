@@ -2,12 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/app.dart';
 import '../../core/widgets.dart';
+import '../users/users.dart';
+import '../users/users_screen.dart';
 
-const _roles = {
-  'owner': 'właściciel',
-  'worker': 'pracownik',
-  'viewer': 'tylko podgląd',
-};
 const _kindNames = {
   'client': 'Klient',
   'item': 'Cennik',
@@ -83,7 +80,7 @@ class _SyncScreenState extends State<SyncScreen> {
           children: [
             if (!sync.loggedIn) ...[
               const Text(
-                'Konto zakłada administrator w panelu serwera. Po zalogowaniu '
+                'Konto zakłada właściciel w programie albo skrypt na serwerze. Po zalogowaniu '
                 'dane z tego urządzenia zostaną wysłane na serwer.',
               ),
               field(server, 'Adres serwera, np. 192.168.1.50:8090'),
@@ -98,9 +95,25 @@ class _SyncScreenState extends State<SyncScreen> {
               ListTile(
                 title: Text(sync.email),
                 subtitle: Text(
-                  '${sync.server}\nRola: ${_roles[sync.role] ?? sync.role}',
+                  '${sync.server}\nRola: ${roleNames[sync.role] ?? sync.role}',
                 ),
               ),
+              if (sync.role == 'owner')
+                ListTile(
+                  leading: const Icon(Icons.group),
+                  title: const Text('Pracownicy i uprawnienia'),
+                  subtitle: sync.managesUsers
+                      ? null
+                      : const Text(
+                          'Najpierw zaktualizuj serwer: uruchom na nim konto.sh',
+                        ),
+                  trailing: const Icon(Icons.chevron_right),
+                  enabled: sync.managesUsers,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => UsersScreen(widget.app)),
+                  ),
+                ),
               FilledButton.icon(
                 onPressed: () => widget.app.syncNow(),
                 icon: const Icon(Icons.sync),

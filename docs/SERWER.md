@@ -35,7 +35,11 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Obwo
 ```
 
 Podaj e-mail, hasło i rolę (Enter = właściciel). Na końcu skrypt pokaże **adres serwera**.
-Konto dla pracownika: uruchom to samo jeszcze raz.
+Konta pracowników dodasz potem w programie: **Ustawienia → Synchronizacja →
+Pracownicy i uprawnienia**.
+
+**Aktualizacja serwera** po nowej wersji programu: to samo polecenie, a na pytanie
+o e-mail sam Enter.
 
 ## Krok 3. Zaloguj się w programie
 

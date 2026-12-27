@@ -80,27 +80,8 @@ administratora. Na końcu pokazuje adres panelu: `http://192.168.1.50:8090/_/`.
 
 ## Przygotowanie dla Obwodu i konta
 
-**Sposób B** robi pierwszy krok sam. W **sposobie A** (albo gdy serwer już stoi)
-wejdź do kontenera (`pct enter NUMER`) i wpisz:
-
-```
-mkdir -p /opt/pocketbase/pb_migrations
-curl -fL -o /opt/pocketbase/pb_migrations/1798000000_obwod.js \
-  https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/server/pb_migrations/1798000000_obwod.js
-systemctl restart pocketbase
-```
-
-Potem w panelu administratora (`/_/`) otwórz kolekcję **users** → **New record** i załóż
-konto dla każdej osoby: e-mail, hasło i **role**:
-
-| role | może |
-|---|---|
-| `owner` | wszystko |
-| `worker` | dodawać i zmieniać klientów i wyceny; bez cennika, danych firmy i usuwania |
-| `viewer` | tylko oglądać |
-
-Konto administratora z panelu nie służy do logowania w programie. Załóż sobie osobne
-konto `owner`. W programie: Ustawienia → Synchronizacja z serwerem.
+Skrypt `tools/konto.sh` z [prostej instrukcji](SERWER.md) pobiera uprawnienia programu
+i zakłada konto, przy obu sposobach instalacji.
 
 * Pierwsze logowanie zrób na urządzeniu, na którym masz dane. Jeśli ten sam cennik
   wpisałeś osobno na dwóch urządzeniach, pozycje się zdublują.

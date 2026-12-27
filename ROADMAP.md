@@ -15,6 +15,7 @@
 ## 0.2: synchronizacja
 - [x] instrukcja serwera PocketBase na Proxmox i kopii zapasowych
 - [x] logowanie i role wymuszane na serwerze
+- [x] pracownicy i uprawnienia zarządzane w programie
 - [x] synchronizacja telefonu i PC, odkładanie zmian przy konflikcie
 - [ ] pracownik widzi tylko przydzielone zlecenia
 - [ ] wycena pracownika jako szkic do zatwierdzenia, bez rabatu

@@ -43,8 +43,10 @@ EOF
 
 # kolekcje i uprawnienia programu
 install -d -o pocketbase -g pocketbase -m 750 /opt/pocketbase/pb_migrations
-curl -fL -o /opt/pocketbase/pb_migrations/1798000000_obwod.js \
-  https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/server/pb_migrations/1798000000_obwod.js
+for m in 1798000000_obwod.js 1798400000_users.js; do
+  curl -fL -o "/opt/pocketbase/pb_migrations/$m" \
+    "https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/server/pb_migrations/$m"
+done
 
 printf 'E-mail administratora: '
 read -r email
