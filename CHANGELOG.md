@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.21.0
+- podpis klienta pod wyceną (także na PDF); zmiana wyceny unieważnia podpis
+- zysk na zleceniu: ceny zakupu materiałów i dopisane koszty, widoczne dla właściciela
+
 ## 0.20.1
 - paragon: kwoty od tysiąca ze spacją, rabat pod pozycją, ceny netto rozpoznawane po sumie
 - ostrzeżenie przed przyjęciem drugi raz tego samego zakupu

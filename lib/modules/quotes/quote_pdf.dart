@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../core/legal.dart';
 import '../../core/money.dart';
 import '../clients/clients.dart';
 import '../pricelist/pricelist.dart';
@@ -112,6 +113,26 @@ Future<Uint8List> buildQuotePdf({
         if (setting('footer').isNotEmpty) ...[
           pw.SizedBox(height: 20),
           pw.Text(setting('footer')),
+        ],
+        if (quote.signed case final sign?) ...[
+          pw.SizedBox(height: 20),
+          pw.Text('Zaakceptował(a): ${sign.name}, ${sign.date}'),
+          pw.SizedBox(
+            width: 200,
+            height: 100,
+            child: pw.SvgImage(svg: sign.svg),
+          ),
+          pw.Text(quoteSignatureScope, style: const pw.TextStyle(fontSize: 8)),
+          pw.Text(
+            privacyNotice(
+              [
+                setting('company'),
+                setting('address'),
+              ].where((s) => s.isNotEmpty).join(', '),
+              'akceptacji wyceny',
+            ),
+            style: const pw.TextStyle(fontSize: 8),
+          ),
         ],
       ],
     ),

@@ -20,11 +20,18 @@ const signatureScope =
     'Podpis potwierdza odbiór protokołu. Nie zmienia wyników pomiarów ani nie '
     'ogranicza praw odbiorcy.';
 
+const quoteSignatureScope =
+    'Podpis potwierdza akceptację zakresu prac i cen z tej wyceny. Nie '
+    'ogranicza praw klienta.';
+
 /// Informacja dla podpisującego (art. 13 RODO).
-String privacyNotice(String administrator) =>
-    'Administratorem danych jest ${administrator.isEmpty ? 'wykonawca pomiarów' : administrator}. '
-    'Imię, nazwisko i podpis są przetwarzane w celu udokumentowania odbioru '
-    'protokołu (art. 6 ust. 1 lit. f RODO) i przechowywane do upływu terminu '
+String privacyNotice(
+  String administrator, [
+  String purpose = 'odbioru protokołu',
+]) =>
+    'Administratorem danych jest ${administrator.isEmpty ? 'wykonawca' : administrator}. '
+    'Imię, nazwisko i podpis są przetwarzane w celu udokumentowania $purpose '
+    '(art. 6 ust. 1 lit. f RODO) i przechowywane do upływu terminu '
     'przedawnienia roszczeń. Podanie ich jest dobrowolne. Przysługuje prawo '
     'dostępu do danych, ich sprostowania, usunięcia, ograniczenia '
     'przetwarzania, sprzeciwu oraz skargi do Prezesa UODO.';

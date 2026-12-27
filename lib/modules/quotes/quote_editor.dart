@@ -11,7 +11,9 @@ import '../photos/photos_screen.dart';
 import '../pricelist/codes.dart';
 import '../pricelist/pricelist.dart';
 import '../sync/presence.dart';
+import 'profit_section.dart';
 import 'quote_pdf.dart';
+import 'quote_signature.dart';
 import 'quotes.dart';
 
 /// Wycena zapisuje się sama po każdej zmianie.
@@ -454,9 +456,22 @@ class _QuoteEditorState extends State<QuoteEditor> {
                       ),
                   ],
                 ),
+                // pracownik nie podpisuje z klientem szkicu ani zmian
+                if (!isWorker) ...[
+                  const SizedBox(height: 8),
+                  QuoteSignature(
+                    widget.app,
+                    q,
+                    onChanged: (v) {
+                      if (mounted) change(() => q.signature = v);
+                    },
+                  ),
+                ],
                 if (seesMoney(widget.app)) ...[
                   const SizedBox(height: 16),
                   PaymentsSection(widget.app, q),
+                  const SizedBox(height: 16),
+                  ProfitSection(widget.app, q),
                 ],
               ]),
             ),

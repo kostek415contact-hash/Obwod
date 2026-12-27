@@ -101,8 +101,10 @@ class SignatureScreen extends StatefulWidget {
     required this.print,
     required this.statement,
     this.administrator = '',
+    this.scope = signatureScope,
+    this.purpose = 'odbioru protokołu',
   });
-  final String name, print, statement, administrator;
+  final String name, print, statement, administrator, scope, purpose;
 
   @override
   State<SignatureScreen> createState() => _SignatureScreenState();
@@ -178,7 +180,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
 
   List<Widget> details() => [
     Text(widget.statement),
-    const Text(signatureScope, style: TextStyle(fontSize: 12)),
+    Text(widget.scope, style: const TextStyle(fontSize: 12)),
     Align(
       alignment: Alignment.centerLeft,
       child: TextButton(
@@ -203,7 +205,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
     builder: (c) => AlertDialog(
       title: const Text('Dane osobowe'),
       content: SingleChildScrollView(
-        child: Text(privacyNotice(widget.administrator)),
+        child: Text(privacyNotice(widget.administrator, widget.purpose)),
       ),
       actions: [
         TextButton(

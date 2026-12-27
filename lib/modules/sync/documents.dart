@@ -60,6 +60,7 @@ const _columns = {
       'discount_percent',
       'discount_amount',
       'draft',
+      'signature',
     ],
   ),
   'job': (
@@ -73,15 +74,22 @@ const _columns = {
     'stock_moves',
     ['item_id', 'name', 'unit', 'kind', 'qty', 'client_id', 'note', 'day'],
   ),
-  'payment': ('payments', ['quote_id', 'day', 'amount', 'note']),
+  'payment': ('payments', ['quote_id', 'day', 'amount', 'note', 'cost']),
   'shopping': (
     'shopping',
     ['client_id', 'name', 'unit', 'qty', 'done', 'done_at', 'archived'],
   ),
 };
 const _photo = ('photos', ['client_id', 'room', 'note', 'ext', 'created_at']);
-const _optional = {'done_at', 'archived', 'draft', 'min_qty'};
-const _line = ['id', 'kind', 'name', 'unit', 'price', 'qty'];
+const _optional = {
+  'done_at',
+  'archived',
+  'draft',
+  'min_qty',
+  'signature',
+  'cost',
+};
+const _line = ['id', 'kind', 'name', 'unit', 'price', 'qty', 'buy_price'];
 
 /// Wszystkie lokalne rekordy danego rodzaju, także usunięte.
 Map<String, Doc> readDocs(Database db, String kind) {
@@ -105,7 +113,10 @@ Map<String, Doc> readDocs(Database db, String kind) {
               'SELECT * FROM quote_lines WHERE quote_id=? AND deleted=0 ORDER BY position',
               [r['id']],
             ))
-              {for (final c in _line) c: l[c]},
+              {
+                for (final c in _line)
+                  if (l[c] != null || c != 'buy_price') c: l[c],
+              },
           ],
       }, deleted: r['deleted'] == 1),
   };
@@ -160,7 +171,7 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
       d['done'] as int,
     );
   }
-  if (kind == 'quote') (d['draft'] as int?,);
+  if (kind == 'quote') (d['draft'] as int?, d['signature'] as String?);
   if (kind == 'stock') {
     (
       d['item_id'] as String,
@@ -181,6 +192,7 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
       d['day'] as int,
       d['amount'] as int,
       d['note'] as String,
+      d['cost'] as int?,
     );
   }
   if (kind == 'board') {
@@ -214,7 +226,7 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
       }
       db.execute(
         'INSERT OR REPLACE INTO quote_lines(${_line.join(',')},quote_id,position,updated_at,deleted) '
-        'VALUES(?,?,?,?,?,?,?,?,?,0)',
+        'VALUES(?,?,?,?,?,?,?,?,?,?,0)',
         [for (final c in _line) l[c], id, i, now()],
       );
     }

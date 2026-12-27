@@ -30,13 +30,13 @@
 - [x] rozdzielnice: obwody, zdjęcia, wczytywanie do protokołu
 - [x] naklejka na drzwiczki (tabelka i kod QR)
 - [x] podpis klienta pod protokołem
-- [ ] podpis klienta pod wyceną
+- [x] podpis klienta pod wyceną
 
 ## 0.4: firma
 - [x] telefon i nawigacja do klienta
 - [x] kalendarz zleceń
 - [x] płatności i zaliczki
-- [ ] zysk na zleceniu
+- [x] zysk na zleceniu
 - [x] skanowanie faktur i paragonów (kosztów): przyjęcie na magazyn i ceny zakupu
 - [x] przypomnienia o przeglądach
 - [ ] eksport do programu do faktur

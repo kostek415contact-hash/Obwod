@@ -2,6 +2,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../../core/database.dart';
 import '../pricelist/pricelist.dart';
+import '../protocols/signature.dart';
 
 /// Pozycja wyceny jest KOPIĄ pozycji cennika: późniejsza zmiana
 /// cennika nie zmienia zapisanych wycen.
@@ -13,13 +14,23 @@ class QuoteLine {
     required this.unit,
     required this.price,
     this.qty = 1000,
+    this.buyPrice,
   }) : id = id ?? newId();
   QuoteLine.fromItem(PriceItem i)
-    : this(kind: i.kind, name: i.name, unit: i.unit, price: i.price);
+    : this(
+        kind: i.kind,
+        name: i.name,
+        unit: i.unit,
+        price: i.price,
+        buyPrice: i.buyPrice,
+      );
   final String id;
   final ItemKind kind;
   String name, unit;
   int price, qty;
+
+  /// Cena zakupu z chwili dodania, do liczenia zysku. Nie trafia na PDF.
+  int? buyPrice;
   int get value => (price * qty / 1000).round();
 }
 
@@ -33,6 +44,7 @@ class Quote {
     this.discountPercent = 0,
     this.discountAmount = 0,
     this.draft = false,
+    this.signature = '',
     List<QuoteLine>? lines,
   }) : id = id ?? newId(),
        createdAt = createdAt ?? now(),
@@ -49,6 +61,27 @@ class Quote {
 
   /// Szkic pracownika czekający na zatwierdzenie przez właściciela.
   bool draft;
+
+  /// Zapisany podpis klienta albo pusty napis.
+  String signature;
+
+  /// Odcisk tego, co klient akceptuje.
+  String get fingerprint => Signature.fingerprint({
+    'client': clientId,
+    'title': title,
+    'vat': vat,
+    'percent': discountPercent,
+    'amount': discountAmount,
+    'lines': [
+      for (final l in lines) [l.kind.name, l.name, l.unit, l.price, l.qty],
+    ],
+  });
+
+  /// Podpis, o ile wycena nie zmieniła się od jego złożenia.
+  Signature? get signed {
+    final s = Signature.decode(signature);
+    return s?.print == fingerprint ? s : null;
+  }
 
   int sum(ItemKind k) =>
       lines.where((l) => l.kind == k).fold(0, (s, l) => s + l.value);
@@ -79,6 +112,7 @@ class QuoteRepo {
     discountPercent: r['discount_percent'] as int,
     discountAmount: r['discount_amount'] as int,
     draft: r['draft'] == 1,
+    signature: r['signature'] as String? ?? '',
     lines: db
         .select(
           'SELECT * FROM quote_lines WHERE quote_id=? AND deleted=0 ORDER BY position',
@@ -92,6 +126,7 @@ class QuoteRepo {
             unit: l['unit'] as String,
             price: l['price'] as int,
             qty: l['qty'] as int,
+            buyPrice: l['buy_price'] as int?,
           ),
         )
         .toList(),
@@ -106,7 +141,7 @@ class QuoteRepo {
     final t = now();
     db.execute('BEGIN');
     db.execute(
-      'INSERT OR REPLACE INTO quotes(id,client_id,title,created_at,vat,discount_percent,discount_amount,draft,updated_at,deleted) VALUES(?,?,?,?,?,?,?,?,?,0)',
+      'INSERT OR REPLACE INTO quotes(id,client_id,title,created_at,vat,discount_percent,discount_amount,draft,signature,updated_at,deleted) VALUES(?,?,?,?,?,?,?,?,?,?,0)',
       [
         q.id,
         q.clientId,
@@ -116,6 +151,7 @@ class QuoteRepo {
         q.discountPercent,
         q.discountAmount,
         q.draft ? 1 : null,
+        q.signature.isEmpty ? null : q.signature,
         t,
       ],
     );
@@ -126,8 +162,19 @@ class QuoteRepo {
     for (var i = 0; i < q.lines.length; i++) {
       final l = q.lines[i];
       db.execute(
-        'INSERT OR REPLACE INTO quote_lines(id,quote_id,kind,name,unit,price,qty,position,updated_at,deleted) VALUES(?,?,?,?,?,?,?,?,?,0)',
-        [l.id, q.id, l.kind.name, l.name, l.unit, l.price, l.qty, i, t],
+        'INSERT OR REPLACE INTO quote_lines(id,quote_id,kind,name,unit,price,qty,buy_price,position,updated_at,deleted) VALUES(?,?,?,?,?,?,?,?,?,?,0)',
+        [
+          l.id,
+          q.id,
+          l.kind.name,
+          l.name,
+          l.unit,
+          l.price,
+          l.qty,
+          l.buyPrice,
+          i,
+          t,
+        ],
       );
     }
     db.execute('COMMIT');

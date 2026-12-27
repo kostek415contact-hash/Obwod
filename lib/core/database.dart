@@ -143,6 +143,12 @@ const _migrations = <List<String>>[
     'ALTER TABLE items ADD COLUMN min_qty INTEGER',
     "DELETE FROM settings WHERE key='sync.cursor'",
   ],
+  [
+    'ALTER TABLE quotes ADD COLUMN signature TEXT',
+    'ALTER TABLE quote_lines ADD COLUMN buy_price INTEGER',
+    'ALTER TABLE payments ADD COLUMN cost INTEGER',
+    "DELETE FROM settings WHERE key='sync.cursor'",
+  ],
 ];
 
 Database openDatabase(String? path) {
