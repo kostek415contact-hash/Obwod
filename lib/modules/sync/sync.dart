@@ -9,6 +9,7 @@ import '../photos/photo_sync.dart';
 import '../settings/settings.dart';
 import 'api.dart';
 import 'documents.dart';
+import 'merge.dart';
 
 /// Tyle usunięć naraz wymaga potwierdzenia.
 const deleteLimit = 10;
@@ -23,12 +24,15 @@ class Conflict {
   final Doc doc;
   String get title => doc.deleted
       ? 'usunięcie'
-      : '${doc.data['name'] ?? doc.data['title'] ?? doc.data['value'] ?? ''}';
+      : '${doc.data['name'] ?? doc.data['title'] ?? doc.data['value'] ?? doc.data['text'] ?? ''}';
 }
 
 class SyncResult {
   int received = 0, sent = 0, conflicts = 0, skipped = 0;
   int files = 0, failedFiles = 0;
+
+  /// Dokumenty połączone ze zmianami z innego urządzenia.
+  int merged = 0;
 
   /// Usunięcia wstrzymane do potwierdzenia przez użytkownika.
   int held = 0;
@@ -39,6 +43,7 @@ class SyncResult {
   String toString() => [
     'Pobrane: $received',
     'wysłane: $sent',
+    if (merged > 0) 'połączone: $merged',
     if (conflicts > 0) 'konflikty: $conflicts',
     if (skipped > 0) 'niewysłane: $skipped',
     if (files > 0) 'zdjęcia: $files',
@@ -59,6 +64,16 @@ class Sync {
   String get server => _settings.get('sync.server');
   String get email => _settings.get('sync.email');
   String get role => _settings.get('sync.role');
+  String get userId => _settings.get('sync.account').split(' ').last;
+
+  /// Losowy znak tego urządzenia.
+  String get device {
+    if (_settings.get('sync.device').isEmpty) {
+      _settings.set('sync.device', newId());
+    }
+    return _settings.get('sync.device');
+  }
+
   bool get loggedIn => _settings.get('sync.token').isNotEmpty;
 
   /// Serwer ma migrację z zarządzaniem kontami.
@@ -253,8 +268,9 @@ class Sync {
     Map<String, dynamic> record,
     Doc? local,
     SyncResult result,
-    String reason,
-  ) {
+    String reason, {
+    bool canMerge = true,
+  }) {
     final kind = record['kind'] as String, rid = record['rid'] as String;
     final base = _base(kind, rid);
     final doc = Doc(
@@ -265,11 +281,20 @@ class Sync {
     try {
       final changedHere = local != null && !local.same(base?.doc);
       if (!doc.same(local)) {
-        if (changedHere) {
-          _keep(kind, rid, local, reason);
-          result.conflicts++;
+        final merged = changedHere && canMerge && base != null
+            ? mergeDocs(kind, base.doc, local, doc)
+            : null;
+        if (merged != null) {
+          // baza = wersja serwera, więc połączony wynik zostanie wysłany
+          writeDoc(db, kind, rid, merged);
+          result.merged++;
+        } else {
+          if (changedHere) {
+            _keep(kind, rid, local, reason);
+            result.conflicts++;
+          }
+          writeDoc(db, kind, rid, doc);
         }
-        writeDoc(db, kind, rid, doc);
         result.received++;
       }
       _setBase(kind, rid, record['rev'] as int, record['id'] as String, doc);
@@ -370,6 +395,8 @@ class Sync {
       readDocs(db, kind)[rid],
       result,
       newer ? 'zmienione też na innym urządzeniu' : 'brak uprawnień',
+      // przy braku uprawnień połączony wynik znów zostałby odrzucony
+      canMerge: newer,
     );
   }
 

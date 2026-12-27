@@ -47,6 +47,7 @@ double? parseInsulation(String text) =>
 
 class Circuit {
   Circuit({
+    String? id,
     this.name = '',
     this.breaker = '',
     this.symbol = '',
@@ -68,7 +69,11 @@ class Circuit {
     this.touch,
     this.pe,
     this.note = '',
-  }) : iso = iso ?? {};
+  }) : id = id ?? newId(),
+       iso = iso ?? {};
+
+  /// Stały znak obwodu, potrzebny do łączenia zmian z dwóch urządzeń.
+  final String id;
 
   String name, breaker, symbol, room, type, rcdType, note;
 
@@ -89,6 +94,7 @@ class Circuit {
   }
 
   Map<String, dynamic> toJson() => {
+    'id': id,
     'name': name,
     'breaker': breaker,
     'symbol': symbol,
@@ -112,10 +118,11 @@ class Circuit {
     'note': note,
   };
 
-  static Circuit fromJson(Map<String, dynamic> j) {
+  static Circuit fromJson(Map<String, dynamic> j, [String? oldId]) {
     double? n(String k) => (j[k] as num?)?.toDouble();
     String s(String k, [String or = '']) => j[k] as String? ?? or;
     return Circuit(
+      id: j['id'] as String? ?? oldId,
       name: s('name'),
       breaker: s('breaker'),
       symbol: s('symbol'),
@@ -335,8 +342,9 @@ class ProtocolRepo {
       meter: s('meter'),
       notes: s('notes'),
       circuits: [
-        for (final c in d['circuits'] as List? ?? [])
-          Circuit.fromJson(c as Map<String, dynamic>),
+        // starsze obwody bez znaku dostają numer: ten sam na każdym urządzeniu
+        for (final (i, c) in (d['circuits'] as List? ?? []).indexed)
+          Circuit.fromJson(c as Map<String, dynamic>, 'i$i'),
       ],
     );
   }

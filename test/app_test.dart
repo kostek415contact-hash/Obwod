@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/database.dart';
 import 'package:obwod/main.dart';
+import 'package:obwod/modules/shopping/shopping.dart';
 import 'package:obwod/modules/pricelist/markup.dart';
 import 'package:obwod/modules/photos/photos_screen.dart';
 import 'package:obwod/modules/photos/photos.dart';
@@ -149,6 +150,55 @@ void main() {
     expect(recalculate(2, '10', '30', '15'), ('50', '15'));
     expect(recalculate(0, '', '30', '15'), ('30', '15'));
     expect(markupText(0, 100), '');
+  });
+
+  testWidgets('karta klienta: historia i przejścia, ekran 360', (t) async {
+    t.view.physicalSize = const Size(360, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = AppData(openDatabase(null), '.');
+    final client = Client(name: 'Adam', address: 'Polna 1');
+    app.clients.save(client);
+    app.shopping.add(ShopItem(clientId: client.id, name: 'Puszka'));
+    final item = app.shopping.all().single..done = true;
+    app.shopping.save(item);
+    app.shopping.archive(item);
+    expect(app.shopping.all(), isEmpty);
+    expect(app.shopping.history(client.id).single.doneAt, isNotNull);
+
+    await t.pumpWidget(ObwodApp(app));
+    await t.tap(find.text('Klienci'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Adam'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Opis pracy'));
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Wymiana gniazdek',
+    );
+    await t.tap(find.text('Zapisz'));
+    await t.pumpAndSettle();
+    expect(find.text('Wymiana gniazdek'), findsOneWidget);
+    await t.scrollUntilVisible(
+      find.text('Pozycji: 1'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await t.drag(find.byType(Scrollable).last, const Offset(0, 2000));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Nowy protokół'));
+    await t.pumpAndSettle();
+    expect(find.text('Protokół'), findsWidgets);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    await t.tap(find.text('Zakupy'));
+    await t.pumpAndSettle();
+    expect(find.text('Lista jest pusta.'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('ekran synchronizacji, ekran 360', (t) async {

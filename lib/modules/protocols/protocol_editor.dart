@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/app.dart';
 import '../../core/files.dart';
 import '../../core/widgets.dart';
+import '../sync/presence.dart';
 import 'circuit_editor.dart';
 import 'protocol_files.dart';
 import 'protocol_pdf.dart';
@@ -20,6 +21,20 @@ class ProtocolEditor extends StatefulWidget {
 }
 
 class _ProtocolEditorState extends State<ProtocolEditor> {
+  late final presence = EditPresence(widget.app, 'protocol', p.id);
+
+  @override
+  void initState() {
+    super.initState();
+    presence.start();
+  }
+
+  @override
+  void dispose() {
+    presence.stop();
+    super.dispose();
+  }
+
   Protocol get p => widget.protocol;
 
   void change([VoidCallback? update]) {
@@ -55,7 +70,9 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
   Future<void> edit(Circuit circuit, {int? index}) async {
     final result = await Navigator.push<Circuit>(
       context,
-      MaterialPageRoute(builder: (_) => CircuitEditor(p, circuit)),
+      MaterialPageRoute(
+        builder: (_) => CircuitEditor(p, circuit, presence: presence),
+      ),
     );
     if (result == null || !mounted) return;
     change(() {
@@ -126,135 +143,145 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
         icon: const Icon(Icons.add),
         label: const Text('Obwód'),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 88),
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: DropdownButtonFormField<String>(
-              isExpanded: true,
-              initialValue: clients.any((c) => c.id == p.clientId)
-                  ? p.clientId
-                  : null,
-              decoration: const InputDecoration(
-                labelText: 'Klient',
-                border: OutlineInputBorder(),
+      body: EditArea(
+        presence,
+        ListView(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 88),
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: clients.any((c) => c.id == p.clientId)
+                    ? p.clientId
+                    : null,
+                decoration: const InputDecoration(
+                  labelText: 'Klient',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final c in clients)
+                    DropdownMenuItem(value: c.id, child: Text(c.name)),
+                ],
+                onChanged: (v) => change(() => p.clientId = v),
               ),
-              items: [
-                for (final c in clients)
-                  DropdownMenuItem(value: c.id, child: Text(c.name)),
-              ],
-              onChanged: (v) => change(() => p.clientId = v),
             ),
-          ),
-          field('Numer protokołu', p.number, (v) => p.number = v),
-          field('Nazwa', p.title, (v) => p.title = v),
-          field('Adres obiektu', p.place, (v) => p.place = v),
-          field('Kto mierzył', p.inspector, (v) => p.inspector = v),
-          extra('Numery uprawnień wykonującego', 'inspectorCert'),
-          field('Kto sprawdził (dozór)', p.supervisor, (v) => p.supervisor = v),
-          extra('Numery uprawnień sprawdzającego', 'supervisorCert'),
-          field('Przyrząd (producent i model)', p.meter, (v) => p.meter = v),
-          extra('Numer seryjny przyrządu', 'meterSerial'),
-          field('Pogoda', p.conditions, (v) => p.conditions = v),
-          field('Data następnego badania', p.nextDate, (v) => p.nextDate = v),
-          field('Uwagi do orzeczenia', p.notes, (v) => p.notes = v, lines: 6),
-          extra('Opis prac instalacyjnych', 'works'),
-          extra('Ograniczenia przy pomiarach', 'limitations'),
-          extra('Niezgodności z normami', 'deviations'),
-          field(
-            'Akty prawne i normy (po jednej w wierszu)',
-            p.norms,
-            (v) => p.norms = v,
-            lines: 12,
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            children: [
-              for (final k in testKinds)
-                ChoiceChip(
-                  label: Text('badanie $k'),
-                  selected: p.testKind == k,
-                  onSelected: (_) => change(() => p.testKind = k),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              const Text('Instalacja'),
-              for (final k in installations)
-                ChoiceChip(
-                  label: Text(k),
-                  selected: p.installation == k,
-                  onSelected: (_) => change(() => p.installation = k),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            children: [
-              for (final n in networks)
-                ChoiceChip(
-                  label: Text(n),
-                  selected: p.network == n,
-                  onSelected: (_) => change(() => p.network = n),
-                ),
-            ],
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Poprawka 2/3 dla pętli zwarcia'),
-            subtitle: const Text('Surowsza ocena: przewody nagrzewają się'),
-            value: p.strict,
-            onChanged: (v) => change(() => p.strict = v),
-          ),
-          Text(
-            'Obwody: ${p.circuits.length}. Ocena: ${p.verdict.label}',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          for (final (i, c) in p.circuits.indexed)
-            Builder(
-              builder: (context) {
-                final a = p.assessCircuit(c);
-                return Card(
-                  child: ListTile(
-                    leading: Icon(
-                      verdictIcon(a.verdict),
-                      color: verdictColor(a.verdict),
-                    ),
-                    title: Text(
-                      '${i + 1}. ${c.name.isEmpty ? 'Obwód' : c.name}',
-                    ),
-                    subtitle: Text(
-                      [
-                        if (c.zs != null)
-                          'Zs ${formatNumber(c.zs)} / ${formatNumber(a.zsMax, 3)} Ω',
-                        if (c.room.isNotEmpty) c.room,
-                        if (c.rcdTime != null)
-                          'RCD ${formatNumber(c.rcdTime, 0)} ms',
-                        ...a.problems,
-                      ].join(', '),
-                    ),
-                    onTap: () => edit(c, index: i),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Usuń obwód',
-                      onPressed: () async {
-                        if (await confirm(context, 'Usunąć obwód ${i + 1}?')) {
-                          change(() => p.circuits.removeAt(i));
-                        }
-                      },
-                    ),
+            field('Numer protokołu', p.number, (v) => p.number = v),
+            field('Nazwa', p.title, (v) => p.title = v),
+            field('Adres obiektu', p.place, (v) => p.place = v),
+            field('Kto mierzył', p.inspector, (v) => p.inspector = v),
+            extra('Numery uprawnień wykonującego', 'inspectorCert'),
+            field(
+              'Kto sprawdził (dozór)',
+              p.supervisor,
+              (v) => p.supervisor = v,
+            ),
+            extra('Numery uprawnień sprawdzającego', 'supervisorCert'),
+            field('Przyrząd (producent i model)', p.meter, (v) => p.meter = v),
+            extra('Numer seryjny przyrządu', 'meterSerial'),
+            field('Pogoda', p.conditions, (v) => p.conditions = v),
+            field('Data następnego badania', p.nextDate, (v) => p.nextDate = v),
+            field('Uwagi do orzeczenia', p.notes, (v) => p.notes = v, lines: 6),
+            extra('Opis prac instalacyjnych', 'works'),
+            extra('Ograniczenia przy pomiarach', 'limitations'),
+            extra('Niezgodności z normami', 'deviations'),
+            field(
+              'Akty prawne i normy (po jednej w wierszu)',
+              p.norms,
+              (v) => p.norms = v,
+              lines: 12,
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final k in testKinds)
+                  ChoiceChip(
+                    label: Text('badanie $k'),
+                    selected: p.testKind == k,
+                    onSelected: (_) => change(() => p.testKind = k),
                   ),
-                );
-              },
+              ],
             ),
-        ],
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text('Instalacja'),
+                for (final k in installations)
+                  ChoiceChip(
+                    label: Text(k),
+                    selected: p.installation == k,
+                    onSelected: (_) => change(() => p.installation = k),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final n in networks)
+                  ChoiceChip(
+                    label: Text(n),
+                    selected: p.network == n,
+                    onSelected: (_) => change(() => p.network = n),
+                  ),
+              ],
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Poprawka 2/3 dla pętli zwarcia'),
+              subtitle: const Text('Surowsza ocena: przewody nagrzewają się'),
+              value: p.strict,
+              onChanged: (v) => change(() => p.strict = v),
+            ),
+            Text(
+              'Obwody: ${p.circuits.length}. Ocena: ${p.verdict.label}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            for (final (i, c) in p.circuits.indexed)
+              Builder(
+                builder: (context) {
+                  final a = p.assessCircuit(c);
+                  return Card(
+                    child: ListTile(
+                      leading: Icon(
+                        verdictIcon(a.verdict),
+                        color: verdictColor(a.verdict),
+                      ),
+                      title: Text(
+                        '${i + 1}. ${c.name.isEmpty ? 'Obwód' : c.name}',
+                      ),
+                      subtitle: Text(
+                        [
+                          if (c.zs != null)
+                            'Zs ${formatNumber(c.zs)} / ${formatNumber(a.zsMax, 3)} Ω',
+                          if (c.room.isNotEmpty) c.room,
+                          if (c.rcdTime != null)
+                            'RCD ${formatNumber(c.rcdTime, 0)} ms',
+                          ...a.problems,
+                        ].join(', '),
+                      ),
+                      onTap: () => edit(c, index: i),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        tooltip: 'Usuń obwód',
+                        onPressed: () async {
+                          if (await confirm(
+                            context,
+                            'Usunąć obwód ${i + 1}?',
+                          )) {
+                            change(() => p.circuits.removeAt(i));
+                          }
+                        },
+                      ),
+                    ),
+                  );
+                },
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -10,15 +10,18 @@ import '../pricelist/pricelist.dart';
 import 'shopping.dart';
 
 class ShoppingScreen extends StatefulWidget {
-  const ShoppingScreen(this.app, {super.key});
+  const ShoppingScreen(this.app, {super.key, this.client});
   final AppData app;
+
+  /// Lista otwierana na start; null to ogólna.
+  final String? client;
   @override
   State<ShoppingScreen> createState() => _ShoppingScreenState();
 }
 
 class _ShoppingScreenState extends State<ShoppingScreen> {
   /// null: lista ogólna.
-  String? client;
+  late String? client = widget.client;
 
   ShoppingRepo get repo => widget.app.shopping;
   String name(String? id) =>
@@ -194,18 +197,19 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.remove_done),
-            tooltip: 'Usuń kupione',
+            tooltip: 'Kupione przenieś do historii',
             onPressed: bought.isEmpty
                 ? null
                 : () async {
                     if (!await confirm(
                       context,
-                      'Usunąć kupione pozycje (${bought.length})?',
+                      'Schować kupione pozycje (${bought.length})? Zostaną w '
+                      'historii na karcie klienta.',
                     )) {
                       return;
                     }
                     for (final i in bought) {
-                      repo.delete(i.id);
+                      repo.archive(i);
                     }
                     if (mounted) setState(() {});
                   },

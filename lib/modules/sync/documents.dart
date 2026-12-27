@@ -34,6 +34,7 @@ const kinds = [
   'quote',
   'protocol',
   'shopping',
+  'visit',
   'photo',
   'company',
 ];
@@ -53,9 +54,14 @@ const _columns = {
     ],
   ),
   'protocol': ('protocols', ['client_id', 'title', 'created_at', 'data']),
-  'shopping': ('shopping', ['client_id', 'name', 'unit', 'qty', 'done']),
+  'visit': ('visits', ['client_id', 'day', 'text']),
+  'shopping': (
+    'shopping',
+    ['client_id', 'name', 'unit', 'qty', 'done', 'done_at', 'archived'],
+  ),
 };
 const _photo = ('photos', ['client_id', 'room', 'note', 'ext', 'created_at']);
+const _optional = {'done_at', 'archived'};
 const _line = ['id', 'kind', 'name', 'unit', 'price', 'qty'];
 
 /// Wszystkie lokalne rekordy danego rodzaju, także usunięte.
@@ -71,7 +77,9 @@ Map<String, Doc> readDocs(Database db, String kind) {
   return {
     for (final r in db.select('SELECT * FROM $table'))
       r['id'] as String: Doc({
-        for (final c in columns) c: r[c],
+        for (final c in columns)
+          // puste pola dodane później nie mogą udawać zmiany
+          if (r[c] != null || !_optional.contains(c)) c: r[c],
         if (kind == 'quote')
           'lines': [
             for (final l in db.select(
@@ -111,12 +119,16 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
     }
   }
   if (kind == 'shopping') {
+    (d['done_at'] as int?, d['archived'] as int?);
     (
       d['name'] as String,
       d['unit'] as String,
       d['qty'] as int,
       d['done'] as int,
     );
+  }
+  if (kind == 'visit') {
+    (d['client_id'] as String, d['day'] as int, d['text'] as String);
   }
   if (kind == 'protocol') {
     // uszkodzony zapis obwodów nie może wejść do bazy

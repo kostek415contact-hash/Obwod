@@ -1,0 +1,370 @@
+import 'package:flutter/material.dart';
+
+import '../../core/app.dart';
+import '../../core/money.dart';
+import '../../core/widgets.dart';
+import '../photos/photos.dart';
+import '../photos/photos_screen.dart';
+import '../protocols/protocol_editor.dart';
+import '../protocols/protocols_screen.dart';
+import '../quotes/quote_editor.dart';
+import '../quotes/quotes.dart';
+import '../shopping/shopping.dart';
+import '../shopping/shopping_screen.dart';
+import 'clients.dart';
+import 'clients_screen.dart';
+import 'visits.dart';
+
+String formatDay(int millis) {
+  final d = DateTime.fromMillisecondsSinceEpoch(millis);
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${two(d.day)}.${two(d.month)}.${d.year}';
+}
+
+DateTime _dayOf(int millis) {
+  final d = DateTime.fromMillisecondsSinceEpoch(millis);
+  return DateTime(d.year, d.month, d.day);
+}
+
+/// Karta klienta: przejścia do jego dokumentów i to, co już było robione.
+class ClientScreen extends StatefulWidget {
+  const ClientScreen(this.app, this.client, {super.key});
+  final AppData app;
+  final Client client;
+  @override
+  State<ClientScreen> createState() => _ClientScreenState();
+}
+
+class _ClientScreenState extends State<ClientScreen> {
+  Client get client => widget.client;
+
+  Future<void> open(Widget screen) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => screen),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Widget header(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 20, 4, 4),
+    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+  );
+
+  Widget empty(String text) =>
+      Padding(padding: const EdgeInsets.all(4), child: Text(text));
+
+  Future<void> editVisit([Visit? visit]) async {
+    final result = await showDialog<(DateTime, String)>(
+      context: context,
+      builder: (_) => _VisitDialog(
+        _dayOf(visit?.day ?? DateTime.now().millisecondsSinceEpoch),
+        visit?.text ?? '',
+      ),
+    );
+    if (result == null || !mounted) return;
+    final v =
+        visit ??
+        Visit(clientId: client.id, day: result.$1.millisecondsSinceEpoch);
+    widget.app.visits.save(
+      v
+        ..day = result.$1.millisecondsSinceEpoch
+        ..text = result.$2,
+    );
+    setState(() {});
+  }
+
+  Widget thumbnail(Photo ph) {
+    final file = widget.app.photos.file(ph);
+    return InkWell(
+      onTap: () => open(PhotoViewer(widget.app, ph)),
+      child: SizedBox.square(
+        dimension: 88,
+        child: file.existsSync()
+            ? Image.file(
+                file,
+                fit: BoxFit.cover,
+                cacheWidth: 200,
+                errorBuilder: (_, _, _) =>
+                    const Icon(Icons.broken_image_outlined),
+              )
+            : const Icon(Icons.cloud_download_outlined),
+      ),
+    );
+  }
+
+  /// Dni z opisem pracy lub zdjęciami, od najnowszych.
+  List<Widget> works() {
+    final visits = <DateTime, List<Visit>>{};
+    for (final v in widget.app.visits.ofClient(client.id)) {
+      visits.putIfAbsent(_dayOf(v.day), () => []).add(v);
+    }
+    final photos = <DateTime, List<Photo>>{};
+    for (final ph in widget.app.photos.ofClient(client.id)) {
+      photos.putIfAbsent(_dayOf(ph.createdAt), () => []).add(ph);
+    }
+    final days = {...visits.keys, ...photos.keys}.toList()
+      ..sort((a, b) => b.compareTo(a));
+    if (days.isEmpty) return [empty('Brak opisów i zdjęć.')];
+    return [
+      for (final day in days)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  formatDay(day.millisecondsSinceEpoch),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                for (final v in visits[day] ?? <Visit>[])
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(v.text),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.edit_outlined),
+                        tooltip: 'Edytuj opis',
+                        onPressed: () => editVisit(v),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        tooltip: 'Usuń opis',
+                        onPressed: () async {
+                          if (!await confirm(context, 'Usunąć ten opis?')) {
+                            return;
+                          }
+                          widget.app.visits.delete(v);
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    ],
+                  ),
+                if (photos[day] != null) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [for (final ph in photos[day]!) thumbnail(ph)],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.app;
+    final protocols = app.protocols
+        .all()
+        .where((p) => p.clientId == client.id)
+        .toList();
+    final quotes = app.quotes
+        .all()
+        .where((q) => q.clientId == client.id)
+        .toList();
+    final toBuy = app.shopping
+        .all()
+        .where((i) => i.clientId == client.id && !i.done)
+        .length;
+    // historia zakupów pogrupowana po dniach, od najnowszych
+    final history = <String, List<ShopItem>>{};
+    for (final i in app.shopping.history(client.id)) {
+      final day = i.doneAt == null ? 'bez daty' : formatDay(i.doneAt!);
+      history.putIfAbsent(day, () => []).add(i);
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(client.name),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit_outlined),
+            tooltip: 'Edytuj klienta',
+            onPressed: () async {
+              await editClient(context, app, client);
+              if (mounted) setState(() {});
+            },
+          ),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.all(12),
+            children: [
+              if (client.address.isNotEmpty) Text(client.address),
+              if (client.phone.isNotEmpty) SelectableText(client.phone),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    icon: const Icon(Icons.fact_check_outlined),
+                    label: const Text('Nowy protokół'),
+                    onPressed: () => open(
+                      ProtocolEditor(
+                        app,
+                        blankProtocol(app)
+                          ..clientId = client.id
+                          ..place = client.address,
+                      ),
+                    ),
+                  ),
+                  FilledButton.icon(
+                    icon: const Icon(Icons.request_quote_outlined),
+                    label: const Text('Nowa wycena'),
+                    onPressed: () =>
+                        open(QuoteEditor(app, Quote(clientId: client.id))),
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.edit_note),
+                    label: const Text('Opis pracy'),
+                    onPressed: editVisit,
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.shopping_cart_outlined),
+                    label: Text(toBuy > 0 ? 'Zakupy ($toBuy)' : 'Zakupy'),
+                    onPressed: () =>
+                        open(ShoppingScreen(app, client: client.id)),
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: const Text('Zdjęcia'),
+                    onPressed: () async {
+                      await openPhotos(context, app, client);
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                ],
+              ),
+              header('Prace i zdjęcia'),
+              ...works(),
+              header('Protokoły'),
+              if (protocols.isEmpty) empty('Jeszcze nie było pomiarów.'),
+              for (final p in protocols)
+                ListTile(
+                  leading: Icon(
+                    verdictIcon(p.verdict),
+                    color: verdictColor(p.verdict),
+                  ),
+                  title: Text(
+                    '${formatDay(p.createdAt)}  ${p.title}'.trimRight(),
+                  ),
+                  subtitle: Text(
+                    [
+                      if (p.number.isNotEmpty) 'Prot ${p.number}',
+                      p.verdict.label,
+                      if (p.nextDate.isNotEmpty) 'następne: ${p.nextDate}',
+                    ].join(' · '),
+                  ),
+                  onTap: () => open(ProtocolEditor(app, p)),
+                ),
+              header('Wyceny'),
+              if (quotes.isEmpty) empty('Jeszcze nie było wycen.'),
+              for (final q in quotes)
+                ListTile(
+                  leading: const Icon(Icons.request_quote_outlined),
+                  title: Text(
+                    '${formatDay(q.createdAt)}  ${q.title}'.trimRight(),
+                  ),
+                  subtitle: Text('${formatMoney(q.gross)} brutto'),
+                  onTap: () => open(QuoteEditor(app, q)),
+                ),
+              header('Kupione materiały'),
+              if (history.isEmpty) empty('Jeszcze nic nie odhaczono.'),
+              for (final day in history.entries)
+                ExpansionTile(
+                  title: Text(day.key),
+                  subtitle: Text('Pozycji: ${day.value.length}'),
+                  children: [
+                    for (final i in day.value)
+                      ListTile(
+                        dense: true,
+                        title: Text(i.name),
+                        trailing: Text('${formatQty(i.qty)} ${i.unit}'),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VisitDialog extends StatefulWidget {
+  const _VisitDialog(this.day, this.text);
+  final DateTime day;
+  final String text;
+  @override
+  State<_VisitDialog> createState() => _VisitDialogState();
+}
+
+class _VisitDialogState extends State<_VisitDialog> {
+  late DateTime day = widget.day;
+  late final text = TextEditingController(text: widget.text);
+
+  @override
+  void dispose() {
+    text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Opis pracy'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextButton.icon(
+            icon: const Icon(Icons.event_outlined),
+            label: Text(formatDay(day.millisecondsSinceEpoch)),
+            onPressed: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: day,
+                firstDate: DateTime(2000),
+                lastDate: DateTime(2100),
+              );
+              if (picked != null && mounted) setState(() => day = picked);
+            },
+          ),
+          TextField(
+            controller: text,
+            autofocus: true,
+            minLines: 4,
+            maxLines: 10,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(labelText: 'Co zostało zrobione'),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Anuluj'),
+      ),
+      FilledButton(
+        onPressed: () {
+          final t = text.text.trim();
+          if (t.isNotEmpty) Navigator.pop(context, (day, t));
+        },
+        child: const Text('Zapisz'),
+      ),
+    ],
+  );
+}

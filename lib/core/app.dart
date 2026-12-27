@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' show ThemeMode, ValueNotifier;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../modules/clients/clients.dart';
+import '../modules/clients/visits.dart';
 import '../modules/photos/photos.dart';
 import '../modules/pricelist/pricelist.dart';
 import '../modules/protocols/protocols.dart';
@@ -20,6 +21,7 @@ class AppData {
       shopping = ShoppingRepo(db),
       settings = SettingsRepo(db),
       photos = PhotoRepo(db, directory),
+      visits = VisitRepo(db),
       sync = Sync(db, directory) {
     theme.value =
         ThemeMode.values.asNameMap()[settings.get('theme')] ?? ThemeMode.system;
@@ -41,6 +43,7 @@ class AppData {
   final ShoppingRepo shopping;
   final SettingsRepo settings;
   final PhotoRepo photos;
+  final VisitRepo visits;
   final Sync sync;
 
   /// Rośnie, gdy dane zmieniły się poza otwartym ekranem.
@@ -78,7 +81,9 @@ class AppData {
       if (r.received > 0 || r.conflicts > 0 || r.files > 0) revision.value++;
     } catch (e) {
       syncProblem = true;
-      syncStatus.value = 'Brak synchronizacji: ${describeError(e)}';
+      syncStatus.value = e is ApiException || e is FormatException
+          ? 'Brak synchronizacji: ${describeError(e)}'
+          : 'Brak połączenia: pracujesz na lokalnej kopii';
     } finally {
       _syncing = false;
       if (_again) {

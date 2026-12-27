@@ -7,6 +7,7 @@ class FakeServer {
   late HttpServer http;
   final records = <Map<String, dynamic>>[];
   final files = <Map<String, dynamic>>[];
+  final editing = <Map<String, dynamic>>[];
   final users = <String, Map<String, dynamic>>{
     for (final r in ['owner', 'worker', 'viewer'])
       r: {
@@ -101,6 +102,40 @@ class FakeServer {
           reply = {'id': file['id']};
         }
       }
+    } else if (path.contains('/editing/')) {
+      final id = path.split('/').last;
+      final now = DateTime.now().toUtc().toIso8601String();
+      final found = editing.where((e) => e['id'] == id).firstOrNull;
+      if (req.method == 'GET') {
+        final filter = req.uri.queryParameters['filter']!;
+        final v = RegExp('"([^"]*)"').allMatches(filter).map((m) => m[1]!);
+        reply = {
+          'items': [
+            for (final e in editing)
+              if (e['kind'] == v.first && e['rid'] == v.elementAt(1)) e,
+          ],
+        };
+      } else if (req.method == 'POST') {
+        final same = editing.any(
+          (e) =>
+              ['kind', 'rid', 'device', 'user'].every((k) => e[k] == body[k]),
+        );
+        if (same || body['user'] != me['id'] || role == 'viewer') {
+          status = 400;
+        } else {
+          final e = {...body, 'id': 'e${++_clock}', 'updated': now};
+          editing.add(e);
+          reply = e;
+        }
+      } else if (found == null || found['user'] != me['id']) {
+        status = 404;
+      } else if (req.method == 'DELETE') {
+        editing.remove(found);
+        reply = {};
+      } else {
+        found.addAll({...body, 'updated': now});
+        reply = found;
+      }
     } else if (path.contains('/users/')) {
       final id = path.split('/').last;
       final other = users.entries.where((e) => e.value['id'] == id);
@@ -168,6 +203,7 @@ class FakeServer {
               kind == 'photo' ||
               kind == 'protocol' ||
               kind == 'shopping' ||
+              kind == 'visit' ||
               (kind == 'item' && u['can_prices'] == true)) &&
           (deleted == false || u['can_delete'] == true));
 

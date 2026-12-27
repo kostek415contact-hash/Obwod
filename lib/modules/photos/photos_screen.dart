@@ -191,7 +191,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
       onTap: () async {
         await Navigator.push(
           context,
-          MaterialPageRoute<void>(builder: (_) => _Viewer(widget.app, ph)),
+          MaterialPageRoute<void>(builder: (_) => PhotoViewer(widget.app, ph)),
         );
         if (mounted) setState(() {});
       },
@@ -211,15 +211,15 @@ class _PhotosScreenState extends State<PhotosScreen> {
   }
 }
 
-class _Viewer extends StatefulWidget {
-  const _Viewer(this.app, this.photo);
+class PhotoViewer extends StatefulWidget {
+  const PhotoViewer(this.app, this.photo);
   final AppData app;
   final Photo photo;
   @override
-  State<_Viewer> createState() => _ViewerState();
+  State<PhotoViewer> createState() => _PhotoViewerState();
 }
 
-class _ViewerState extends State<_Viewer> {
+class _PhotoViewerState extends State<PhotoViewer> {
   Photo get ph => widget.photo;
 
   Future<void> edit() async {

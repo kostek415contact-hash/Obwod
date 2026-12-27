@@ -12,6 +12,7 @@ const _kindNames = {
   'quote': 'Wycena',
   'protocol': 'Protokół',
   'shopping': 'Zakupy',
+  'visit': 'Opis pracy',
   'photo': 'Zdjęcie',
   'company': 'Dane firmy',
 };
@@ -195,7 +196,8 @@ class _SyncScreenState extends State<SyncScreen> {
                         onPressed: () async {
                           if (!await confirm(
                             context,
-                            'Przywrócić swoją wersję? Zastąpi obecną.',
+                            'Przywrócić swoją wersję? Zastąpi cały dokument, także '
+                            'zmiany innych osób.',
                           )) {
                             return;
                           }

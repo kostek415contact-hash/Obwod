@@ -1,5 +1,15 @@
 # Zmiany
 
+## 0.10.0
+- karta klienta: nowy protokół, wycena i zakupy z jednego miejsca
+- historia protokołów, wycen i kupionych materiałów z datami
+- opisy prac z datą i zdjęcia z danego dnia na karcie klienta
+- zmiany w różnych obwodach i pozycjach z dwóch urządzeń łączą się
+- ostrzeżenie, gdy ktoś inny edytuje ten sam dokument
+- ostrzeżenie o pracy na lokalnej kopii bez połączenia
+- wyraźny pasek, gdy jakaś wersja została odłożona
+- po aktualizacji programu zaktualizuj serwer (konto.sh)
+
 ## 0.9.0
 - przy dodawaniu z cennika widać ilość każdej pozycji, można odejmować
 - jednostki wybierane z listy

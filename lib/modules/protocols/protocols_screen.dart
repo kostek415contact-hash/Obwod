@@ -18,6 +18,29 @@ IconData verdictIcon(Verdict v) => switch (v) {
   Verdict.incomplete => Icons.help,
 };
 
+/// Wykonawca i miernik przechodzą z ostatniego protokołu.
+Protocol blankProtocol(AppData app) {
+  final last = app.protocols.all().firstOrNull;
+  final d = DateTime.now();
+  final thisYear = app.protocols.all().where(
+    (p) => DateTime.fromMillisecondsSinceEpoch(p.createdAt).year == d.year,
+  );
+  return Protocol(
+    extra: {
+      for (final k in ['inspectorCert', 'supervisorCert', 'meterSerial'])
+        k: last?.text(k) ?? '',
+    },
+    number:
+        '${thisYear.length + 1}/${d.month.toString().padLeft(2, '0')}/${d.year}',
+    supervisor: last?.supervisor ?? '',
+    norms: last == null || last.norms == previousDefaultNorms
+        ? defaultNorms
+        : last.norms,
+    inspector: last?.inspector ?? '',
+    meter: last?.meter ?? 'Sonel MPI-520',
+  );
+}
+
 class ProtocolsScreen extends StatefulWidget {
   const ProtocolsScreen(this.app, {super.key});
   final AppData app;
@@ -36,29 +59,6 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
     if (mounted) setState(() {});
   }
 
-  /// Wykonawca i miernik przechodzą z ostatniego protokołu.
-  Protocol blank() {
-    final last = widget.app.protocols.all().firstOrNull;
-    final d = DateTime.now();
-    final thisYear = widget.app.protocols.all().where(
-      (p) => DateTime.fromMillisecondsSinceEpoch(p.createdAt).year == d.year,
-    );
-    return Protocol(
-      extra: {
-        for (final k in ['inspectorCert', 'supervisorCert', 'meterSerial'])
-          k: last?.text(k) ?? '',
-      },
-      number:
-          '${thisYear.length + 1}/${d.month.toString().padLeft(2, '0')}/${d.year}',
-      supervisor: last?.supervisor ?? '',
-      norms: last == null || last.norms == previousDefaultNorms
-          ? defaultNorms
-          : last.norms,
-      inspector: last?.inspector ?? '',
-      meter: last?.meter ?? 'Sonel MPI-520',
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final rows = [
@@ -71,7 +71,7 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Protokoły')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => open(blank()),
+        onPressed: () => open(blankProtocol(widget.app)),
         icon: const Icon(Icons.add),
         label: const Text('Nowy protokół'),
       ),

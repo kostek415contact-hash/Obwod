@@ -11,6 +11,7 @@ const _watched = {
   'protocols',
   'shopping',
   'photos',
+  'visits',
 };
 
 /// Synchronizacja po każdej zmianie i co pewien czas.

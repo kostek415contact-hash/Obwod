@@ -5,12 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/database.dart';
 import 'package:obwod/modules/clients/clients.dart';
+import 'package:obwod/modules/clients/visits.dart';
 import 'package:obwod/modules/pricelist/pricelist.dart';
 import 'package:obwod/modules/quotes/quotes.dart';
 import 'package:obwod/modules/shopping/shopping.dart';
 import 'package:obwod/modules/protocols/protocols.dart';
 import 'package:obwod/modules/sync/api.dart';
 import 'package:obwod/modules/sync/auto_sync.dart';
+import 'package:obwod/modules/sync/presence.dart';
 import 'package:obwod/modules/sync/sync.dart';
 import 'package:obwod/modules/users/users.dart';
 
@@ -261,5 +263,102 @@ void main() {
     expect(b.clients.all().map((c) => c.name), contains('Automatycznie'));
     auto.stop();
     expect(a.sync.hasPending(), isFalse);
+  });
+
+  test('łączenie zmian i kto edytuje', () async {
+    var url = Platform.environment['OBWOD_TEST_SERVER'];
+    if (url == null) {
+      final fake = FakeServer();
+      await fake.start();
+      addTearDown(() => fake.http.close(force: true));
+      url = fake.url;
+    }
+    Future<AppData> device(String who) async {
+      final dir = await Directory.systemTemp.createTemp('obwod-test');
+      addTearDown(() => dir.delete(recursive: true));
+      final app = AppData(openDatabase(null), dir.path);
+      await app.sync.login(url!, '$who@test.pl', 'test-haslo-123');
+      return app;
+    }
+
+    final a = await device('owner');
+    final b = await device('worker');
+    final protocol = Protocol(
+      title: 'Łączenie',
+      circuits: [
+        Circuit(name: 'jeden'),
+        Circuit(name: 'dwa'),
+      ],
+    );
+    a.protocols.save(protocol);
+    await a.sync.run();
+    await b.sync.run();
+    Protocol of(AppData app) =>
+        app.protocols.all().singleWhere((p) => p.id == protocol.id);
+
+    // każdy wypełnia inny obwód i jeden dodaje nowy
+    final pa = of(a)..circuits[0].zs = 0.5;
+    a.protocols.save(pa);
+    final pb = of(b)
+      ..circuits[1].zs = 0.7
+      ..circuits.add(Circuit(name: 'trzy'));
+    b.protocols.save(pb);
+    await a.sync.run();
+    final merged = (await b.sync.run())!;
+    expect((merged.merged, merged.conflicts), (1, 0));
+    await a.sync.run();
+    for (final app in [a, b]) {
+      expect(of(app).circuits.map((c) => (c.name, c.zs)), [
+        ('jeden', 0.5),
+        ('dwa', 0.7),
+        ('trzy', null),
+      ]);
+    }
+
+    // to samo pole: jedna wersja zostaje odłożona, nic nie ginie
+    final xa = of(a)..circuits[0].zs = 1.1;
+    a.protocols.save(xa);
+    final xb = of(b)..circuits[0].zs = 2.2;
+    b.protocols.save(xb);
+    await a.sync.run();
+    expect((await b.sync.run())!.conflicts, 1);
+    expect(of(b).circuits[0].zs, 1.1);
+    expect(b.sync.conflicts(), hasLength(1));
+
+    // opis pracy pracownika i historia zakupów dochodzą na drugie urządzenie
+    final client = Client(name: 'Z historią');
+    b.clients.save(client);
+    b.visits.save(Visit(clientId: client.id, day: 1000, text: 'Gniazdka'));
+    final item = ShopItem(clientId: client.id, name: 'Puszka', done: true);
+    b.shopping.save(item);
+    b.shopping.archive(item);
+    await b.sync.run();
+    await a.sync.run();
+    expect(a.visits.ofClient(client.id).single.text, 'Gniazdka');
+    expect(a.shopping.history(client.id).single.doneAt, item.doneAt);
+    expect(a.shopping.all().any((i) => i.id == item.id), isFalse);
+    expect(a.sync.hasPending(), isFalse);
+
+    // obecność w edytorze
+    final ea = EditPresence(a, 'protocol', protocol.id);
+    final eb = EditPresence(b, 'protocol', protocol.id);
+    await ea.beat();
+    await eb.beat();
+    await ea.beat();
+    expect(ea.others, ['worker@test.pl']);
+    expect(eb.others, ['owner@test.pl']);
+    await eb.stop();
+    await ea.beat();
+    expect(ea.others, isEmpty);
+    // ponowne otwarcie po awarii przejmuje stary wpis
+    final again = EditPresence(a, 'protocol', protocol.id);
+    await again.beat();
+    expect(again.others, isEmpty);
+    await again.stop();
+
+    a.settings.set('sync.server', 'http://127.0.0.1:1');
+    final off = EditPresence(a, 'protocol', protocol.id);
+    await off.beat();
+    expect(off.offline, isTrue);
   });
 }

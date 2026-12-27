@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../sync/presence.dart';
 import 'protocols.dart';
 import 'protocols_screen.dart';
 
 /// Pomiary jednego obwodu z oceną na bieżąco.
 class CircuitEditor extends StatefulWidget {
-  const CircuitEditor(this.protocol, this.circuit, {super.key});
+  const CircuitEditor(this.protocol, this.circuit, {super.key, this.presence});
+  final EditPresence? presence;
   final Protocol protocol;
   final Circuit circuit;
   @override
@@ -149,6 +151,7 @@ class _CircuitEditorState extends State<CircuitEditor> {
       ),
       body: Column(
         children: [
+          if (widget.presence case final presence?) EditBanner(presence),
           ListTile(
             leading: Icon(
               verdictIcon(a.verdict),

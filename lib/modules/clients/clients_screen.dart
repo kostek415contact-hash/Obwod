@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/app.dart';
 import '../../core/money.dart';
 import '../../core/widgets.dart';
-import '../photos/photos_screen.dart';
+import 'client_screen.dart';
 import 'clients.dart';
 
 Future<Client?> editClient(BuildContext context, AppData app, Client c) async {
@@ -68,15 +68,18 @@ class _ClientsScreenState extends State<ClientsScreen> {
                         c.phone,
                       ].where((s) => s.isNotEmpty).join(' · '),
                     ),
-                    onTap: () => edit(c),
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => ClientScreen(widget.app, c),
+                        ),
+                      );
+                      if (mounted) setState(() {});
+                    },
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        IconButton(
-                          icon: const Icon(Icons.photo_camera_outlined),
-                          tooltip: 'Zdjęcia',
-                          onPressed: () => openPhotos(context, widget.app, c),
-                        ),
                         IconButton(
                           icon: const Icon(Icons.delete_outline),
                           tooltip: 'Usuń',

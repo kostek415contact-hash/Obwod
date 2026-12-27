@@ -9,6 +9,7 @@ import '../clients/clients.dart';
 import '../clients/clients_screen.dart';
 import '../photos/photos_screen.dart';
 import '../pricelist/pricelist.dart';
+import '../sync/presence.dart';
 import 'quote_pdf.dart';
 import 'quotes.dart';
 
@@ -23,6 +24,19 @@ class QuoteEditor extends StatefulWidget {
 
 class _QuoteEditorState extends State<QuoteEditor> {
   Quote get q => widget.quote;
+  late final presence = EditPresence(widget.app, 'quote', q.id);
+
+  @override
+  void initState() {
+    super.initState();
+    presence.start();
+  }
+
+  @override
+  void dispose() {
+    presence.stop();
+    super.dispose();
+  }
 
   void change(VoidCallback f) {
     setState(f);
@@ -305,70 +319,75 @@ class _QuoteEditorState extends State<QuoteEditor> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(
-            padding: const EdgeInsets.all(12),
-            children: [
-              ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: Text(client?.name ?? 'Wybierz klienta'),
-                onTap: pickClient,
-              ),
-              TextFormField(
-                initialValue: q.title,
-                decoration: const InputDecoration(
-                  labelText: 'Nazwa / adres zlecenia',
-                  border: OutlineInputBorder(),
+          child: EditArea(
+            presence,
+            ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.person_outline),
+                  title: Text(client?.name ?? 'Wybierz klienta'),
+                  onTap: pickClient,
                 ),
-                onChanged: (v) => change(() => q.title = v),
-              ),
-              const SizedBox(height: 8),
-              for (final k in ItemKind.values)
-                if (q.lines.any((l) => l.kind == k)) ...[
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(
-                      '${k.label}: ${formatMoney(q.sum(k))}',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
+                TextFormField(
+                  initialValue: q.title,
+                  decoration: const InputDecoration(
+                    labelText: 'Nazwa / adres zlecenia',
+                    border: OutlineInputBorder(),
                   ),
-                  for (final l in q.lines.where((l) => l.kind == k)) line(l),
-                ],
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: addItems,
-                icon: const Icon(Icons.add),
-                label: const Text('Dodaj z cennika'),
-              ),
-              if (q.lines.any((l) => l.kind == ItemKind.material)) ...[
+                  onChanged: (v) => change(() => q.title = v),
+                ),
+                const SizedBox(height: 8),
+                for (final k in ItemKind.values)
+                  if (q.lines.any((l) => l.kind == k)) ...[
+                    Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(
+                        '${k.label}: ${formatMoney(q.sum(k))}',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    for (final l in q.lines.where((l) => l.kind == k)) line(l),
+                  ],
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
-                  onPressed: () {
-                    final n = widget.app.shopping.addQuote(q);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Na liście zakupów, pozycji: $n')),
-                    );
-                  },
-                  icon: const Icon(Icons.shopping_cart_outlined),
-                  label: const Text('Materiały na listę zakupów'),
+                  onPressed: addItems,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Dodaj z cennika'),
+                ),
+                if (q.lines.any((l) => l.kind == ItemKind.material)) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      final n = widget.app.shopping.addQuote(q);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Na liście zakupów, pozycji: $n'),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.shopping_cart_outlined),
+                    label: const Text('Materiały na listę zakupów'),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                discountBar(),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text('VAT'),
+                    for (final v in [8, 23])
+                      ChoiceChip(
+                        label: Text('$v%'),
+                        selected: q.vat == v,
+                        onSelected: (_) => change(() => q.vat = v),
+                      ),
+                  ],
                 ),
               ],
-              const SizedBox(height: 16),
-              discountBar(),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  const Text('VAT'),
-                  for (final v in [8, 23])
-                    ChoiceChip(
-                      label: Text('$v%'),
-                      selected: q.vat == v,
-                      onSelected: (_) => change(() => q.vat = v),
-                    ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),
