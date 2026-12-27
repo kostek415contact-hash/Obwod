@@ -1,5 +1,8 @@
 # Zmiany
 
+## 0.11.2
+- ogranicznik przepięć nie ma już pola prądu znamionowego
+
 ## 0.11.1
 - aparat w rozdzielnicy: producent i model
 - klasa ogranicznika przepięć (T1, T2, T3 / B, C, D)

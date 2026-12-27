@@ -101,7 +101,8 @@ class Device {
 
   /// Krótki opis, np. „B16 · 3×2,5”.
   String get spec {
-    final a = amps == null ? '' : formatNumber(amps);
+    // ogranicznik przepięć nie ma prądu znamionowego, tylko klasę
+    final a = amps == null || kind == 'spd' ? '' : formatNumber(amps);
     return [
       if (isCircuit) '$type$a' else if (a.isNotEmpty) '$a A',
       if (poles > 1) '${poles}P',

@@ -172,7 +172,7 @@ class _DeviceEditorState extends State<DeviceEditor> {
   );
 
   void save(bool next) {
-    d.amps = parseNumber(amps.text);
+    d.amps = d.kind == 'spd' ? null : parseNumber(amps.text);
     d
       ..maker = maker.text.trim()
       ..model = model.text.trim()
@@ -228,30 +228,32 @@ class _DeviceEditorState extends State<DeviceEditor> {
                       d.type,
                       (v) => d.type = v,
                     ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: TextField(
-                      controller: amps,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'Prąd znamionowy In [A]',
-                        border: OutlineInputBorder(),
-                      ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                  Wrap(
-                    spacing: 6,
-                    children: [
-                      for (final a in [6, 10, 16, 20, 25, 32, 40, 63])
-                        ActionChip(
-                          label: Text('$a'),
-                          onPressed: () => setState(() => amps.text = '$a'),
+                  if (d.kind != 'spd') ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: TextField(
+                        controller: amps,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
                         ),
-                    ],
-                  ),
+                        decoration: const InputDecoration(
+                          labelText: 'Prąd znamionowy In [A]',
+                          border: OutlineInputBorder(),
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (final a in [6, 10, 16, 20, 25, 32, 40, 63])
+                          ActionChip(
+                            label: Text('$a'),
+                            onPressed: () => setState(() => amps.text = '$a'),
+                          ),
+                      ],
+                    ),
+                  ],
                   chips(
                     'Bieguny',
                     {1: '1P', 2: '2P', 3: '3P', 4: '4P'},

@@ -359,7 +359,7 @@ void main() {
     expect((circuit.breaker, circuit.pen), ('Fael S191', true));
     expect(isolationPairs(1, 'TN-C-S', pen: circuit.pen), ['L-PEN']);
     expect(isolationPairs(1, 'TN-C-S'), ['L-N', 'L-PE', 'N-PE']);
-    final spd = Device(kind: 'spd', poles: 4, spdClass: 'T1+T2');
+    final spd = Device(kind: 'spd', poles: 4, spdClass: 'T1+T2', amps: 16);
     expect(Device.fromJson(spd.toJson()).spec, '4P · klasa T1+T2 (B+C)');
   });
 
