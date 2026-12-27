@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.17.0
+- magazyn (w Zakupach): przyjęcia, wydania, rezerwacje, stan po przeliczeniu i historia
+- wycena: rezerwacja materiałów w magazynie
+- karta klienta: co wydano i zarezerwowano z magazynu
+
 ## 0.16.0
 - kilka baz danych na urządzeniu: główna i testowe, z paskiem pokazującym włączoną
 - ostrzeżenie po włączeniu bazy testowej i przy starcie na niej

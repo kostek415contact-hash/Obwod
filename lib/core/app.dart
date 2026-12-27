@@ -13,6 +13,7 @@ import '../modules/protocols/protocols.dart';
 import '../modules/quotes/quotes.dart';
 import '../modules/settings/settings.dart';
 import '../modules/shopping/shopping.dart';
+import '../modules/stock/stock.dart';
 import '../modules/sync/api.dart';
 import '../modules/sync/sync.dart';
 
@@ -29,6 +30,7 @@ class AppData {
       boards = BoardRepo(db),
       payments = PaymentRepo(db),
       jobs = JobRepo(db),
+      stock = StockRepo(db),
       sync = Sync(db, directory) {
     theme.value =
         ThemeMode.values.asNameMap()[settings.get('theme')] ?? ThemeMode.system;
@@ -57,6 +59,7 @@ class AppData {
   final BoardRepo boards;
   final PaymentRepo payments;
   final JobRepo jobs;
+  final StockRepo stock;
   final Sync sync;
 
   /// Rośnie, gdy dane zmieniły się poza otwartym ekranem.

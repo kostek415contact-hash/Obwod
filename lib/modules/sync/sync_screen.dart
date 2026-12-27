@@ -17,6 +17,7 @@ const _kindNames = {
   'board': 'Rozdzielnica',
   'payment': 'Wpłata',
   'job': 'Zlecenie',
+  'stock': 'Magazyn',
   'photo': 'Zdjęcie',
   'company': 'Dane firmy',
 };

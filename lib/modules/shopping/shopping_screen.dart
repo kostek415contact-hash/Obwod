@@ -7,6 +7,7 @@ import '../../core/units.dart';
 import '../../core/widgets.dart';
 import '../clients/client_picker.dart';
 import '../pricelist/pricelist.dart';
+import '../stock/stock_screen.dart';
 import 'shopping.dart';
 
 class ShoppingScreen extends StatefulWidget {
@@ -173,6 +174,14 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
       appBar: AppBar(
         title: const Text('Zakupy'),
         actions: [
+          TextButton.icon(
+            icon: const Icon(Icons.warehouse_outlined),
+            label: const Text('Magazyn'),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => StockScreen(widget.app)),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.copy),
             tooltip: 'Kopiuj listę',

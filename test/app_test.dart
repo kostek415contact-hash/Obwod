@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/database.dart';
 import 'package:obwod/main.dart';
+import 'package:obwod/modules/stock/stock.dart';
 import 'package:obwod/modules/databases/databases.dart';
 import 'package:obwod/modules/jobs/jobs.dart';
 import 'package:obwod/modules/payments/payments_section.dart';
@@ -592,6 +593,57 @@ void main() {
     await t.pumpWidget(const SizedBox());
     all.close();
     dir.deleteSync(recursive: true);
+  });
+
+  test('magazyn: stan, rezerwacja, wydanie i przeliczenie', () {
+    final a = AppData(openDatabase(null), '.');
+    final item = PriceItem(name: 'Przewód', unit: 'm', kind: ItemKind.material);
+    a.prices.save(item);
+    a.stock.add(item, MoveKind.receive, 100000);
+    final quote = Quote(
+      clientId: 'k',
+      lines: [
+        QuoteLine.fromItem(item)..qty = 30000,
+        QuoteLine(
+          kind: ItemKind.material,
+          name: 'Spoza cennika',
+          unit: 'm',
+          price: 1,
+        ),
+      ],
+    );
+    final first = a.stock.reserveQuote(quote, a.prices.all());
+    a.stock.reserveQuote(quote, a.prices.all()); // bez dubla
+    expect(first.done, 1);
+    expect(first.unknown, ['Spoza cennika']);
+    expect(a.stock.level(item.id).available, 70000);
+    a.stock.add(item, MoveKind.issue, 40000, clientId: 'k');
+    expect(a.stock.level(item.id).stock, 60000);
+    expect(a.stock.level(item.id).reserved, 0);
+    a.stock.count(item, 55000);
+    expect(a.stock.level(item.id).stock, 55000);
+  });
+
+  testWidgets('magazyn: przyjęcie z ekranu, 360', (t) async {
+    t.view.physicalSize = const Size(360, 740);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = AppData(openDatabase(null), '.');
+    app.prices.save(PriceItem(name: 'Puszka', kind: ItemKind.material));
+    await t.pumpWidget(ObwodApp(app));
+    await t.tap(find.text('Zakupy'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Magazyn'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Puszka'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Przyjmij'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), '12');
+    await t.tap(find.text('Zapisz'));
+    await t.pumpAndSettle();
+    expect(find.text('stan 12 szt.'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   test('godzina zlecenia', () {

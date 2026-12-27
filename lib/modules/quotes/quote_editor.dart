@@ -217,6 +217,20 @@ class _QuoteEditorState extends State<QuoteEditor> {
     });
   }
 
+  void reserve() {
+    final r = widget.app.stock.reserveQuote(q, widget.app.prices.all());
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          [
+            'Zarezerwowane pozycje: ${r.done}',
+            if (r.unknown.isNotEmpty) 'brak w cenniku: ${r.unknown.join(', ')}',
+          ].join(', '),
+        ),
+      ),
+    );
+  }
+
   Future<void> pdf() async {
     final bytes = await buildQuotePdf(
       quote: q,
@@ -416,6 +430,14 @@ class _QuoteEditorState extends State<QuoteEditor> {
                     icon: const Icon(Icons.shopping_cart_outlined),
                     label: const Text('Materiały na listę zakupów'),
                   ),
+                  if (q.clientId != null) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: reserve,
+                      icon: const Icon(Icons.warehouse_outlined),
+                      label: const Text('Zarezerwuj w magazynie'),
+                    ),
+                  ],
                 ],
                 const SizedBox(height: 16),
                 if (!isWorker) ...[discountBar(), const SizedBox(height: 8)],

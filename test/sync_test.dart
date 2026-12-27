@@ -9,6 +9,7 @@ import 'package:obwod/modules/clients/clients.dart';
 import 'package:obwod/modules/clients/visits.dart';
 import 'package:obwod/modules/jobs/jobs.dart';
 import 'package:obwod/modules/payments/payments.dart';
+import 'package:obwod/modules/stock/stock.dart';
 import 'package:obwod/modules/pricelist/pricelist.dart';
 import 'package:obwod/modules/quotes/quotes.dart';
 import 'package:obwod/modules/shopping/shopping.dart';
@@ -382,6 +383,12 @@ void main() {
     await a.sync.run();
     await b.sync.run();
     expect(b.jobs.all(), isEmpty);
+
+    // magazyn: ruchy pracownika dochodzą do właściciela
+    b.stock.add(PriceItem(id: 'm1', name: 'Kabel'), MoveKind.receive, 5000);
+    await b.sync.run();
+    await a.sync.run();
+    expect(a.stock.level('m1').stock, 5000);
 
     // wycena pracownika: szkic, po zatwierdzeniu już nie do zmiany
     final offer = Quote(title: 'Szkic', draft: true);

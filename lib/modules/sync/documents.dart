@@ -41,6 +41,7 @@ const kinds = [
   'company',
   'payment',
   'job',
+  'stock',
 ];
 
 const _columns = {
@@ -65,6 +66,10 @@ const _columns = {
   'protocol': ('protocols', ['client_id', 'title', 'created_at', 'data']),
   'visit': ('visits', ['client_id', 'day', 'text']),
   'board': ('boards', ['client_id', 'name', 'created_at', 'data']),
+  'stock': (
+    'stock_moves',
+    ['item_id', 'name', 'unit', 'kind', 'qty', 'client_id', 'note', 'day'],
+  ),
   'payment': ('payments', ['quote_id', 'day', 'amount', 'note']),
   'shopping': (
     'shopping',
@@ -153,6 +158,20 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
     );
   }
   if (kind == 'quote') (d['draft'] as int?,);
+  if (kind == 'stock') {
+    (
+      d['item_id'] as String,
+      d['name'] as String,
+      d['unit'] as String,
+      d['qty'] as int,
+      d['client_id'] as String?,
+      d['note'] as String,
+      d['day'] as int,
+    );
+    if (!['receive', 'issue', 'reserve'].contains(d['kind'])) {
+      throw const FormatException('stock');
+    }
+  }
   if (kind == 'payment') {
     (
       d['quote_id'] as String,

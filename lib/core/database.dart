@@ -39,6 +39,7 @@ const _restored = [
   'boards',
   'payments',
   'jobs',
+  'stock_moves',
   'conflicts',
 ];
 
@@ -132,6 +133,10 @@ const _migrations = <List<String>>[
   [
     'CREATE TABLE jobs(id TEXT PRIMARY KEY, client_id TEXT, title TEXT NOT NULL, day INTEGER NOT NULL, time TEXT NOT NULL, worker TEXT NOT NULL, note TEXT NOT NULL, done INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)',
     'ALTER TABLE quotes ADD COLUMN draft INTEGER',
+    "DELETE FROM settings WHERE key='sync.cursor'",
+  ],
+  [
+    'CREATE TABLE stock_moves(id TEXT PRIMARY KEY, item_id TEXT NOT NULL, name TEXT NOT NULL, unit TEXT NOT NULL, kind TEXT NOT NULL, qty INTEGER NOT NULL, client_id TEXT, note TEXT NOT NULL, day INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)',
     "DELETE FROM settings WHERE key='sync.cursor'",
   ],
 ];

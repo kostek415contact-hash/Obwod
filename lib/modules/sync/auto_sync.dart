@@ -15,6 +15,7 @@ const _watched = {
   'boards',
   'payments',
   'jobs',
+  'stock_moves',
 };
 
 /// Synchronizacja po każdej zmianie i co pewien czas.

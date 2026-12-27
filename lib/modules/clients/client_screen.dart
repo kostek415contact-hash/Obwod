@@ -200,6 +200,7 @@ class _ClientScreenState extends State<ClientScreen> {
         .where((j) => j.clientId == client.id)
         .toList()
         .reversed;
+    final stock = app.stock.all().where((m) => m.clientId == client.id);
     return Scaffold(
       appBar: AppBar(
         title: Text(client.name),
@@ -358,6 +359,14 @@ class _ClientScreenState extends State<ClientScreen> {
                     'Usunąć tę wycenę?',
                     () => app.quotes.delete(q.id),
                   ),
+                ),
+              if (stock.isNotEmpty) header('Z magazynu'),
+              for (final m in stock)
+                ListTile(
+                  dense: true,
+                  title: Text(m.name),
+                  subtitle: Text('${m.kind.label} · ${formatDay(m.day)}'),
+                  trailing: Text('${formatQty(m.qty)} ${m.unit}'),
                 ),
               header('Kupione materiały'),
               if (history.isEmpty) empty('Jeszcze nic nie odhaczono.'),
