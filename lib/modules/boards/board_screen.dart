@@ -1,8 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
 import '../../core/app.dart';
+import '../../core/files.dart';
 import '../../core/widgets.dart';
 import '../clients/clients.dart';
 import '../photos/photos_screen.dart';
@@ -11,6 +13,7 @@ import '../protocols/protocols_screen.dart';
 import '../sync/presence.dart';
 import 'boards.dart';
 import 'device_editor.dart';
+import 'label_pdf.dart';
 
 /// Pyta o nazwę; dwie rozdzielnice klienta nie mogą się nazywać tak samo.
 Future<String?> askBoardName(
@@ -191,6 +194,30 @@ class _BoardScreenState extends State<BoardScreen> {
     );
   }
 
+  Future<void> label(String format) async {
+    final setting = widget.app.settings.get;
+    final d = DateTime.now();
+    final bytes = await buildLabelPdf(
+      board: board,
+      format: labelFormats[format]!,
+      company: [
+        setting('company'),
+        if (setting('phone').isNotEmpty) 'tel. ${setting('phone')}',
+      ].where((s) => s.isNotEmpty).join(', '),
+      date:
+          '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}',
+      regular: await rootBundle.load('assets/fonts/DejaVuSans.ttf'),
+      bold: await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'),
+    );
+    if (!mounted) return;
+    await deliverFile(
+      context,
+      'naklejka-$format-${board.id.substring(0, 4)}.pdf',
+      bytes,
+      'application/pdf',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final marks = board.labels;
@@ -202,6 +229,15 @@ class _BoardScreenState extends State<BoardScreen> {
       appBar: AppBar(
         title: Text('Rozdzielnica ${board.name}'),
         actions: [
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.print_outlined),
+            tooltip: 'Naklejka na drzwiczki',
+            onSelected: label,
+            itemBuilder: (_) => [
+              for (final name in labelFormats.keys)
+                PopupMenuItem(value: name, child: Text('Naklejka $name')),
+            ],
+          ),
           IconButton(
             icon: const Icon(Icons.edit_outlined),
             tooltip: 'Zmień nazwę',

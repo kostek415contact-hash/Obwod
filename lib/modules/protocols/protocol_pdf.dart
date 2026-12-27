@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../core/legal.dart';
 import '../../core/version.dart';
 import '../clients/clients.dart';
 import 'protocols.dart';
@@ -565,8 +566,39 @@ Future<Uint8List> _render({
             protocol.text('supervisorCert'),
             'Sprawdzający',
           ),
+          if (protocol.signed case final sign?)
+            pw.TableRow(
+              children: [
+                for (final v in [sign.name, sign.date, 'Odbiorca'])
+                  pw.Container(
+                    height: 60,
+                    alignment: pw.Alignment.center,
+                    padding: const pw.EdgeInsets.all(3),
+                    child: pw.Text(
+                      v,
+                      style: small,
+                      textAlign: pw.TextAlign.center,
+                    ),
+                  ),
+                pw.Container(
+                  height: 60,
+                  padding: const pw.EdgeInsets.all(3),
+                  child: pw.SvgImage(svg: sign.svg),
+                ),
+              ],
+            ),
         ],
       ),
+      if (protocol.signed != null) ...[
+        pw.SizedBox(height: 3),
+        pw.Text(signatureScope, style: small),
+        pw.Text(
+          privacyNotice(
+            [company, setting('address')].where((s) => s.isNotEmpty).join(', '),
+          ),
+          style: small,
+        ),
+      ],
       pw.SizedBox(height: 8),
       bar('Identyfikacja użytych przyrządów', size: 10),
       grid(

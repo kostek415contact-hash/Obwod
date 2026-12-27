@@ -1,8 +1,13 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/database.dart';
 import 'package:obwod/main.dart';
+import 'package:obwod/modules/boards/label_pdf.dart';
+import 'package:obwod/modules/protocols/signature.dart';
 import 'package:obwod/modules/protocols/protocols.dart';
 import 'package:obwod/modules/boards/boards.dart';
 import 'package:obwod/modules/quotes/quotes.dart';
@@ -361,6 +366,79 @@ void main() {
     expect(isolationPairs(1, 'TN-C-S'), ['L-N', 'L-PE', 'N-PE']);
     final spd = Device(kind: 'spd', poles: 4, spdClass: 'T1+T2', amps: 16);
     expect(Device.fromJson(spd.toJson()).spec, '4P · klasa T1+T2 (B+C)');
+  });
+
+  test('podpis traci ważność po zmianie protokołu', () {
+    final p = Protocol(
+      title: 'Dom',
+      circuits: [Circuit(name: 'Kuchnia')],
+    );
+    p.signature = Signature('Jan', 0, p.fingerprint, [
+      [1, 2, 30, 40],
+    ]).encode();
+    expect(p.signed?.name, 'Jan');
+    expect(p.signed!.svg, contains('M1 2L30 40'));
+    p.circuits.first.zs = 0.5;
+    expect(p.signed, isNull);
+    // nowe puste pole z przyszłej wersji nie unieważnia podpisu
+    expect(
+      Signature.fingerprint({'a': 1}),
+      Signature.fingerprint({'a': 1, 'b': '', 'c': null, 'd': false}),
+    );
+  });
+
+  testWidgets('podpis na ekranie 360', (t) async {
+    t.view.physicalSize = const Size(360, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      const MaterialApp(
+        home: SignatureScreen(name: '', print: 'x', statement: 'Odbiór'),
+      ),
+    );
+    FilledButton button() => t.widget(find.byType(FilledButton));
+    await t.enterText(find.byType(TextField), 'Jan');
+    await t.tap(find.byKey(const Key('pole podpisu')));
+    await t.pump();
+    expect(button().onPressed, isNull);
+    final pad = await t.startGesture(
+      t.getCenter(find.byKey(const Key('pole podpisu'))),
+    );
+    for (var i = 0; i < 12; i++) {
+      await pad.moveBy(const Offset(5, 1));
+    }
+    await pad.up();
+    await t.pump();
+    expect(button().onPressed, isNotNull);
+  });
+
+  test('naklejka rozdzielnicy w PDF i tekst do kodu QR', () async {
+    final board = Board(
+      clientId: 'x',
+      name: 'RG',
+      devices: [
+        Device(id: 'r', kind: 'rcd', amps: 40, rcdMa: 30, rcdType: 'A'),
+        Device(amps: 16, name: 'Gniazda łazienka', rcdId: 'r'),
+      ],
+    );
+    expect(
+      labelText(board, company: 'Firma', date: '27.12.2026'),
+      'Rozdzielnica RG, 27.12.2026\nFirma\nRCD1\nF1 B16 Gniazda łazienka (RCD1)',
+    );
+    ByteData font(String n) =>
+        ByteData.sublistView(File('assets/fonts/$n.ttf').readAsBytesSync());
+    for (final format in labelFormats.values) {
+      final pdf = await buildLabelPdf(
+        board: board,
+        format: format,
+        company: 'Firma',
+        regular: font('DejaVuSans'),
+        bold: font('DejaVuSans-Bold'),
+      );
+      expect(String.fromCharCodes(pdf.take(4)), '%PDF');
+      if (format == labelFormats['A5'])
+        File('/tmp/label.pdf').writeAsBytesSync(pdf);
+    }
   });
 
   testWidgets('ekran synchronizacji, ekran 360', (t) async {

@@ -27,8 +27,9 @@
 - [ ] własne naklejki QR
 - [x] zdjęcia instalacji przed tynkowaniem (z podziałem na pomieszczenia)
 - [x] rozdzielnice: obwody, zdjęcia, wczytywanie do protokołu
-- [ ] naklejka na drzwiczki (tabelka i kod QR)
-- [ ] podpis klienta na telefonie
+- [x] naklejka na drzwiczki (tabelka i kod QR)
+- [x] podpis klienta pod protokołem
+- [ ] podpis klienta pod wyceną
 
 ## 0.4: firma
 - [ ] kalendarz zleceń, telefon i nawigacja do klienta

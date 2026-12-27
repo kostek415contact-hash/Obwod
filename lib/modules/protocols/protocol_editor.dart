@@ -11,6 +11,7 @@ import 'circuit_editor.dart';
 import 'protocol_files.dart';
 import 'protocol_pdf.dart';
 import 'protocols.dart';
+import 'signature.dart';
 import 'protocols_screen.dart';
 
 /// Każda zmiana zapisuje się od razu.
@@ -124,6 +125,75 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
       'protokol-${d.year}-${d.month}-${d.day}-${p.id.substring(0, 4)}.pdf',
       bytes,
       'application/pdf',
+    );
+  }
+
+  Future<void> sign() async {
+    final result = await Navigator.push<Signature>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SignatureScreen(
+          name: widget.app.clients.byId(p.clientId)?.name ?? '',
+          print: p.fingerprint,
+          administrator: [
+            widget.app.settings.get('company'),
+            widget.app.settings.get('address'),
+          ].where((s) => s.isNotEmpty).join(', '),
+          statement:
+              'Potwierdzam odbiór protokołu'
+              '${p.number.isEmpty ? '' : ' nr ${p.number}'}'
+              ' (obwodów: ${p.circuits.length}).',
+        ),
+      ),
+    );
+    if (result != null && mounted) change(() => p.signature = result.encode());
+  }
+
+  Widget signatureTile() {
+    final any = Signature.decode(p.signature);
+    final valid = p.signed;
+    return Column(
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.draw_outlined),
+          title: Text(
+            valid != null
+                ? 'Podpisał(a): ${valid.name}, ${valid.date}'
+                : 'Podpis klienta',
+          ),
+          subtitle: any != null && valid == null
+              ? Text(
+                  'Protokół zmienił się po podpisie, podpisz ponownie.',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                )
+              : null,
+          onTap: sign,
+          trailing: any == null
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: 'Usuń podpis',
+                  onPressed: () async {
+                    if (!await confirm(context, 'Usunąć podpis klienta?')) {
+                      return;
+                    }
+                    if (mounted) change(() => p.signature = '');
+                  },
+                ),
+        ),
+        if (valid != null)
+          SizedBox(
+            width: 240,
+            height: 120,
+            child: ColoredBox(
+              color: Colors.white,
+              child: CustomPaint(
+                painter: SignaturePainter(valid.strokes, Colors.black),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -335,6 +405,8 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
                   );
                 },
               ),
+            const Divider(),
+            signatureTile(),
           ],
         ),
       ),

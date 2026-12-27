@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.12.0
+- naklejka na drzwiczki rozdzielnicy (PDF A4, A5, A6): tabelka aparatów i kod QR z opisem
+- podpis klienta na ekranie pod protokołem, drukowany w PDF
+- po zmianie protokołu podpis traci ważność i trzeba podpisać ponownie
+- dopiski prawne na naklejce i przy podpisie (kontrola co 5 lat, test RCD, informacja RODO)
+
 ## 0.11.2
 - ogranicznik przepięć nie ma już pola prądu znamionowego
 

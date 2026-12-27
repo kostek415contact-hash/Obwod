@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../core/database.dart';
+import 'signature.dart';
 
 /// Wartość wpisana z klawiatury: przecinek lub kropka, puste = brak.
 double? parseNumber(String text) {
@@ -294,6 +295,7 @@ class Protocol {
     this.norms = defaultNorms,
     this.notes = '',
     this.installation = 'istniejąca',
+    this.signature = '',
     Map<String, String>? extra,
     List<Circuit>? circuits,
   }) : id = id ?? newId(),
@@ -305,6 +307,30 @@ class Protocol {
   String? clientId;
   String title, place, network, inspector, supervisor, meter, notes, norms;
   String number, testKind, nextDate, conditions, installation;
+
+  /// Zakodowany podpis klienta, pusty gdy nie ma.
+  String signature;
+
+  /// Odcisk tego, co klient podpisuje.
+  String get fingerprint => Signature.fingerprint({
+    'client': clientId,
+    'title': title,
+    'number': number,
+    'place': place,
+    'testKind': testKind,
+    'network': network,
+    'u0': u0,
+    'strict': strict,
+    'notes': notes,
+    'nextDate': nextDate,
+    'circuits': [for (final c in circuits) c.toJson()],
+  });
+
+  /// Podpis, o ile protokół nie zmienił się od jego złożenia.
+  Signature? get signed {
+    final s = Signature.decode(signature);
+    return s?.print == fingerprint ? s : null;
+  }
 
   /// Wartości pól z [protocolTexts].
   final Map<String, String> extra;
@@ -339,6 +365,7 @@ class ProtocolRepo {
       supervisor: s('supervisor'),
       norms: d['norms'] as String? ?? defaultNorms,
       installation: d['installation'] as String? ?? 'istniejąca',
+      signature: s('signature'),
       extra: {for (final k in protocolTexts) k: s(k)},
       place: s('place'),
       network: s('network'),
@@ -378,6 +405,7 @@ class ProtocolRepo {
         'supervisor': p.supervisor,
         'norms': p.norms,
         'installation': p.installation,
+        if (p.signature.isNotEmpty) 'signature': p.signature,
         for (final k in protocolTexts) k: p.text(k),
         'place': p.place,
         'network': p.network,
