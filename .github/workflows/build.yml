@@ -97,17 +97,15 @@ jobs:
           curl -fsSLO "$base/$zip" && curl -fsSLO "$base/checksums.txt"
           grep " $zip\$" checksums.txt | sha256sum -c -
           unzip -q "$zip" pocketbase
-          opts="--dir=/tmp/pb/data --migrationsDir=$GITHUB_WORKSPACE/server/pb_migrations"
-          ./pocketbase superuser upsert admin@test.pl test-haslo-123 $opts
-          nohup ./pocketbase serve --http=127.0.0.1:8090 $opts > serve.log 2>&1 &
+          mkdir pb_migrations && cp "$GITHUB_WORKSPACE"/server/pb_migrations/*.js pb_migrations/
+          nohup ./pocketbase serve --http=127.0.0.1:8090 --dir=/tmp/pb/pb_data > serve.log 2>&1 &
           curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8090/api/health
-          api=http://127.0.0.1:8090/api/collections
-          token=$(curl -fsS $api/_superusers/auth-with-password -H 'content-type: application/json' \
-            -d '{"identity":"admin@test.pl","password":"test-haslo-123"}' | jq -r .token)
-          for role in owner worker viewer; do
-            curl -fsS $api/users/records -H "authorization: $token" -H 'content-type: application/json' \
-              -d "{\"email\":\"$role@test.pl\",\"password\":\"test-haslo-123\",\"passwordConfirm\":\"test-haslo-123\",\"role\":\"$role\"}" >/dev/null
+          # konta zakłada ten sam skrypt, którego używa się na serwerze
+          for n in 1:owner 2:worker 3:viewer; do
+            printf '%s@test.pl\ntest-haslo-123\n%s\n' "${n#*:}" "${n%:*}" |
+              PB_DIR=/tmp/pb SKIP_SERVICE=1 sh "$GITHUB_WORKSPACE/tools/konto.sh"
           done
+          api=http://127.0.0.1:8090/api/collections
           # nikt nie może sam założyć konta
           code=$(curl -s -o /dev/null -w '%{http_code}' $api/users/records -H 'content-type: application/json' \
             -d '{"email":"x@test.pl","password":"test-haslo-123","passwordConfirm":"test-haslo-123","role":"owner"}')
