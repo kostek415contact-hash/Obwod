@@ -1,0 +1,63 @@
+# Zmiany
+
+## 0.6.0
+- protokół PDF w układzie jak z programów Sonel PE: strona tytułowa, osobne
+  tabele badań z legendą, kryteriami i normami
+- izolacja dla każdej pary żył, obwody 1- i 3-fazowe
+- symbol, pomieszczenie, typ RCD, przycisk TEST, napięcie dotykowe
+- numer protokołu, rodzaj badania, dozór, warunki, następne badanie
+- ekran nie gaśnie podczas pobierania aktualizacji, a przerwane pobieranie
+  wznawia się samo
+
+## 0.5.0
+- protokoły pomiarów: obwody, ocena pętli zwarcia, izolacji i RCD, PDF
+- przywracanie kopii bazy na telefonie i komputerze
+- pracownicy mogą zapisywać protokoły po aktualizacji serwera
+
+## 0.4.0
+- synchronizacja po każdej zmianie, z paskiem stanu i wyłącznikiem
+- 10 lub więcej usunięć naraz czeka na potwierdzenie
+- codzienna kopia bazy przed przyjęciem zmian z serwera (7 ostatnich)
+
+## 0.3.2
+- okno aktualizacji pokazuje etap i postęp pobierania
+
+## 0.3.1
+- serwer może aktualizować się sam (tools/serwer-auto.sh)
+
+## 0.3.0
+- zdjęcia instalacji przy kliencie, z podziałem na pomieszczenia i opisem
+- seria zdjęć aparatem na telefonie, synchronizacja przez własny serwer
+- po aktualizacji programu zaktualizuj serwer (konto.sh)
+
+## 0.2.1
+- pracownicy i uprawnienia w programie (tylko właściciel)
+- pracownikowi można pozwolić na zmianę cennika i usuwanie
+- skrypt tworzący klucz podpisu Androida
+- po aktualizacji programu zaktualizuj serwer (konto.sh)
+
+## 0.2.0
+- synchronizacja z własnym serwerem PocketBase i logowanie
+- role: właściciel, pracownik, tylko podgląd
+- przy konflikcie obowiązuje serwer, a Twoją wersję można przywrócić
+- po aktualizacji baza zmienia format: starsza wersja programu jej nie otworzy
+
+## 0.1.4
+- poprawiony błąd 403 przy sprawdzaniu aktualizacji
+
+## 0.1.3
+- tryb ciemny (Ustawienia: System, Jasny, Ciemny)
+- sprawdzanie i instalowanie aktualizacji z GitHuba
+- wersja na Windowsa
+
+## 0.1.2
+- gotowe pliki programu w zakładce Releases
+- instrukcja w README
+- poprawione budowanie APK na GitHubie
+- instrukcja serwera: instalacja przez community-scripts
+
+## 0.1.1
+- instrukcja serwera danych i skrypt instalujący PocketBase
+
+## 0.1.0
+- klienci, cennik usług i materiałów, wyceny z PDF, kopia zapasowa
