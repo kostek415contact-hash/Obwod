@@ -46,7 +46,10 @@ const kinds = [
 
 const _columns = {
   'client': ('clients', ['name', 'phone', 'address']),
-  'item': ('items', ['kind', 'name', 'unit', 'price', 'buy_price', 'code']),
+  'item': (
+    'items',
+    ['kind', 'name', 'unit', 'price', 'buy_price', 'code', 'min_qty'],
+  ),
   'quote': (
     'quotes',
     [
@@ -77,7 +80,7 @@ const _columns = {
   ),
 };
 const _photo = ('photos', ['client_id', 'room', 'note', 'ext', 'created_at']);
-const _optional = {'done_at', 'archived', 'draft'};
+const _optional = {'done_at', 'archived', 'draft', 'min_qty'};
 const _line = ['id', 'kind', 'name', 'unit', 'price', 'qty'];
 
 /// Wszystkie lokalne rekordy danego rodzaju, także usunięte.
@@ -129,7 +132,7 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
     throw const FormatException('photo');
   }
   if (kind == 'item') {
-    (d['name'] as String, d['price'] as int);
+    (d['name'] as String, d['price'] as int, d['min_qty'] as int?);
     if (!['labor', 'material'].contains(d['kind'])) {
       throw const FormatException('item');
     }

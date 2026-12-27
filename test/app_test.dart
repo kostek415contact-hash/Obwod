@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/database.dart';
 import 'package:obwod/main.dart';
+import 'package:obwod/modules/stock/restock.dart';
 import 'package:obwod/modules/stock/stock.dart';
 import 'package:obwod/modules/databases/databases.dart';
 import 'package:obwod/modules/jobs/jobs.dart';
@@ -635,6 +636,56 @@ void main() {
     expect(a.stock.level(item.id).reserved, 0);
     a.stock.reserveQuote(other, a.prices.all());
     expect(a.stock.level(item.id).reserved, 10000);
+
+    // minimum w magazynie: brak = minimum - wolne - to, co już na liście
+    final free = a.stock.level(item.id).available;
+    item.minQty = free + 5000;
+    a.prices.save(item);
+    expect(
+      a.prices.all().firstWhere((i) => i.id == item.id).minQty,
+      free + 5000,
+    );
+    int missing() =>
+        shortages(a)
+            .where((s) => s.item.id == item.id)
+            .fold(0, (sum, s) => sum + s.missing);
+    expect(missing(), 5000);
+    a.shopping.add(ShopItem(name: item.name, unit: item.unit, qty: 2000));
+    expect(missing(), 3000);
+  });
+
+  testWidgets('zakupy: brak na magazynie i przyjęcie kupionego, 360', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(360, 740);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = AppData(openDatabase(null), '.');
+    final item = PriceItem(
+      name: 'Puszka podtynkowa 60 mm głęboka',
+      kind: ItemKind.material,
+      minQty: 10000,
+    );
+    app.prices.save(item);
+    await t.pumpWidget(ObwodApp(app));
+    await t.tap(find.text('Zakupy'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Trzeba dokupić: 1'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Na listę'));
+    await t.pumpAndSettle();
+    expect(find.text('Trzeba dokupić: 1'), findsNothing);
+    expect(find.textContaining('na stanie 0'), findsOneWidget);
+    await t.tap(find.byType(Checkbox));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Kupione przenieś do historii'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Tak'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Tak'));
+    await t.pumpAndSettle();
+    expect(app.stock.level(item.id).stock, 10000);
+    expect(find.text('Lista jest pusta.'), findsOneWidget);
   });
 
   testWidgets('magazyn: przyjęcie z ekranu, 360', (t) async {

@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.18.0
+- zakupy pokazują, ile jest na stanie
+- minimum w magazynie dla każdego materiału i ostrzeżenie „Trzeba dokupić” z dopisaniem na listę
+- kupione z listy ogólnej można od razu przyjąć na magazyn
+
 ## 0.17.2
 - dane testowe na tym samym serwerze: tools/serwer-testowy.sh (osobny katalog danych, port 8091)
 - w bazie testowej adres serwera sam się podpowiada

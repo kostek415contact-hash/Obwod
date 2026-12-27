@@ -19,7 +19,7 @@ class StockScreen extends StatefulWidget {
 
 class _StockScreenState extends State<StockScreen> {
   String query = '';
-  bool onlyKept = false;
+  bool onlyKept = false, onlyMissing = false;
 
   Future<void> open(PriceItem item) async {
     await Navigator.push(
@@ -30,6 +30,9 @@ class _StockScreenState extends State<StockScreen> {
     );
     if (mounted) setState(() {});
   }
+
+  /// Poniżej minimum albo zarezerwowane więcej, niż jest.
+  bool low(PriceItem i, Level level) => level.available < (i.minQty ?? 0);
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +47,7 @@ class _StockScreenState extends State<StockScreen> {
     final rows = materials
         .where((i) => matches('${i.name} ${i.code}', query))
         .where((i) => !onlyKept || levelOf(moves[i.id] ?? []).stock != 0)
+        .where((i) => !onlyMissing || low(i, levelOf(moves[i.id] ?? [])))
         .toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Magazyn')),
@@ -58,10 +62,20 @@ class _StockScreenState extends State<StockScreen> {
               return found != null;
             },
           ),
-          FilterChip(
-            label: const Text('Tylko na stanie'),
-            selected: onlyKept,
-            onSelected: (v) => setState(() => onlyKept = v),
+          Wrap(
+            spacing: 8,
+            children: [
+              FilterChip(
+                label: const Text('Tylko na stanie'),
+                selected: onlyKept,
+                onSelected: (v) => setState(() => onlyKept = v),
+              ),
+              FilterChip(
+                label: const Text('Do kupienia'),
+                selected: onlyMissing,
+                onSelected: (v) => setState(() => onlyMissing = v),
+              ),
+            ],
           ),
           Expanded(
             child: materials.isEmpty
@@ -74,9 +88,18 @@ class _StockScreenState extends State<StockScreen> {
                         ListTile(
                           title: Text(i.name),
                           subtitle: Text(
-                            levelOf(moves[i.id] ?? []).describe(i.unit),
+                            [
+                              levelOf(moves[i.id] ?? []).describe(i.unit),
+                              if (i.minQty != null)
+                                'minimum ${formatQty(i.minQty!)}',
+                            ].join(' · '),
                           ),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: low(i, levelOf(moves[i.id] ?? []))
+                              ? Icon(
+                                  Icons.warning_amber,
+                                  color: Theme.of(context).colorScheme.error,
+                                )
+                              : const Icon(Icons.chevron_right),
                           onTap: () => open(i),
                         ),
                     ],
@@ -142,6 +165,26 @@ class _StockItemScreenState extends State<StockItemScreen> {
     if (qty != null && mounted) setState(() => repo.count(item, qty));
   }
 
+  Future<void> setMinimum() async {
+    final v = await askFields(
+      context,
+      'Ile ma być w magazynie',
+      {
+        'Minimum (${item.unit}), puste = bez limitu': item.minQty == null
+            ? ''
+            : formatQty(item.minQty!),
+      },
+      validate: (v) =>
+          v[0].isEmpty || (parseQty(v[0]) ?? -1) >= 0 ? null : 'Podaj ilość.',
+    );
+    if (v == null || !mounted) return;
+    final qty = parseQty(v[0]) ?? 0;
+    setState(() {
+      item.minQty = qty > 0 ? qty : null;
+      widget.app.prices.save(item);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final moves = repo.ofItem(item.id);
@@ -182,6 +225,16 @@ class _StockItemScreenState extends State<StockItemScreen> {
                       onPressed: count,
                       child: const Text('Po przeliczeniu'),
                     ),
+                    if (!widget.app.sync.isWorker)
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.warning_amber),
+                        label: Text(
+                          item.minQty == null
+                              ? 'Ustaw minimum'
+                              : 'Minimum: ${formatQty(item.minQty!)}',
+                        ),
+                        onPressed: setMinimum,
+                      ),
                   ],
                 ),
               Reservations(

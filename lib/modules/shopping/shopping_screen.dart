@@ -7,6 +7,8 @@ import '../../core/units.dart';
 import '../../core/widgets.dart';
 import '../clients/client_picker.dart';
 import '../pricelist/pricelist.dart';
+import '../stock/restock.dart';
+import '../stock/stock.dart';
 import '../stock/stock_screen.dart';
 import 'shopping.dart';
 
@@ -79,6 +81,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
         .where((i) => i.kind == ItemKind.material)
         .toList();
     var query = '';
+    final levels = stockLevels(widget.app);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -117,7 +120,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                         if (matches('${i.name} ${i.code}', query))
                           ListTile(
                             title: Text(i.name),
-                            subtitle: Text(i.unit),
+                            subtitle: Text(onStock(i, levels)),
                             onTap: () => add(i),
                             trailing: QtyStepper(
                               qty: repo.quantity(client, i.name, i.unit),
@@ -146,6 +149,87 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     if (mounted) setState(() {});
   }
 
+  String onStock(PriceItem item, Map<String, Level> levels) {
+    final level = levels[item.id] ?? Level();
+    return 'na stanie ${formatQty(level.stock)} ${item.unit}'
+        '${level.reserved > 0 ? ' (wolne ${formatQty(level.available)})' : ''}';
+  }
+
+  void addMissing(Iterable<Shortage> missing) => change(() {
+    for (final s in missing) {
+      repo.add(ShopItem(name: s.item.name, unit: s.item.unit, qty: s.missing));
+    }
+  });
+
+  Widget warning(List<Shortage> missing) => Card(
+    margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+    color: Theme.of(context).colorScheme.errorContainer,
+    child: ExpansionTile(
+      leading: const Icon(Icons.warning_amber),
+      title: Text('Trzeba dokupić: ${missing.length}'),
+      shape: const Border(),
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 240),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final s in missing)
+                ListTile(
+                  title: Text(s.item.name),
+                  subtitle: Text(
+                    'brakuje ${formatQty(s.missing)} ${s.item.unit} · '
+                    'wolne ${formatQty(s.level.available)}'
+                    '${s.item.minQty == null ? '' : ' · minimum ${formatQty(s.item.minQty!)}'}',
+                  ),
+                  trailing: TextButton(
+                    onPressed: () => addMissing([s]),
+                    child: const Text('Na listę'),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: FilledButton(
+            onPressed: () => addMissing(missing),
+            child: const Text('Dodaj wszystko na listę'),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// Chowa kupione; z listy ogólnej można je od razu przyjąć na magazyn.
+  Future<void> putAway(List<ShopItem> bought) async {
+    if (!await confirm(
+      context,
+      'Schować kupione pozycje (${bought.length})? Zostaną w historii na '
+      'karcie klienta.',
+    )) {
+      return;
+    }
+    final materials = widget.app.prices.all();
+    final known = [
+      for (final i in bought)
+        if (i.clientId == null)
+          if (materialFor(materials, i.name, i.unit) case final item?)
+            (item, i.qty),
+    ];
+    if (known.isNotEmpty && widget.app.sync.role != 'viewer' && mounted) {
+      if (await confirm(context, 'Przyjąć też na magazyn (${known.length})?')) {
+        for (final (item, qty) in known) {
+          widget.app.stock.add(item, MoveKind.receive, qty);
+        }
+      }
+    }
+    for (final i in bought) {
+      repo.archive(i);
+    }
+    if (mounted) setState(() {});
+  }
+
   Future<void> copy(List<ShopItem> rows) async {
     final messenger = ScaffoldMessenger.of(context);
     await Clipboard.setData(
@@ -170,6 +254,17 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
       client,
     }.toList();
     final bought = rows.where((i) => i.done).toList();
+    final materials = widget.app.prices.all();
+    final levels = stockLevels(widget.app);
+    final missing = client == null ? shortages(widget.app) : <Shortage>[];
+    String describe(ShopItem i) {
+      final item = materialFor(materials, i.name, i.unit);
+      return [
+        '${formatQty(i.qty)} ${i.unit}',
+        if (item != null) onStock(item, levels),
+      ].join(' · ');
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Zakupy'),
@@ -177,10 +272,15 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           TextButton.icon(
             icon: const Icon(Icons.warehouse_outlined),
             label: const Text('Magazyn'),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => StockScreen(widget.app)),
-            ),
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => StockScreen(widget.app),
+                ),
+              );
+              if (mounted) setState(() {});
+            },
           ),
           IconButton(
             icon: const Icon(Icons.copy),
@@ -190,21 +290,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           IconButton(
             icon: const Icon(Icons.remove_done),
             tooltip: 'Kupione przenieś do historii',
-            onPressed: bought.isEmpty
-                ? null
-                : () async {
-                    if (!await confirm(
-                      context,
-                      'Schować kupione pozycje (${bought.length})? Zostaną w '
-                      'historii na karcie klienta.',
-                    )) {
-                      return;
-                    }
-                    for (final i in bought) {
-                      repo.archive(i);
-                    }
-                    if (mounted) setState(() {});
-                  },
+            onPressed: bought.isEmpty ? null : () => putAway(bought),
           ),
         ],
       ),
@@ -231,6 +317,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
               ],
             ),
           ),
+          if (missing.isNotEmpty) warning(missing),
           Expanded(
             child: rows.isEmpty
                 ? const Center(child: Text('Lista jest pusta.'))
@@ -251,7 +338,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                                   )
                                 : null,
                           ),
-                          subtitle: Text('${formatQty(i.qty)} ${i.unit}'),
+                          subtitle: Text(describe(i)),
                           onTap: () => edit(i),
                           trailing: IconButton(
                             icon: const Icon(Icons.delete_outline),

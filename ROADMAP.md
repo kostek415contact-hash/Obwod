@@ -43,6 +43,7 @@
 ## 0.5: magazyn
 - [x] lista zakupów: ogólna i dla klienta
 - [x] stany, rezerwacje, przyjęcia i wydania zapisywane jako historia
+- [x] minimalne stany i ostrzeżenia o brakach
 
 ## 0.6: kalkulatory i pomiary
 - [ ] spadek napięcia, dobór przekroju i zabezpieczeń (z testami)

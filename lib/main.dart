@@ -13,6 +13,7 @@ import 'modules/protocols/reminders.dart';
 import 'modules/quotes/quotes_screen.dart';
 import 'modules/settings/settings_screen.dart';
 import 'modules/shopping/shopping_screen.dart';
+import 'modules/stock/restock.dart';
 import 'modules/sync/auto_sync.dart';
 import 'modules/sync/sync_bar.dart';
 import 'modules/updates/update_dialog.dart';
@@ -190,11 +191,20 @@ class _HomeState extends State<Home> {
     );
     void select(int i) => setState(() => index = i);
     final due = reminders(widget.app.protocols.all()).length;
+    final missing = shortages(widget.app).length;
     Widget icon(
       ({String label, IconData icon, Widget Function(AppData) screen}) m,
-    ) => m.label == 'Protokoły' && due > 0
-        ? Badge(label: Text('$due'), child: Icon(m.icon))
-        : Icon(m.icon);
+    ) {
+      final count = switch (m.label) {
+        'Protokoły' => due,
+        'Zakupy' => missing,
+        _ => 0,
+      };
+      return count > 0
+          ? Badge(label: Text('$count'), child: Icon(m.icon))
+          : Icon(m.icon);
+    }
+
     return Scaffold(
       body: wide
           ? Row(

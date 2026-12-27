@@ -20,12 +20,16 @@ class PriceItem {
     this.price = 0,
     this.buyPrice,
     this.code = '',
+    this.minQty,
   }) : id = id ?? newId();
   final String id;
   ItemKind kind;
   String name, unit, code;
   int price;
   int? buyPrice;
+
+  /// Ile ma być w magazynie (tysięczne części jednostki); null to bez limitu.
+  int? minQty;
 }
 
 class ImportResult {
@@ -82,14 +86,25 @@ class PriceRepo {
               price: r['price'] as int,
               buyPrice: r['buy_price'] as int?,
               code: r['code'] as String,
+              minQty: r['min_qty'] as int?,
             ),
           )
           .toList()
         ..sort((a, b) => fold(a.name).compareTo(fold(b.name)));
 
   void save(PriceItem i) => db.execute(
-    'INSERT OR REPLACE INTO items(id,kind,name,unit,price,buy_price,code,updated_at,deleted) VALUES(?,?,?,?,?,?,?,?,0)',
-    [i.id, i.kind.name, i.name, i.unit, i.price, i.buyPrice, i.code, now()],
+    'INSERT OR REPLACE INTO items(id,kind,name,unit,price,buy_price,code,min_qty,updated_at,deleted) VALUES(?,?,?,?,?,?,?,?,?,0)',
+    [
+      i.id,
+      i.kind.name,
+      i.name,
+      i.unit,
+      i.price,
+      i.buyPrice,
+      i.code,
+      i.minQty,
+      now(),
+    ],
   );
 
   void delete(String id) => db.execute(

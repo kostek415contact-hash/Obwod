@@ -139,6 +139,10 @@ const _migrations = <List<String>>[
     'CREATE TABLE stock_moves(id TEXT PRIMARY KEY, item_id TEXT NOT NULL, name TEXT NOT NULL, unit TEXT NOT NULL, kind TEXT NOT NULL, qty INTEGER NOT NULL, client_id TEXT, note TEXT NOT NULL, day INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)',
     "DELETE FROM settings WHERE key='sync.cursor'",
   ],
+  [
+    'ALTER TABLE items ADD COLUMN min_qty INTEGER',
+    "DELETE FROM settings WHERE key='sync.cursor'",
+  ],
 ];
 
 Database openDatabase(String? path) {
