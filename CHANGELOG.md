@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.13.0
+- import pomiarów z Sonel MPI-520 (plik .val6): Zs, RCD i izolacja trafiają do protokołu
+
+## 0.12.3
+- czytelniejszy opis po zeskanowaniu kodu QR: obwody pod różnicówkami, z odstępami
+
 ## 0.12.2
 - podpis: duże pole także przy telefonie trzymanym poziomo i przy otwartej klawiaturze
 

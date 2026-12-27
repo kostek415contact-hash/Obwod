@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/database.dart';
 import 'package:obwod/main.dart';
+import 'package:obwod/modules/protocols/sonel.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 import 'package:obwod/modules/boards/label_pdf.dart';
 import 'package:obwod/modules/protocols/signature.dart';
 import 'package:obwod/modules/protocols/protocols.dart';
@@ -426,6 +428,58 @@ void main() {
     expect(size.height, greaterThan(220));
   });
 
+  test('import z miernika: jedna komórka to jeden obwód', () {
+    final dir = Directory.systemTemp.createTempSync('obwod');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/a.val6';
+    final db = sqlite3.open(path);
+    const head = 'MIE_Lp INTEGER, MIE_Bank INTEGER, MIE_Cell INTEGER';
+    db.execute('CREATE TABLE METERS(MIE_TextName TEXT)');
+    db.execute("INSERT INTO METERS VALUES('MPI-520 (SN: ---)')");
+    db.execute(
+      'CREATE TABLE ZLPERCD($head, MIE_ZLPERCD_ZLPE TEXT, MIE_ZLPERCD_TIME TEXT)',
+    );
+    db.execute(
+      "INSERT INTO ZLPERCD VALUES(1,1,1,'0.82 Ω','03.03.2025 11:01:00')",
+    );
+    db.execute(
+      'CREATE TABLE RCD($head, MIE_RCD_IDN TEXT, MIE_RCD_TYPE TEXT, '
+      'MIE_RCD_ta1xSINplus TEXT, MIE_RCD_ta5xSINplus TEXT, '
+      'MIE_RCD_IaSINplus TEXT, MIE_RCD_UB TEXT, MIE_RCD_TIME TEXT)',
+    );
+    db.execute(
+      "INSERT INTO RCD VALUES(2,1,1,'30 mA','[ ]','19 ms','8 ms','24.4 mA',"
+      "'0.0 V','03.03.2025 13:00:00')",
+    );
+    db.execute(
+      'CREATE TABLE RISO_UNISCHOKO($head, MIE_AUTOISO_RLN_RISO TEXT, '
+      'MIE_AUTOISO_RLPE_RISO TEXT, MIE_AUTOISO_RNPE_RISO TEXT, '
+      'MIE_AUTOISO_RLN_UISO TEXT, MIE_RISO_TIME TEXT)',
+    );
+    db.execute(
+      "INSERT INTO RISO_UNISCHOKO VALUES(3,1,2,'581 MΩ','>2.00 GΩ','1.66 GΩ',"
+      "'526 V','03.03.2025 13:49:00')",
+    );
+    db.close();
+
+    final data = readSonel(path);
+    expect(data.circuits.length, 2);
+    expect(data.measuredAt, DateTime(2025, 3, 3, 11, 1));
+    final a = data.circuits.first;
+    expect(
+      (a.zs, a.rcdMa, a.rcdTime, a.rcdTrip, a.rcdType),
+      (0.82, 30, 19.0, 24.4, ''),
+    );
+    expect(a.note, 'RCD przy 5×IΔn: 8 ms');
+    final b = data.circuits.last;
+    expect(b.iso, {'L-N': '581', 'L-PE': '>2000', 'N-PE': '1660'});
+    expect(b.testVoltage, 500);
+    expect(readSonel(path).circuits.first.id, a.id);
+
+    final other = File('${dir.path}/b.val6')..writeAsStringSync('nie baza');
+    expect(() => readSonel(other.path), throwsFormatException);
+  });
+
   test('naklejka rozdzielnicy w PDF i tekst do kodu QR', () async {
     final board = Board(
       clientId: 'x',
@@ -437,7 +491,9 @@ void main() {
     );
     expect(
       labelText(board, company: 'Firma', date: '27.12.2026'),
-      'Rozdzielnica RG, 27.12.2026\nFirma\nRCD1\nF1 B16 Gniazda łazienka (RCD1)',
+      'ROZDZIELNICA RG\nStan na 27.12.2026\nElektryk: Firma\n\n'
+      'RÓŻNICÓWKA RCD1, 40 A, 30 mA, typ A\n'
+      '• F1 Gniazda łazienka (B16)',
     );
     ByteData font(String n) =>
         ByteData.sublistView(File('assets/fonts/$n.ttf').readAsBytesSync());

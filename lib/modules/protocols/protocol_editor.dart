@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -12,6 +15,7 @@ import 'protocol_files.dart';
 import 'protocol_pdf.dart';
 import 'protocols.dart';
 import 'signature.dart';
+import 'sonel.dart';
 import 'protocols_screen.dart';
 
 /// Każda zmiana zapisuje się od razu.
@@ -241,6 +245,80 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
     );
   }
 
+  Future<void> fromMeter() async {
+    void say(String text) =>
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(text)));
+    final picked = await openFile();
+    if (picked == null) return;
+    final SonelImport data;
+    final temp = await Directory.systemTemp.createTemp('obwod-mpi');
+    try {
+      if (await picked.length() > 20 * 1024 * 1024) {
+        throw const FormatException('Plik jest za duży.');
+      }
+      // Android daje tylko treść pliku, więc czytamy z własnej kopii
+      final copy = File('${temp.path}/pomiary.val6');
+      await copy.writeAsBytes(await picked.readAsBytes());
+      data = readSonel(copy.path);
+    } on FormatException catch (e) {
+      if (mounted) say(e.message);
+      return;
+    } finally {
+      await temp.delete(recursive: true);
+    }
+    if (!mounted) return;
+    final known = {for (final c in p.circuits) c.id};
+    final added = data.circuits.where((c) => !known.contains(c.id)).toList();
+    if (added.isEmpty) return say('Nie ma nowych pomiarów do dodania.');
+    // miernik nie wie, jakie jest zabezpieczenie, a od niego zależy ocena Zs
+    final fuse = await showDialog<(String, double?)>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: Text('Zabezpieczenie dla ${added.length} pomiarów'),
+        children: [
+          for (final (type, amps) in [
+            ('B', 10),
+            ('B', 16),
+            ('B', 20),
+            ('B', 25),
+            ('C', 16),
+            ('C', 20),
+          ])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(c, (type, amps.toDouble())),
+              child: Text('$type$amps'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(c, ('B', null)),
+            child: const Text('Uzupełnię przy każdym obwodzie'),
+          ),
+        ],
+      ),
+    );
+    if (fuse == null || !mounted) return;
+    for (final c in added) {
+      c
+        ..type = fuse.$1
+        ..amps = fuse.$2;
+    }
+    change(() {
+      final at = data.measuredAt;
+      if (p.circuits.isEmpty && at != null) {
+        p.createdAt = at.millisecondsSinceEpoch;
+      }
+      if (p.meter.isEmpty) p.meter = 'Sonel MPI-520';
+      if (p.text('meterSerial').isEmpty && data.serial.isNotEmpty) {
+        p.extra['meterSerial'] = data.serial;
+      }
+      p.circuits.addAll(added);
+    });
+    say(
+      'Dodano obwodów: ${added.length}.'
+      '${data.earth.isEmpty ? '' : ' Uziemienie (${data.earth.join(', ')}) wpisz w uwagach.'}',
+    );
+  }
+
   Future<void> remove() async {
     if (!await confirm(context, 'Usunąć ten protokół?') || !mounted) return;
     widget.app.protocols.delete(p.id);
@@ -363,6 +441,14 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
                 onPressed: fromBoard,
                 icon: const Icon(Icons.electrical_services),
                 label: const Text('Wczytaj z rozdzielnicy'),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: fromMeter,
+                icon: const Icon(Icons.upload_file_outlined),
+                label: const Text('Import z MPI-520 (.val6)'),
               ),
             ),
             for (final (i, c) in p.circuits.indexed)

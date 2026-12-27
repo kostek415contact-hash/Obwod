@@ -15,22 +15,62 @@ const labelFormats = {
 };
 
 /// Treść kodu QR: zwykły tekst, który odczyta aparat w każdym telefonie.
-/// Bez danych klienta, bo naklejkę widzi każdy, kto otworzy drzwiczki.
+/// Obwody stoją pod swoją różnicówką. Bez danych klienta, bo naklejkę widzi
+/// każdy, kto otworzy drzwiczki.
 String labelText(Board board, {String company = '', String date = ''}) {
   final marks = board.labels;
-  String build(int longest) => [
-    ['Rozdzielnica ${board.name}', date].where((s) => s.isNotEmpty).join(', '),
-    if (company.isNotEmpty) company,
-    for (final d in board.ordered)
+  final all = board.ordered;
+  final rcds = all.where((d) => d.kind == 'rcd').toList();
+  final ids = {for (final r in rcds) r.id};
+
+  String build(int longest) {
+    String name(Device d) => d.name.isEmpty
+        ? 'bez opisu'
+        : d.name.length > longest
+        ? '${d.name.substring(0, longest)}…'
+        : d.name;
+    String circuit(Device d) => [
+      '• ${marks[d.id]} ${name(d)} (${d.type}${_amps(d)}',
+      if (d.kind == 'rcbo' && d.rcdMa != null) ', RCD ${d.rcdMa} mA',
+      ')',
+    ].join();
+    String rcd(Device r) => [
+      'RÓŻNICÓWKA ${marks[r.id]}',
+      if (r.amps != null) '${_amps(r)} A',
+      if (r.rcdMa != null) '${r.rcdMa} mA',
+      if (r.rcdType.isNotEmpty) 'typ ${r.rcdType}',
+    ].join(', ');
+
+    final rest = all.where((d) => d.isCircuit && !ids.contains(d.rcdId));
+    final other = all.where((d) => !d.isCircuit && d.kind != 'rcd');
+    return [
       [
-        marks[d.id]!,
-        if (d.isCircuit) '${d.type}${_amps(d)}',
-        if (d.name.length > longest) d.name.substring(0, longest) else d.name,
-        if (marks[d.rcdId] case final rcd?) '($rcd)',
-      ].where((s) => s.isNotEmpty).join(' '),
-  ].join('\n');
+        'ROZDZIELNICA ${board.name}',
+        if (date.isNotEmpty) 'Stan na $date',
+        if (company.isNotEmpty) 'Elektryk: $company',
+      ],
+      for (final r in rcds)
+        [rcd(r), for (final d in all.where((d) => d.rcdId == r.id)) circuit(d)],
+      if (rest.isNotEmpty)
+        [if (rcds.isNotEmpty) 'POZOSTAŁE OBWODY', ...rest.map(circuit)],
+      if (other.isNotEmpty)
+        [
+          'INNE APARATY',
+          for (final d in other)
+            [
+              '• ${marks[d.id]} ${deviceKinds[d.kind]}',
+              if (d.name.isNotEmpty) name(d),
+              if (d.kind == 'spd' && d.spdClass.isNotEmpty)
+                'klasa ${d.spdClass}'
+              else if (d.amps != null && d.kind != 'spd')
+                '${_amps(d)} A',
+            ].join(', '),
+        ],
+    ].map((block) => block.join('\n')).join('\n\n');
+  }
+
   final full = build(1000);
-  return utf8.encode(full).length <= 1500 ? full : build(16);
+  return utf8.encode(full).length <= 1800 ? full : build(18);
 }
 
 String _amps(Device d) {

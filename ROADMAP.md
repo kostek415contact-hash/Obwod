@@ -45,7 +45,8 @@
 ## 0.6: kalkulatory i pomiary
 - [ ] spadek napięcia, dobór przekroju i zabezpieczeń (z testami)
 - [x] protokoły pomiarów (wpisywane ręcznie, ocena według jawnych reguł)
-- [ ] import danych z Sonel MPI-520
+- [x] import danych z Sonel MPI-520 (.val6)
+- [ ] import protokołów z Sonel PE (.pe6)
 - [ ] odświeżenie interfejsu: nowocześniejszy, prostszy, z wygodami w obsłudze
 - [ ] czytelniejszy edytor protokołów (po pozostałych punktach)
 
