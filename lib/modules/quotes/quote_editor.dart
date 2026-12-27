@@ -8,6 +8,7 @@ import '../../core/widgets.dart';
 import '../clients/client_picker.dart';
 import '../payments/payments_section.dart';
 import '../photos/photos_screen.dart';
+import '../pricelist/codes.dart';
 import '../pricelist/pricelist.dart';
 import '../sync/presence.dart';
 import 'quote_pdf.dart';
@@ -122,9 +123,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
                   hint: 'Nazwa lub kod…',
                   onChanged: (v) => setSheet(() => query = v),
                   onCode: (code) {
-                    final found = items
-                        .where((i) => i.code == code)
-                        .firstOrNull;
+                    final found = findCode(items, code)?.item;
                     if (found != null) add(found);
                     return found != null;
                   },

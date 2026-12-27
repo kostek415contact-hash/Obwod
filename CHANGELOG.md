@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.20.0
+- paragon albo faktura: odczyt ze zdjęcia na telefonie (albo z wklejonego tekstu), sprawdzenie sum, podobne pozycje i przyjęcie na magazyn
+- wiele kodów na jeden materiał, także karton (kod*100)
+
 ## 0.19.0
 - pierwsze konto właściciela można założyć w programie (albo jak dotąd przy tworzeniu serwera)
 

@@ -1,0 +1,167 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:obwod/core/app.dart';
+import 'package:obwod/core/database.dart';
+import 'package:obwod/main.dart';
+import 'package:obwod/modules/pricelist/codes.dart';
+import 'package:obwod/modules/pricelist/pricelist.dart';
+import 'package:obwod/modules/purchases/purchase.dart';
+import 'package:obwod/modules/purchases/receipt_parser.dart';
+import 'package:obwod/modules/purchases/rows.dart';
+import 'package:obwod/modules/purchases/similar.dart';
+
+// zmyślony paragon z układami, które się zdarzają
+const receipt = '''
+Hurtownia Przykładowa
+NIP: 0000000000
+PARAGON FISKALNY
+PRZEW. YDY 3x2,5 750V MB 100 MB*4.50 450.00A
+OPRAWA LED 2x120 IP65
+4 SZT*59.04 236.16A
+LAMPA LED 30W CZARNA 1 SZT*52.70
+52.70A
+TS-18 ZŁĄCZKA.. 40 szt*0.85 34.00A
+BEDNARKA 30X4 6 KG*10.20 61.20A
+AB-B16/1 WYŁ.INSTALACYJNY 194821
+2 SZT*12.75 25.50A
+Sprzedaż opodatkowana A: 859.56
+Kwota PTU A 23% 160.73
+SUMA PTU 160.73
+SUMA: PLN 859.56
+''';
+
+void main() {
+  test('paragon: pozycje w jednym i dwóch wierszach, suma', () {
+    final r = parseReceipt(receipt.split('\n'));
+    expect(r.lines.map((l) => l.qty), [100000, 4000, 1000, 40000, 6000, 2000]);
+    expect(r.lines.first.name, 'PRZEW. YDY 3x2,5 750V');
+    expect(r.lines.first.unit, 'm');
+    expect(r.lines.first.price, 450);
+    expect(r.lines[1].name, 'OPRAWA LED 2x120 IP65');
+    expect(r.lines[4].name, 'BEDNARKA 30X4');
+    expect(r.lines[4].unit, 'kg');
+    expect(r.lines.every((l) => l.consistent && l.total != null), isTrue);
+    expect(r.total, 85956);
+    expect(r.sum, 85956);
+    expect(symbolsIn(r.lines.last.name), ['AB-B16/1', '194821']);
+    expect(symbolsIn('YDY 5x4/750V'), isEmpty);
+  });
+
+  test('faktura: jednostka przed albo po ilości, netto z wiersza', () {
+    final r = parseReceipt([
+      '1 Puszka fi60 głęboka szt. 10 0,85 8,50 23% 10,46',
+      '2. Przewód YDY 3x1,5 100 m 2,90 290,00 23% 356,70',
+      'Razem do zapłaty: 367,16 zł',
+    ]);
+    expect(r.lines.map((l) => l.name), [
+      'Puszka fi60 głęboka',
+      'Przewód YDY 3x1,5',
+    ]);
+    expect(r.lines.map((l) => l.total), [850, 29000]);
+    expect(r.total, 36716);
+  });
+
+  test('przekrzywione zdjęcie: kolumny sklejają się w wiersze', () {
+    Piece piece(String text, double x, double y) =>
+        (text: text, x: x, y: y + x * 0.05, height: 20, angle: 0.05);
+    expect(
+      joinRows([
+        piece('SZYNA', 0, 0),
+        piece('LISTWA', 0, 30),
+        piece('10.00', 600, 0),
+        piece('20.00', 600, 30),
+      ]),
+      ['SZYNA 10.00', 'LISTWA 20.00'],
+    );
+  });
+
+  test('kody: wiele na materiał, karton i zapamiętana nazwa', () {
+    var field = addCode('', '590111');
+    field = addCode(field, '590222', pack: 100);
+    field = addCode(field, '590111');
+    field = addAlias(field, 'PUSZKA GŁĘB.');
+    final item = PriceItem(kind: ItemKind.material, name: 'P', code: field);
+    expect(codesOf(field), [
+      (code: '590111', pack: 1),
+      (code: '590222', pack: 100),
+    ]);
+    expect(findCode([item], '590222')?.pack, 100);
+    expect(findCode([item], '59022'), isNull);
+    expect(findAlias([item], 'puszka głęb.'), item);
+  });
+
+  test('podobne: inny przekrój wypada niżej', () {
+    final items = [
+      for (final n in ['Przewód YDY 3x1,5', 'Przewód YDY 3x2,5', 'Puszka'])
+        PriceItem(kind: ItemKind.material, name: n),
+    ];
+    final found = similarItems(items, 'YDY PRZEW. 3x2,5 750V');
+    expect(found.first.name, 'Przewód YDY 3x2,5');
+    expect(found.map((i) => i.name), isNot(contains('Puszka')));
+  });
+
+  test('przyjęcie: nowy i znany materiał, cena netto, kody', () {
+    final app = AppData(openDatabase(null), '.');
+    app.settings.set('markup', '20');
+    final rows = [
+      for (final l in parseReceipt(receipt.split('\n')).lines)
+        PurchaseRow(l)..create = true,
+    ];
+    receive(app, rows, gross: true);
+    final cable = app.prices.all().firstWhere(
+      (i) => i.name.startsWith('PRZEW'),
+    );
+    expect(cable.buyPrice, 366);
+    expect(cable.price, 439);
+    expect(app.stock.level(cable.id).stock, 100000);
+    final breaker = app.prices.byCode('AB-B16/1')!;
+    expect(app.prices.byCode('194821')?.id, breaker.id);
+    // następny paragon sam trafia w ten sam materiał
+    final again = parseReceipt(['AB-B16/1 WYŁĄCZNIK 3 SZT*12.75 38.25A'])
+        .lines
+        .first;
+    expect(sureMatch(app.prices.all(), again)?.id, breaker.id);
+    receive(app, [PurchaseRow(again)..item = breaker], gross: true);
+    expect(app.stock.level(breaker.id).stock, 5000);
+    expect(app.prices.all().length, 6);
+  });
+
+  testWidgets('paragon z wklejonego tekstu, ekran 360', (t) async {
+    t.view.physicalSize = const Size(360, 740);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = AppData(openDatabase(null), '.');
+    app.prices.save(
+      PriceItem(kind: ItemKind.material, name: 'Puszka fi60', unit: 'szt.'),
+    );
+    await t.pumpWidget(ObwodApp(app));
+    await t.tap(find.text('Zakupy'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Magazyn'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Paragon / faktura'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Wklej tekst'));
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.byType(TextField),
+      'PUSZKA FI60 GŁĘBOKA 10 SZT*1.23 12.30A\nSUMA: PLN 12.30',
+    );
+    await t.tap(find.text('Zapisz'));
+    await t.pumpAndSettle();
+    expect(find.text('Są podobne pozycje, wybierz'), findsOneWidget);
+    expect(find.textContaining('zgadza się'), findsOneWidget);
+    await t.tap(find.text('Wybierz'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Puszka fi60').first);
+    await t.pumpAndSettle();
+    expect(find.textContaining('brak na stanie'), findsOneWidget);
+    await t.tap(find.text('Przyjmij na magazyn'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Tak'));
+    await t.pumpAndSettle();
+    final item = app.prices.all().single;
+    expect(app.stock.level(item.id).stock, 10000);
+    expect(item.buyPrice, 100);
+  });
+}

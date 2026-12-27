@@ -5,7 +5,9 @@ import '../../core/money.dart';
 import '../../core/widgets.dart';
 import '../clients/client_picker.dart';
 import '../clients/client_screen.dart';
+import '../pricelist/codes.dart';
 import '../pricelist/pricelist.dart';
+import '../purchases/purchase_screen.dart';
 import 'reservations.dart';
 import 'stock.dart';
 
@@ -21,11 +23,11 @@ class _StockScreenState extends State<StockScreen> {
   String query = '';
   bool onlyKept = false, onlyMissing = false;
 
-  Future<void> open(PriceItem item) async {
+  Future<void> open(PriceItem item, {int pack = 1}) async {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => StockItemScreen(widget.app, item),
+        builder: (_) => StockItemScreen(widget.app, item, pack: pack),
       ),
     );
     if (mounted) setState(() {});
@@ -50,15 +52,33 @@ class _StockScreenState extends State<StockScreen> {
         .where((i) => !onlyMissing || low(i, levelOf(moves[i.id] ?? [])))
         .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Magazyn')),
+      appBar: AppBar(
+        title: const Text('Magazyn'),
+        actions: [
+          if (widget.app.sync.role != 'viewer' && !widget.app.sync.isWorker)
+            TextButton.icon(
+              icon: const Icon(Icons.receipt_long),
+              label: const Text('Paragon / faktura'),
+              onPressed: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => PurchaseScreen(widget.app),
+                  ),
+                );
+                if (mounted) setState(() {});
+              },
+            ),
+        ],
+      ),
       body: Column(
         children: [
           SearchField(
             hint: 'Nazwa lub kod…',
             onChanged: (v) => setState(() => query = v),
             onCode: (code) {
-              final found = materials.where((i) => i.code == code).firstOrNull;
-              if (found != null) open(found);
+              final found = findCode(materials, code);
+              if (found != null) open(found.item, pack: found.pack);
               return found != null;
             },
           ),
@@ -113,7 +133,10 @@ class _StockScreenState extends State<StockScreen> {
 
 /// Jeden materiał: stan, ruchy i historia.
 class StockItemScreen extends StatefulWidget {
-  const StockItemScreen(this.app, this.item, {super.key});
+  const StockItemScreen(this.app, this.item, {super.key, this.pack = 1});
+
+  /// Ile sztuk ma opakowanie, którego kod zeskanowano.
+  final int pack;
   final AppData app;
   final PriceItem item;
   @override
@@ -128,7 +151,11 @@ class _StockItemScreenState extends State<StockItemScreen> {
     final v = await askFields(
       context,
       title,
-      {'Ilość (${item.unit})': ''},
+      {
+        'Ilość (${item.unit})': !zero && widget.pack > 1
+            ? '${widget.pack}'
+            : '',
+      },
       validate: (v) {
         final q = parseQty(v[0]);
         return q != null && (q > 0 || zero && q == 0) ? null : 'Podaj ilość.';

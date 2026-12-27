@@ -102,7 +102,10 @@ class _FieldsDialogState extends State<_FieldsDialog> {
             tooltip: 'Skanuj kod',
             onPressed: () async {
               final code = await scanCode(context);
-              if (code != null && mounted) controllers[i].text = code;
+              if (code == null || !mounted) return;
+              // jeden materiał może mieć wiele kodów
+              final old = controllers[i].text.trim();
+              controllers[i].text = old.isEmpty ? code : '$old; $code';
             },
           )
         : null,

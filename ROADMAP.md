@@ -36,7 +36,7 @@
 - [x] kalendarz zleceń
 - [x] płatności i zaliczki
 - [ ] zysk na zleceniu
-- [ ] skanowanie faktur i paragonów (kosztów): przyjęcie na magazyn i ceny zakupu
+- [x] skanowanie faktur i paragonów (kosztów): przyjęcie na magazyn i ceny zakupu
 - [x] przypomnienia o przeglądach
 - [ ] eksport do programu do faktur
 

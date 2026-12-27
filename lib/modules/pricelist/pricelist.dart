@@ -2,6 +2,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../../core/database.dart';
 import '../../core/money.dart';
+import 'codes.dart';
 
 enum ItemKind {
   labor('Robocizna'),
@@ -71,8 +72,7 @@ class PriceRepo {
   final Database db;
 
   /// Materiał o tym kodzie kreskowym.
-  PriceItem? byCode(String code) =>
-      all().where((i) => i.code == code).firstOrNull;
+  PriceItem? byCode(String code) => findCode(all(), code)?.item;
 
   List<PriceItem> all() =>
       db

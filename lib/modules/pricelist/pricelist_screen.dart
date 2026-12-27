@@ -35,7 +35,7 @@ class _PriceListScreenState extends State<PriceListScreen> {
                   ? widget.app.settings.get('markup')
                   : markupText(item.buyPrice, item.price),
               'Cena sprzedaży netto (zł)': price,
-              'Kod kreskowy': item.code,
+              'Kody (oddziel ; , karton: kod*100)': item.code,
             }
           : {
               'Nazwa': item.name,

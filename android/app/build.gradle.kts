@@ -53,6 +53,7 @@ android {
         release {
             // Bez własnego klucza powstaje APK testowe (patrz README).
             signingConfig = signingConfigs.getByName(if (keyFile.exists()) "release" else "debug")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

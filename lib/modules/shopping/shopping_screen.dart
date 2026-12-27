@@ -6,6 +6,7 @@ import '../../core/money.dart';
 import '../../core/units.dart';
 import '../../core/widgets.dart';
 import '../clients/client_picker.dart';
+import '../pricelist/codes.dart';
 import '../pricelist/pricelist.dart';
 import '../stock/restock.dart';
 import '../stock/stock.dart';
@@ -101,10 +102,20 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                   hint: 'Nazwa lub kod…',
                   onChanged: (v) => setSheet(() => query = v),
                   onCode: (code) {
-                    final found = items
-                        .where((i) => i.code == code)
-                        .firstOrNull;
-                    if (found != null) add(found);
+                    final found = findCode(items, code);
+                    if (found != null) {
+                      // kod kartonu dodaje całe opakowanie
+                      setSheet(
+                        () => repo.add(
+                          ShopItem(
+                            clientId: client,
+                            name: found.item.name,
+                            unit: found.item.unit,
+                            qty: found.pack * 1000,
+                          ),
+                        ),
+                      );
+                    }
                     return found != null;
                   },
                 ),
