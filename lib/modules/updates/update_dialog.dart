@@ -35,9 +35,47 @@ Future<void> checkForUpdate(
     final backup = File(p.join(app.directory, 'przed-aktualizacja.db'));
     if (backup.existsSync()) backup.deleteSync();
     app.db.execute('VACUUM INTO ?', [backup.path]);
-    say('Pobieranie…');
-    await installUpdate(update);
+    if (!context.mounted) return;
+    final progress = ValueNotifier(const Progress('Przygotowanie…'));
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final window = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ProgressDialog(update.version, progress),
+    );
+    navigator.push(window);
+    try {
+      await installUpdate(update, (p) => progress.value = p);
+    } finally {
+      if (window.isActive) navigator.removeRoute(window);
+    }
   } catch (e) {
     if (accepted) say('Nie udało się zaktualizować: $e');
   }
+}
+
+class ProgressDialog extends StatelessWidget {
+  const ProgressDialog(this.version, this.progress, {super.key});
+  final String version;
+  final ValueNotifier<Progress> progress;
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    child: AlertDialog(
+      title: Text('Aktualizacja do $version'),
+      content: ValueListenableBuilder(
+        valueListenable: progress,
+        builder: (_, p, _) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(p.label),
+            const SizedBox(height: 12),
+            LinearProgressIndicator(value: p.done),
+          ],
+        ),
+      ),
+    ),
+  );
 }

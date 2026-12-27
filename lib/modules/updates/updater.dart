@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:open_filex/open_filex.dart';
@@ -61,7 +62,27 @@ String? sumFor(String sums, String name) {
   return null;
 }
 
-Future<List<int>> _get(String url) async {
+/// Etap aktualizacji do pokazania użytkownikowi. [done] od 0 do 1,
+/// null gdy nie da się go policzyć.
+class Progress {
+  const Progress(this.label, [this.done]);
+  final String label;
+  final double? done;
+}
+
+typedef OnProgress = void Function(Progress);
+
+Progress downloadProgress(int received, int total) {
+  String mb(int b) => (b / 1048576).toStringAsFixed(1).replaceAll('.', ',');
+  if (total <= 0) return Progress('Pobieranie: ${mb(received)} MB');
+  final part = (received / total).clamp(0.0, 1.0);
+  return Progress(
+    'Pobieranie: ${mb(received)} z ${mb(total)} MB (${(part * 100).floor()}%)',
+    part,
+  );
+}
+
+Future<List<int>> _get(String url, [OnProgress? onProgress]) async {
   final uri = Uri.parse(url);
   if (uri.scheme != 'https') throw const HttpException('Wymagane HTTPS');
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
@@ -72,9 +93,12 @@ Future<List<int>> _get(String url) async {
     if (response.statusCode != 200) {
       throw HttpException('Błąd ${response.statusCode}');
     }
-    return await response
-        .timeout(const Duration(seconds: 60))
-        .fold<List<int>>([], (all, part) => all..addAll(part));
+    final data = BytesBuilder(copy: false);
+    await for (final part in response.timeout(const Duration(seconds: 60))) {
+      data.add(part);
+      onProgress?.call(downloadProgress(data.length, response.contentLength));
+    }
+    return data.takeBytes();
   } finally {
     client.close(force: true);
   }
@@ -95,20 +119,29 @@ String get _linuxInstallDir =>
     p.join(Platform.environment['HOME'] ?? '', '.local', 'opt', 'obwod');
 
 /// Pobiera, sprawdza sumę i uruchamia instalację.
-Future<void> installUpdate(Update u) async {
+Future<void> installUpdate(Update u, [OnProgress? onProgress]) async {
   if (Platform.isLinux &&
       !p.isWithin(_linuxInstallDir, Platform.resolvedExecutable)) {
     throw const FileSystemException(
       'Aktualizacja działa po instalacji skryptem install.sh.',
     );
   }
-  final bytes = await _get(u.url);
+  onProgress?.call(const Progress('Łączenie z GitHubem…'));
+  final bytes = await _get(u.url, onProgress);
+  onProgress?.call(const Progress('Sprawdzanie pliku…'));
   if (sha256.convert(bytes).toString() != u.sha256sum) {
     throw const FileSystemException('Pobrany plik jest uszkodzony.');
   }
   final dir = await (await getTemporaryDirectory()).createTemp('obwod-update');
   final file = File(p.join(dir.path, u.fileName));
   await file.writeAsBytes(bytes, flush: true);
+  onProgress?.call(
+    Progress(
+      Platform.isAndroid
+          ? 'Otwieranie instalatora…'
+          : 'Instalowanie, program uruchomi się ponownie…',
+    ),
+  );
 
   if (Platform.isAndroid) {
     final result = await OpenFilex.open(

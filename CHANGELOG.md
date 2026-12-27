@@ -1,5 +1,8 @@
 # Zmiany
 
+## 0.3.2
+- okno aktualizacji pokazuje etap i postęp pobierania
+
 ## 0.3.1
 - serwer może aktualizować się sam (tools/serwer-auto.sh)
 

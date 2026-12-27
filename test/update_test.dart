@@ -24,6 +24,10 @@ void main() {
     expect(pickUpdate(sums, 'linux', '0.1.10'), isNull);
     expect(compareVersions('0.1.10', '0.1.9'), 1);
     expect(sumFor('abc  inny', 'x'), isNull);
+    final half = downloadProgress(1048576, 2097152);
+    expect(half.label, 'Pobieranie: 1,0 z 2,0 MB (50%)');
+    expect(half.done, 0.5);
+    expect(downloadProgress(1048576, -1).done, isNull);
   });
 
   testWidgets('tryb ciemny przełącza się i zapisuje', (t) async {
