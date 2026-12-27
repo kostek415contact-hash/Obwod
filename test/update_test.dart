@@ -5,32 +5,24 @@ import 'package:obwod/core/database.dart';
 import 'package:obwod/main.dart';
 import 'package:obwod/modules/updates/updater.dart';
 
-Map<String, dynamic> release(String v, List<String> names) => {
-  'tag_name': 'v$v',
-  'draft': false,
-  'assets': [
-    for (final n in names)
-      {'name': n, 'browser_download_url': 'https://example.invalid/$n'},
-  ],
-};
-
 void main() {
-  test('wybór wydania', () {
-    final list = [
-      release('0.1.9', ['obwod-0.1.9-linux.tar.gz', 'SHA256SUMS']),
-      release('0.1.10', [
-        'obwod-0.1.10-TESTOWY.apk',
-        'obwod-0.1.10-windows-setup.exe',
-        'SHA256SUMS',
-      ]),
-      release('0.1.2', ['obwod-0.1.2.apk', 'SHA256SUMS']),
-    ];
-    expect(pickUpdate(list, 'linux', '0.1.3')!.version, '0.1.9');
-    expect(pickUpdate(list, 'windows', '0.1.3')!.version, '0.1.10');
-    expect(pickUpdate(list, 'android', '0.1.3'), isNull);
-    expect(pickUpdate(list, 'linux', '0.1.9'), isNull);
+  test('wybór pliku z SHA256SUMS', () {
+    const sums =
+        'aa  obwod-0.1.10-TESTOWY.apk\n'
+        'bb  obwod-0.1.10-linux.tar.gz\n'
+        'cc  obwod-0.1.10-windows-setup.exe\n';
+    final u = pickUpdate(sums, 'linux', '0.1.9')!;
+    expect(u.version, '0.1.10');
+    expect(u.sha256sum, 'bb');
+    expect(
+      u.url,
+      'https://github.com/kostek415contact-hash/Obwod/releases/download/'
+      'v0.1.10/obwod-0.1.10-linux.tar.gz',
+    );
+    expect(pickUpdate(sums, 'windows', '0.1.9')!.sha256sum, 'cc');
+    expect(pickUpdate(sums, 'android', '0.1.9'), isNull);
+    expect(pickUpdate(sums, 'linux', '0.1.10'), isNull);
     expect(compareVersions('0.1.10', '0.1.9'), 1);
-    expect(sumFor('abc  obwod-1.apk\ndef *x\n', 'obwod-1.apk'), 'abc');
     expect(sumFor('abc  inny', 'x'), isNull);
   });
 

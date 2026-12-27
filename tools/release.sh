@@ -11,13 +11,13 @@ if gh release view "$tag" >/dev/null 2>&1; then
 fi
 
 # pliki z poprzednich zadań leżą w dist/
-flags=""
-for f in dist/*-TESTOWY.apk; do [ -e "$f" ] && flags="--prerelease"; done
 (cd dist && sha256sum obwod-* > SHA256SUMS)
 
 awk -v h="## $ver" '$0==h{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
-if [ -n "$flags" ]; then
+# Wydanie nie jest "prerelease": aktualizator czyta releases/latest.
+for f in dist/*-TESTOWY.apk; do
+  [ -e "$f" ] || continue
   printf '\n**APK testowe (bez stałego klucza): nie wpisuj w nim prawdziwych danych.** Zobacz README.\n' >> notes.md
-fi
+done
 
-gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "Obwód $ver" --notes-file notes.md $flags
+gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "Obwód $ver" --notes-file notes.md --latest

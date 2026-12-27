@@ -9,9 +9,13 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/version.dart';
 
 class Update {
-  Update(this.version, this.fileName, this.url, this.sumsUrl);
-  final String version, fileName, url, sumsUrl;
+  Update(this.version, this.fileName, this.url, this.sha256sum);
+  final String version, fileName, url, sha256sum;
 }
+
+/// Zwykłe adresy pobierania, nie API: API GitHuba bez logowania ma limit
+/// zapytań na adres IP i odpowiada błędem 403.
+const _releases = 'https://github.com/$repository/releases';
 
 int compareVersions(String a, String b) {
   final x = a.split('.').map(int.parse).toList();
@@ -30,28 +34,22 @@ RegExp assetPattern(String os) => switch (os) {
   _ => RegExp(r'^obwod-\d+\.\d+\.\d+-linux\.tar\.gz$'),
 };
 
-/// Najnowsze wydanie nowsze niż [current], które ma plik dla tego systemu.
-Update? pickUpdate(List<dynamic> releases, String os, String current) {
-  Update? best;
-  for (final r in releases.cast<Map<String, dynamic>>()) {
-    final tag = r['tag_name'] as String? ?? '';
-    final m = RegExp(r'^v(\d+\.\d+\.\d+)$').firstMatch(tag);
-    if (m == null || r['draft'] == true) continue;
-    final version = m.group(1)!;
-    if (compareVersions(version, best?.version ?? current) <= 0) continue;
-    String? name, url, sums;
-    for (final a in (r['assets'] as List).cast<Map<String, dynamic>>()) {
-      final n = a['name'] as String;
-      final u = a['browser_download_url'] as String;
-      if (n == 'SHA256SUMS') sums = u;
-      if (assetPattern(os).hasMatch(n)) {
-        name = n;
-        url = u;
-      }
-    }
-    if (name != null && sums != null) best = Update(version, name, url!, sums);
+/// Aktualizacja dla tego systemu, jeśli SHA256SUMS ostatniego wydania wymienia
+/// plik nowszy niż [current].
+Update? pickUpdate(String sums, String os, String current) {
+  for (final line in sums.split('\n')) {
+    final name = line.trim().split(RegExp(r'\s+')).last.replaceFirst('*', '');
+    if (!assetPattern(os).hasMatch(name)) continue;
+    final version = RegExp(r'\d+\.\d+\.\d+').firstMatch(name)!.group(0)!;
+    if (compareVersions(version, current) <= 0) continue;
+    return Update(
+      version,
+      name,
+      '$_releases/download/v$version/$name',
+      sumFor(sums, name)!,
+    );
   }
-  return best;
+  return null;
 }
 
 /// Suma z pliku SHA256SUMS dla podanej nazwy.
@@ -83,14 +81,14 @@ Future<List<int>> _get(String url) async {
 }
 
 Future<Update?> findUpdate() async {
-  final body = await _get(
-    'https://api.github.com/repos/$repository/releases?per_page=20',
-  );
-  return pickUpdate(
-    jsonDecode(utf8.decode(body)) as List,
-    Platform.operatingSystem,
-    appVersion,
-  );
+  final List<int> sums;
+  try {
+    sums = await _get('$_releases/latest/download/SHA256SUMS');
+  } on HttpException catch (e) {
+    if (e.message == 'Błąd 404') return null; // brak wydania
+    rethrow;
+  }
+  return pickUpdate(utf8.decode(sums), Platform.operatingSystem, appVersion);
 }
 
 String get _linuxInstallDir =>
@@ -105,8 +103,7 @@ Future<void> installUpdate(Update u) async {
     );
   }
   final bytes = await _get(u.url);
-  final expected = sumFor(utf8.decode(await _get(u.sumsUrl)), u.fileName);
-  if (expected == null || sha256.convert(bytes).toString() != expected) {
+  if (sha256.convert(bytes).toString() != u.sha256sum) {
     throw const FileSystemException('Pobrany plik jest uszkodzony.');
   }
   final dir = await (await getTemporaryDirectory()).createTemp('obwod-update');

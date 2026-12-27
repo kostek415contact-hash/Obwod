@@ -1,5 +1,8 @@
 # Zmiany
 
+## 0.1.4
+- poprawiony błąd 403 przy sprawdzaniu aktualizacji
+
 ## 0.1.3
 - tryb ciemny (Ustawienia: System, Jasny, Ciemny)
 - sprawdzanie i instalowanie aktualizacji z GitHuba
