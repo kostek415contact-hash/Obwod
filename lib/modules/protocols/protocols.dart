@@ -30,30 +30,54 @@ enum Verdict {
   final String label;
 }
 
+/// Pary żył do pomiaru izolacji. W TN-C przewód N i PE to jeden PEN.
+List<String> isolationPairs(int phases, String network) {
+  final lines = phases == 3 ? ['L1', 'L2', 'L3'] : ['L'];
+  final pen = network == 'TN-C';
+  return [
+    if (phases == 3) ...['L1-L2', 'L1-L3', 'L2-L3'],
+    for (final l in lines) '$l-${pen ? 'PEN' : 'N'}',
+    if (!pen) ...[for (final l in lines) '$l-PE', 'N-PE'],
+  ];
+}
+
+/// Wynik izolacji bywa wpisany jako „>999”.
+double? parseInsulation(String text) =>
+    parseNumber(text.trim().replaceFirst(RegExp(r'^>\s*'), ''));
+
 class Circuit {
   Circuit({
     this.name = '',
+    this.symbol = '',
+    this.room = '',
     this.type = 'B',
     this.amps,
     this.ia,
     this.zs,
+    this.phases = 1,
     this.testVoltage = 500,
     this.riso,
+    Map<String, String>? iso,
     this.rcdMa,
+    this.rcdType = 'AC',
+    this.rcdButton = true,
     this.selective = false,
     this.rcdTime,
     this.rcdTrip,
+    this.touch,
     this.pe,
     this.note = '',
-  });
+  }) : iso = iso ?? {};
 
-  String name, type, note;
+  String name, symbol, room, type, rcdType, note;
 
   /// Prąd znamionowy zabezpieczenia i ręcznie podany prąd wyłączający (inne).
-  double? amps, ia, zs, riso, rcdTime, rcdTrip, pe;
-  int testVoltage;
+  /// [riso] to jedna wartość izolacji z protokołów sprzed wersji 0.6.
+  double? amps, ia, zs, riso, rcdTime, rcdTrip, touch, pe;
+  int phases, testVoltage;
+  final Map<String, String> iso;
   int? rcdMa;
-  bool selective;
+  bool selective, rcdButton;
 
   bool get hasRcd => rcdMa != null;
 
@@ -65,45 +89,73 @@ class Circuit {
 
   Map<String, dynamic> toJson() => {
     'name': name,
+    'symbol': symbol,
+    'room': room,
     'type': type,
     'amps': amps,
     'ia': ia,
     'zs': zs,
+    'phases': phases,
     'testVoltage': testVoltage,
     'riso': riso,
+    'iso': Map.of(iso),
     'rcdMa': rcdMa,
+    'rcdType': rcdType,
+    'rcdButton': rcdButton,
     'selective': selective,
     'rcdTime': rcdTime,
     'rcdTrip': rcdTrip,
+    'touch': touch,
     'pe': pe,
     'note': note,
   };
 
   static Circuit fromJson(Map<String, dynamic> j) {
     double? n(String k) => (j[k] as num?)?.toDouble();
+    String s(String k, [String or = '']) => j[k] as String? ?? or;
     return Circuit(
-      name: j['name'] as String? ?? '',
-      type: j['type'] as String? ?? 'B',
+      name: s('name'),
+      symbol: s('symbol'),
+      room: s('room'),
+      type: s('type', 'B'),
       amps: n('amps'),
       ia: n('ia'),
       zs: n('zs'),
+      phases: (j['phases'] as num?)?.toInt() ?? 1,
       testVoltage: (j['testVoltage'] as num?)?.toInt() ?? 500,
       riso: n('riso'),
+      iso: (j['iso'] as Map<String, dynamic>?)?.cast<String, String>(),
       rcdMa: (j['rcdMa'] as num?)?.toInt(),
+      rcdType: s('rcdType', 'AC'),
+      rcdButton: j['rcdButton'] as bool? ?? true,
       selective: j['selective'] as bool? ?? false,
       rcdTime: n('rcdTime'),
       rcdTrip: n('rcdTrip'),
+      touch: n('touch'),
       pe: n('pe'),
-      note: j['note'] as String? ?? '',
+      note: s('note'),
     );
   }
 }
 
 class Assessment {
-  Assessment(this.verdict, this.problems, {this.zsMax});
-  final Verdict verdict;
+  Assessment(this.loop, this.insulation, this.rcd, this.problems, {this.zsMax});
+  final Verdict loop, insulation;
+
+  /// null, gdy obwód nie ma RCD.
+  final Verdict? rcd;
   final List<String> problems;
   final double? zsMax;
+
+  Verdict get verdict => combine([loop, insulation, ?rcd]);
+}
+
+Verdict combine(Iterable<Verdict> all) {
+  if (all.contains(Verdict.fail)) return Verdict.fail;
+  if (all.isEmpty || all.contains(Verdict.incomplete)) {
+    return Verdict.incomplete;
+  }
+  return Verdict.ok;
 }
 
 /// Najmniejsza dopuszczalna rezystancja izolacji (PN-HD 60364-6).
@@ -117,7 +169,6 @@ Assessment assess(
   bool strict = false,
 }) {
   final problems = <String>[];
-  var missing = false;
 
   double? zsMax;
   if (network == 'TT' && c.hasRcd) {
@@ -125,42 +176,61 @@ Assessment assess(
   } else if (c.tripCurrent != null && c.tripCurrent! > 0) {
     zsMax = u0 / c.tripCurrent! * (strict ? 2 / 3 : 1);
   }
+  var loop = Verdict.ok;
   if (c.zs == null || zsMax == null) {
-    missing = true;
+    loop = Verdict.incomplete;
   } else if (c.zs! > zsMax) {
+    loop = Verdict.fail;
     problems.add('Zs za duża');
   }
 
-  if (c.riso == null) {
-    missing = true;
-  } else if (c.riso! < minInsulation(c.testVoltage)) {
+  final pairs = isolationPairs(c.phases, network);
+  final values = [for (final p in pairs) parseInsulation(c.iso[p] ?? '')];
+  final entered = [...values.nonNulls, if (c.iso.isEmpty) ?c.riso];
+  var insulation = Verdict.ok;
+  if (entered.any((v) => v < minInsulation(c.testVoltage))) {
+    insulation = Verdict.fail;
     problems.add('izolacja za słaba');
+  } else if (entered.isEmpty || (c.iso.isNotEmpty && values.contains(null))) {
+    insulation = Verdict.incomplete;
   }
 
+  Verdict? rcd;
   if (c.hasRcd) {
+    final found = problems.length;
     final time = c.rcdTime;
-    if (time == null) {
-      missing = true;
-    } else if (time > (c.selective ? 500 : 300) ||
-        (c.selective && time < 130)) {
+    if (time != null &&
+        (time > (c.selective ? 500 : 300) || (c.selective && time < 130))) {
       problems.add('zły czas RCD');
     }
     final trip = c.rcdTrip;
     if (trip != null && (trip > c.rcdMa! || trip < c.rcdMa! / 2)) {
       problems.add('zły prąd RCD');
     }
+    if (!c.rcdButton) problems.add('przycisk TEST nie działa');
+    if (c.touch != null && c.touch! > 50) {
+      problems.add('napięcie dotykowe ponad 50 V');
+    }
+    rcd = problems.length > found
+        ? Verdict.fail
+        : time == null
+        ? Verdict.incomplete
+        : Verdict.ok;
   }
 
-  return Assessment(
-    problems.isNotEmpty
-        ? Verdict.fail
-        : missing
-        ? Verdict.incomplete
-        : Verdict.ok,
-    problems,
-    zsMax: zsMax,
-  );
+  return Assessment(loop, insulation, rcd, problems, zsMax: zsMax);
 }
+
+const testKinds = ['okresowe', 'odbiorcze'];
+
+/// Domyślny wykaz; w protokole można go zmienić.
+const defaultNorms =
+    'PN-HD 60364-6:2016-07 Instalacje elektryczne niskiego napięcia. Sprawdzanie\n'
+    'PN-HD 60364-4-41:2017-09 Ochrona przed porażeniem elektrycznym\n'
+    'PN-HD 60364-5-54 Układy uziemiające i przewody ochronne\n'
+    'PN-EN 61557 Przyrządy do sprawdzania środków ochrony\n'
+    'PN-EN 60898-1 Wyłączniki nadprądowe\n'
+    'PN-EN 61008-1, PN-EN 61009-1 Wyłączniki różnicowoprądowe';
 
 class Protocol {
   Protocol({
@@ -168,12 +238,18 @@ class Protocol {
     this.clientId,
     this.title = '',
     int? createdAt,
+    this.number = '',
+    this.testKind = 'okresowe',
+    this.nextDate = '',
+    this.conditions = '',
     this.place = '',
     this.network = 'TN-C-S',
     this.u0 = 230,
     this.strict = false,
     this.inspector = '',
+    this.supervisor = '',
     this.meter = '',
+    this.norms = defaultNorms,
     this.notes = '',
     List<Circuit>? circuits,
   }) : id = id ?? newId(),
@@ -182,7 +258,8 @@ class Protocol {
 
   final String id;
   String? clientId;
-  String title, place, network, inspector, meter, notes;
+  String title, place, network, inspector, supervisor, meter, notes, norms;
+  String number, testKind, nextDate, conditions;
   int createdAt;
   double u0;
   bool strict;
@@ -191,14 +268,7 @@ class Protocol {
   Assessment assessCircuit(Circuit c) =>
       assess(c, network: network, u0: u0, strict: strict);
 
-  Verdict get verdict {
-    final all = circuits.map((c) => assessCircuit(c).verdict).toSet();
-    if (all.contains(Verdict.fail)) return Verdict.fail;
-    if (all.isEmpty || all.contains(Verdict.incomplete)) {
-      return Verdict.incomplete;
-    }
-    return Verdict.ok;
-  }
+  Verdict get verdict => combine(circuits.map((c) => assessCircuit(c).verdict));
 }
 
 class ProtocolRepo {
@@ -213,6 +283,12 @@ class ProtocolRepo {
       clientId: r['client_id'] as String?,
       title: r['title'] as String,
       createdAt: r['created_at'] as int,
+      number: s('number'),
+      testKind: d['testKind'] as String? ?? 'okresowe',
+      nextDate: s('nextDate'),
+      conditions: s('conditions'),
+      supervisor: s('supervisor'),
+      norms: d['norms'] as String? ?? defaultNorms,
       place: s('place'),
       network: s('network'),
       u0: (d['u0'] as num?)?.toDouble() ?? 230,
@@ -243,6 +319,12 @@ class ProtocolRepo {
       p.title,
       p.createdAt,
       jsonEncode({
+        'number': p.number,
+        'testKind': p.testKind,
+        'nextDate': p.nextDate,
+        'conditions': p.conditions,
+        'supervisor': p.supervisor,
+        'norms': p.norms,
         'place': p.place,
         'network': p.network,
         'u0': p.u0,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -6,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/version.dart';
 
@@ -82,26 +84,77 @@ Progress downloadProgress(int received, int total) {
   );
 }
 
-Future<List<int>> _get(String url, [OnProgress? onProgress]) async {
+class HttpStatusException extends HttpException {
+  HttpStatusException(int status) : super('Błąd $status');
+}
+
+/// Krótki opis błędu: pełny adres z GitHuba nic użytkownikowi nie mówi.
+String describeUpdateError(Object e) => switch (e) {
+  HttpStatusException() => e.message,
+  FileSystemException() => e.message,
+  HttpException() ||
+  SocketException() ||
+  TlsException() ||
+  TimeoutException() =>
+    'połączenie zostało przerwane. Spróbuj ponownie, najlepiej przez Wi-Fi.',
+  _ => '$e',
+};
+
+/// Pobiera plik; po zerwaniu połączenia wznawia od miejsca przerwania.
+/// Liczą się tylko kolejne próby, które nie przyniosły żadnych danych.
+Future<List<int>> download(
+  Uri uri, [
+  OnProgress? onProgress,
+  Duration pause = const Duration(seconds: 2),
+]) async {
+  var data = BytesBuilder(copy: false);
+  var total = -1, failures = 0;
+  while (true) {
+    final before = data.length;
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final request = await client.getUrl(uri);
+      request.headers.set(HttpHeaders.userAgentHeader, 'Obwod/$appVersion');
+      if (data.isNotEmpty) {
+        request.headers.set(HttpHeaders.rangeHeader, 'bytes=${data.length}-');
+      }
+      final response = await request.close();
+      final resumed =
+          response.statusCode == 206 &&
+          (response.headers.value(HttpHeaders.contentRangeHeader) ?? '')
+              .startsWith('bytes ${data.length}-');
+      if (!resumed) {
+        if (response.statusCode != 200) {
+          throw HttpStatusException(response.statusCode);
+        }
+        data = BytesBuilder(copy: false); // serwer przysłał całość od nowa
+        total = response.contentLength;
+      }
+      await for (final part in response.timeout(const Duration(seconds: 60))) {
+        data.add(part);
+        onProgress?.call(downloadProgress(data.length, total));
+      }
+      if (total < 0 || data.length >= total) return data.takeBytes();
+      throw const HttpException('Niepełny plik');
+    } on HttpStatusException {
+      rethrow;
+    } catch (e) {
+      if (e is! IOException && e is! TimeoutException) rethrow;
+      failures = data.length > before ? 0 : failures + 1;
+      if (failures >= 6) rethrow;
+      onProgress?.call(const Progress('Przerwane połączenie, wznawiam…'));
+      await Future<void>.delayed(pause * (failures + 1));
+    } finally {
+      client.close(force: true);
+    }
+  }
+}
+
+Future<List<int>> _get(String url, [OnProgress? onProgress]) {
   final uri = Uri.parse(url);
   if (uri.scheme != 'https') throw const HttpException('Wymagane HTTPS');
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-  try {
-    final request = await client.getUrl(uri);
-    request.headers.set(HttpHeaders.userAgentHeader, 'Obwod/$appVersion');
-    final response = await request.close();
-    if (response.statusCode != 200) {
-      throw HttpException('Błąd ${response.statusCode}');
-    }
-    final data = BytesBuilder(copy: false);
-    await for (final part in response.timeout(const Duration(seconds: 60))) {
-      data.add(part);
-      onProgress?.call(downloadProgress(data.length, response.contentLength));
-    }
-    return data.takeBytes();
-  } finally {
-    client.close(force: true);
-  }
+  return download(uri, onProgress);
 }
 
 Future<Update?> findUpdate() async {
@@ -118,6 +171,13 @@ Future<Update?> findUpdate() async {
 String get _linuxInstallDir =>
     p.join(Platform.environment['HOME'] ?? '', '.local', 'opt', 'obwod');
 
+/// Gdy się nie uda, pobieranie działa dalej bez tego.
+Future<void> _keepAwake(bool on) async {
+  try {
+    await WakelockPlus.toggle(enable: on);
+  } catch (_) {}
+}
+
 /// Pobiera, sprawdza sumę i uruchamia instalację.
 Future<void> installUpdate(Update u, [OnProgress? onProgress]) async {
   if (Platform.isLinux &&
@@ -127,7 +187,14 @@ Future<void> installUpdate(Update u, [OnProgress? onProgress]) async {
     );
   }
   onProgress?.call(const Progress('Łączenie z GitHubem…'));
-  final bytes = await _get(u.url, onProgress);
+  // uśpiony telefon zrywa połączenie
+  await _keepAwake(true);
+  final List<int> bytes;
+  try {
+    bytes = await _get(u.url, onProgress);
+  } finally {
+    await _keepAwake(false);
+  }
   onProgress?.call(const Progress('Sprawdzanie pliku…'));
   if (sha256.convert(bytes).toString() != u.sha256sum) {
     throw const FileSystemException('Pobrany plik jest uszkodzony.');

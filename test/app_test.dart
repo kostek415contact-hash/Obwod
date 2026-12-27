@@ -143,14 +143,18 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Obwód'));
       await t.pumpAndSettle();
-      for (final (label, value) in [
+      for (final (key, value) in [
         ('Pętla zwarcia Zs [Ω]', '1,2'),
-        ('Izolacja Riso [MΩ]', '500'),
+        ('L-N 0', '500'),
       ]) {
-        final field = find.byKey(ValueKey(label));
+        final field = find.byKey(ValueKey(key));
         await t.ensureVisible(field);
         await t.enterText(field, value);
       }
+      final fill = find.text('Uzupełnij puste pierwszą wartością');
+      await t.ensureVisible(fill);
+      await t.pumpAndSettle();
+      await t.tap(fill);
       await t.pump();
       expect(find.text('Ocena: pozytywna'), findsOneWidget);
       await t.tap(find.text('Zapisz'));

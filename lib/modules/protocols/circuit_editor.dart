@@ -70,6 +70,70 @@ class _CircuitEditorState extends State<CircuitEditor> {
     ),
   );
 
+  /// Zmienia klucze pól izolacji po wypełnieniu ich przyciskiem.
+  int filled = 0;
+
+  Widget insulation() {
+    final pairs = isolationPairs(c.phases, widget.protocol.network);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Izolacja [MΩ], np. 500 lub >999'),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final pair in pairs)
+                SizedBox(
+                  width: 104,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: TextFormField(
+                      key: ValueKey('$pair $filled'),
+                      initialValue: c.iso[pair] ?? '',
+                      textInputAction: TextInputAction.next,
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      validator: (v) =>
+                          v!.trim().isEmpty || parseInsulation(v) != null
+                          ? null
+                          : 'Błąd',
+                      decoration: InputDecoration(
+                        labelText: pair,
+                        border: const OutlineInputBorder(),
+                      ),
+                      onChanged: (v) => setState(() {
+                        if (v.trim().isEmpty) {
+                          c.iso.remove(pair);
+                        } else {
+                          c.iso[pair] = v.trim();
+                        }
+                      }),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          TextButton(
+            onPressed: () {
+              final first = pairs.map((p) => c.iso[p]).nonNulls.firstOrNull;
+              if (first == null) return;
+              setState(() {
+                for (final p in pairs) {
+                  c.iso.putIfAbsent(p, () => first);
+                }
+                filled++;
+              });
+            },
+            child: const Text('Uzupełnij puste pierwszą wartością'),
+          ),
+          if (c.iso.isEmpty && c.riso != null)
+            Text('Wpisana wcześniej wartość: ${formatNumber(c.riso)} MΩ'),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = widget.protocol.assessCircuit(c);
@@ -105,7 +169,19 @@ class _CircuitEditorState extends State<CircuitEditor> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  text('Nazwa obwodu', c.name, (v) => c.name = v),
+                  text('Nazwa obwodu / punkt', c.name, (v) => c.name = v),
+                  text('Symbol (np. F1)', c.symbol, (v) => c.symbol = v),
+                  text(
+                    'Pomieszczenie / rozdzielnica',
+                    c.room,
+                    (v) => c.room = v,
+                  ),
+                  chips(
+                    'Obwód',
+                    {1: '1-fazowy', 3: '3-fazowy'},
+                    c.phases,
+                    (v) => c.phases = v,
+                  ),
                   chips(
                     'Zabezpieczenie',
                     {'B': 'B', 'C': 'C', 'D': 'D', 'inne': 'inne'},
@@ -123,7 +199,7 @@ class _CircuitEditorState extends State<CircuitEditor> {
                     c.testVoltage,
                     (v) => c.testVoltage = v,
                   ),
-                  number('Izolacja Riso [MΩ]', c.riso, (v) => c.riso = v),
+                  insulation(),
                   number('Ciągłość PE [Ω]', c.pe, (v) => c.pe = v),
                   chips<int?>(
                     'RCD',
@@ -138,6 +214,18 @@ class _CircuitEditorState extends State<CircuitEditor> {
                     (v) => c.rcdMa = v,
                   ),
                   if (c.hasRcd) ...[
+                    chips(
+                      'Typ',
+                      {'AC': 'AC', 'A': 'A', 'F': 'F', 'B': 'B'},
+                      c.rcdType,
+                      (v) => c.rcdType = v,
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Przycisk TEST działa'),
+                      value: c.rcdButton,
+                      onChanged: (v) => setState(() => c.rcdButton = v),
+                    ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Selektywny (S)'),
@@ -153,6 +241,11 @@ class _CircuitEditorState extends State<CircuitEditor> {
                       'Prąd zadziałania [mA]',
                       c.rcdTrip,
                       (v) => c.rcdTrip = v,
+                    ),
+                    number(
+                      'Napięcie dotykowe [V]',
+                      c.touch,
+                      (v) => c.touch = v,
                     ),
                   ],
                   text('Uwagi do obwodu', c.note, (v) => c.note = v),

@@ -39,7 +39,15 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
   /// Wykonawca i miernik przechodzą z ostatniego protokołu.
   Protocol blank() {
     final last = widget.app.protocols.all().firstOrNull;
+    final d = DateTime.now();
+    final thisYear = widget.app.protocols.all().where(
+      (p) => DateTime.fromMillisecondsSinceEpoch(p.createdAt).year == d.year,
+    );
     return Protocol(
+      number:
+          '${thisYear.length + 1}/${d.month.toString().padLeft(2, '0')}/${d.year}',
+      supervisor: last?.supervisor ?? '',
+      norms: last?.norms ?? defaultNorms,
       inspector: last?.inspector ?? '',
       meter: last?.meter ?? 'Sonel MPI-520',
     );

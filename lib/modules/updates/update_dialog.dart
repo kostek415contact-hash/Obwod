@@ -50,7 +50,7 @@ Future<void> checkForUpdate(
       if (window.isActive) navigator.removeRoute(window);
     }
   } catch (e) {
-    if (accepted) say('Nie udało się zaktualizować: $e');
+    if (accepted) say('Nie udało się zaktualizować: ${describeUpdateError(e)}');
   }
 }
 

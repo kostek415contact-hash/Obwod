@@ -1,5 +1,14 @@
 # Zmiany
 
+## 0.6.0
+- protokół PDF w układzie jak z programów Sonel PE: strona tytułowa, osobne
+  tabele badań z legendą, kryteriami i normami
+- izolacja dla każdej pary żył, obwody 1- i 3-fazowe
+- symbol, pomieszczenie, typ RCD, przycisk TEST, napięcie dotykowe
+- numer protokołu, rodzaj badania, dozór, warunki, następne badanie
+- ekran nie gaśnie podczas pobierania aktualizacji, a przerwane pobieranie
+  wznawia się samo
+
 ## 0.5.0
 - protokoły pomiarów: obwody, ocena pętli zwarcia, izolacji i RCD, PDF
 - przywracanie kopii bazy na telefonie i komputerze

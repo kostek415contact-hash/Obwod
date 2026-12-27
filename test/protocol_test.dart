@@ -44,6 +44,18 @@ void main() {
     final tt = rcd()..zs = 800;
     expect(check(tt, network: 'TT'), Verdict.ok);
     expect(check(tt), Verdict.fail);
+    final pairs = isolationPairs(1, 'TN-S');
+    expect(pairs, ['L-N', 'L-PE', 'N-PE']);
+    expect(isolationPairs(3, 'TN-S'), hasLength(10));
+    expect(isolationPairs(1, 'TN-C'), ['L-PEN']);
+    final iso = Circuit(amps: 16, zs: 1, iso: {'L-N': '>999'});
+    expect(check(iso), Verdict.incomplete);
+    iso.iso.addAll({'L-PE': '500', 'N-PE': '500'});
+    expect(check(iso), Verdict.ok);
+    iso.iso['N-PE'] = '0,5';
+    expect(check(iso), Verdict.fail);
+    expect(check(rcd()..rcdButton = false), Verdict.fail);
+    expect(check(rcd()..touch = 51), Verdict.fail);
     expect(parseNumber('1,25'), 1.25);
     expect(parseNumber('-1'), isNull);
     expect(parseNumber('abc'), isNull);
@@ -56,14 +68,39 @@ void main() {
     final db = openDatabase(null);
     final repo = ProtocolRepo(db);
     final p = Protocol(
-      title: 'Dom',
+      number: '1/12/2026',
+      title: 'Dom jednorodzinny',
+      place: 'ul. Przykładowa 1',
+      inspector: 'Jan Kowalski, E nr 1/2/3',
+      meter: 'Sonel MPI-520, nr 000000',
       circuits: [
-        for (var i = 0; i < 40; i++)
-          Circuit(name: 'Gniazda $i', amps: 16, zs: 0.6, riso: 500),
+        for (var i = 0; i < 12; i++)
+          Circuit(
+            name: 'Gniazda $i',
+            symbol: 'F${i + 1}',
+            room: i < 6 ? 'Kuchnia' : 'Salon',
+            amps: 16,
+            zs: 0.6,
+            iso: {for (final p in isolationPairs(1, 'TN-C-S')) p: '>999'},
+            rcdMa: 30,
+            rcdTime: 24,
+            rcdTrip: 21,
+            pe: 0.1,
+          ),
+        Circuit(
+          name: 'Płyta indukcyjna',
+          symbol: 'F13',
+          room: 'Kuchnia',
+          phases: 3,
+          type: 'C',
+          amps: 16,
+          zs: 0.4,
+          iso: {for (final p in isolationPairs(3, 'TN-C-S')) p: '850'},
+        ),
       ],
     );
     repo.save(p);
-    expect(repo.all().single.circuits, hasLength(40));
+    expect(repo.all().single.circuits, hasLength(13));
     expect(repo.all().single.verdict, Verdict.ok);
 
     final other = openDatabase(null);

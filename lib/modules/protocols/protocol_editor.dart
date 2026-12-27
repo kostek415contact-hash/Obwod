@@ -26,10 +26,17 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
     widget.app.protocols.save(p);
   }
 
-  Widget field(String label, String value, ValueChanged<String> set) => Padding(
+  Widget field(
+    String label,
+    String value,
+    ValueChanged<String> set, {
+    int lines = 1,
+  }) => Padding(
     padding: const EdgeInsets.only(top: 10),
     child: TextFormField(
       initialValue: value,
+      minLines: 1,
+      maxLines: lines,
       decoration: InputDecoration(
         labelText: label,
         border: const OutlineInputBorder(),
@@ -62,6 +69,9 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
     return last == null
         ? Circuit(amps: 16)
         : Circuit(
+            room: last.room,
+            phases: last.phases,
+            rcdType: last.rcdType,
             type: last.type,
             amps: last.amps,
             ia: last.ia,
@@ -130,6 +140,7 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
               onChanged: (v) => change(() => p.clientId = v),
             ),
           ),
+          field('Numer protokołu', p.number, (v) => p.number = v),
           field('Nazwa', p.title, (v) => p.title = v),
           field('Adres obiektu', p.place, (v) => p.place = v),
           field(
@@ -137,8 +148,33 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
             p.inspector,
             (v) => p.inspector = v,
           ),
-          field('Przyrząd i numer seryjny', p.meter, (v) => p.meter = v),
-          field('Uwagi', p.notes, (v) => p.notes = v),
+          field('Kto sprawdził (dozór)', p.supervisor, (v) => p.supervisor = v),
+          field(
+            'Przyrząd, numer seryjny, data wzorcowania',
+            p.meter,
+            (v) => p.meter = v,
+          ),
+          field('Warunki pomiarów', p.conditions, (v) => p.conditions = v),
+          field('Data następnego badania', p.nextDate, (v) => p.nextDate = v),
+          field('Uwagi i zalecenia', p.notes, (v) => p.notes = v, lines: 6),
+          field(
+            'Normy (po jednej w wierszu)',
+            p.norms,
+            (v) => p.norms = v,
+            lines: 12,
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final k in testKinds)
+                ChoiceChip(
+                  label: Text('badanie $k'),
+                  selected: p.testKind == k,
+                  onSelected: (_) => change(() => p.testKind = k),
+                ),
+            ],
+          ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 6,
@@ -179,7 +215,7 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
                       [
                         if (c.zs != null)
                           'Zs ${formatNumber(c.zs)} / ${formatNumber(a.zsMax, 3)} Ω',
-                        if (c.riso != null) 'Riso ${formatNumber(c.riso)} MΩ',
+                        if (c.room.isNotEmpty) c.room,
                         if (c.rcdTime != null)
                           'RCD ${formatNumber(c.rcdTime, 0)} ms',
                         ...a.problems,
