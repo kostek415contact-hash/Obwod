@@ -5,6 +5,8 @@ import 'package:path/path.dart' as p;
 
 import '../../core/app.dart';
 import '../../core/files.dart';
+import '../../core/version.dart';
+import '../updates/update_dialog.dart';
 import 'settings.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -55,8 +57,49 @@ class SettingsScreen extends StatelessWidget {
           'Ta wersja nie ma synchronizacji: dane są tylko na tym urządzeniu.',
         ),
         const SizedBox(height: 16),
-        const Text('Obwód 0.1.2'),
+        const Divider(height: 32),
+        const Text('Wygląd'),
+        const SizedBox(height: 8),
+        ValueListenableBuilder(
+          valueListenable: app.theme,
+          builder: (_, mode, _) => SegmentedButton<ThemeMode>(
+            segments: const [
+              ButtonSegment(value: ThemeMode.system, label: Text('System')),
+              ButtonSegment(value: ThemeMode.light, label: Text('Jasny')),
+              ButtonSegment(value: ThemeMode.dark, label: Text('Ciemny')),
+            ],
+            selected: {mode},
+            onSelectionChanged: (s) => app.setTheme(s.first),
+          ),
+        ),
+        const Divider(height: 32),
+        _AutoUpdateSwitch(app),
+        OutlinedButton.icon(
+          onPressed: () => checkForUpdate(context, app, manual: true),
+          icon: const Icon(Icons.system_update_alt),
+          label: const Text('Sprawdź aktualizacje'),
+        ),
+        const SizedBox(height: 16),
+        const Text('Obwód $appVersion'),
       ],
     ),
+  );
+}
+
+class _AutoUpdateSwitch extends StatefulWidget {
+  const _AutoUpdateSwitch(this.app);
+  final AppData app;
+  @override
+  State<_AutoUpdateSwitch> createState() => _AutoUpdateSwitchState();
+}
+
+class _AutoUpdateSwitchState extends State<_AutoUpdateSwitch> {
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+    contentPadding: EdgeInsets.zero,
+    title: const Text('Sprawdzaj aktualizacje przy starcie'),
+    value: widget.app.settings.get('autoUpdate') != '0',
+    onChanged: (v) =>
+        setState(() => widget.app.settings.set('autoUpdate', v ? '1' : '0')),
   );
 }

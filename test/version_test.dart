@@ -9,8 +9,8 @@ void main() {
       multiLine: true,
     ).firstMatch(File('pubspec.yaml').readAsStringSync())!.group(1)!;
     expect(
-      File('lib/modules/settings/settings_screen.dart').readAsStringSync(),
-      contains('Obwód $version'),
+      File('lib/core/version.dart').readAsStringSync(),
+      contains("'$version'"),
     );
     expect(File('CHANGELOG.md').readAsStringSync(), contains('## $version\n'));
   });

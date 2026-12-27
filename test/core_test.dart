@@ -79,7 +79,9 @@ void main() {
     final first = openDatabase(path);
     ClientRepo(first).save(Client(name: 'Żaneta'));
     first.close();
-    expect(ClientRepo(openDatabase(path)).all().single.name, 'Żaneta');
+    final second = openDatabase(path);
+    expect(ClientRepo(second).all().single.name, 'Żaneta');
+    second.close();
     dir.deleteSync(recursive: true);
   });
 

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show ThemeMode, ValueNotifier;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../modules/clients/clients.dart';
@@ -10,7 +11,16 @@ class AppData {
     : clients = ClientRepo(db),
       prices = PriceRepo(db),
       quotes = QuoteRepo(db),
-      settings = SettingsRepo(db);
+      settings = SettingsRepo(db) {
+    theme.value =
+        ThemeMode.values.asNameMap()[settings.get('theme')] ?? ThemeMode.system;
+  }
+  final theme = ValueNotifier(ThemeMode.system);
+  void setTheme(ThemeMode mode) {
+    settings.set('theme', mode.name);
+    theme.value = mode;
+  }
+
   final Database db;
 
   /// Katalog roboczy programu (baza, kopie).

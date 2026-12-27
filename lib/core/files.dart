@@ -31,7 +31,7 @@ Future<void> deliverFile(
     await file.writeAsBytes(bytes);
     messenger.showSnackBar(SnackBar(content: Text('Zapisano: ${file.path}')));
     if (mime == 'application/pdf') {
-      await Process.start('xdg-open', [
+      await Process.start(Platform.isWindows ? 'explorer.exe' : 'xdg-open', [
         file.path,
       ], mode: ProcessStartMode.detached);
     }

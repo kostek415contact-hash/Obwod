@@ -2,7 +2,7 @@
 
 <img src="assets/icon/obwod.png" alt="Ikona Obwód" width="128">
 
-Program dla elektryka na Androida i Linuksa: klienci, cennik, wyceny w PDF.
+Program dla elektryka na Androida, Linuksa i Windowsa: klienci, cennik, wyceny w PDF.
 
 **[Pobierz z Releases](https://github.com/kostek415contact-hash/Obwod/releases)** ·
 [Zmiany](CHANGELOG.md) · [Plan prac](ROADMAP.md) · [Serwer danych](docs/SERWER.md)
@@ -28,6 +28,21 @@ sh bundle/install.sh
 
 Program pojawi się w menu jako **Obwód**. Aktualizacja to te same dwa polecenia
 dla nowego pliku; dane zostają.
+
+## Instalacja na Windowsie
+Pobierz `obwod-WERSJA-windows-setup.exe` i uruchom. Instalator nie jest podpisany,
+więc Windows może pokazać ostrzeżenie SmartScreen: **Więcej informacji → Uruchom mimo to**.
+Rób tak tylko dla pliku pobranego z Releases tego repozytorium.
+
+## Aktualizacje
+Program przy starcie sprawdza, czy w Releases jest nowsza wersja, i pyta o instalację
+(wyłącznik i przycisk ręczny są w Ustawieniach). Przed instalacją zapisuje kopię bazy
+`przed-aktualizacja.db` obok bazy.
+
+- Wersje starsze niż 0.1.3 trzeba raz zaktualizować ręcznie.
+- Android: wymaga [klucza podpisu](#klucz-podpisu-androida). System poprosi o zgodę na
+  instalowanie z aplikacji Obwód i o potwierdzenie.
+- Linux: działa po instalacji przez `install.sh`.
 
 ## Pierwsze kroki
 1. **Ustawienia:** wpisz dane firmy, pojawią się na PDF.

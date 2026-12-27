@@ -8,6 +8,7 @@ import 'modules/clients/clients_screen.dart';
 import 'modules/pricelist/pricelist_screen.dart';
 import 'modules/quotes/quotes_screen.dart';
 import 'modules/settings/settings_screen.dart';
+import 'modules/updates/update_dialog.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,7 +16,10 @@ Future<void> main() async {
     final dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);
     runApp(
-      ObwodApp(AppData(openDatabase(p.join(dir.path, 'obwod.db')), dir.path)),
+      ObwodApp(
+        AppData(openDatabase(p.join(dir.path, 'obwod.db')), dir.path),
+        checkUpdates: true,
+      ),
     );
   } catch (e) {
     runApp(
@@ -45,33 +49,62 @@ final modules =
       ),
     ];
 
+ThemeData obwodTheme(Brightness brightness) {
+  final scheme = ColorScheme.fromSeed(
+    seedColor: const Color(0xFF1F5AA6),
+    brightness: brightness,
+  );
+  final dark = brightness == Brightness.dark;
+  return ThemeData(
+    colorScheme: dark
+        ? scheme
+        : scheme.copyWith(primary: const Color(0xFF1F5AA6)),
+    scaffoldBackgroundColor: dark
+        ? const Color(0xFF121416)
+        : const Color(0xFFF3F4F2),
+    fontFamily: 'DejaVu',
+  );
+}
+
 class ObwodApp extends StatelessWidget {
-  const ObwodApp(this.app, {super.key});
+  const ObwodApp(this.app, {super.key, this.checkUpdates = false});
   final AppData app;
+  final bool checkUpdates;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Obwód',
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1F5AA6))
-          .copyWith(primary: const Color(0xFF1F5AA6)),
-      scaffoldBackgroundColor: const Color(0xFFF3F4F2),
-      fontFamily: 'DejaVu',
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: app.theme,
+    builder: (_, mode, _) => MaterialApp(
+      title: 'Obwód',
+      debugShowCheckedModeBanner: false,
+      theme: obwodTheme(Brightness.light),
+      darkTheme: obwodTheme(Brightness.dark),
+      themeMode: mode,
+      home: Home(app, checkUpdates: checkUpdates),
     ),
-    home: Home(app),
   );
 }
 
 class Home extends StatefulWidget {
-  const Home(this.app, {super.key});
+  const Home(this.app, {super.key, this.checkUpdates = false});
   final AppData app;
+  final bool checkUpdates;
   @override
   State<Home> createState() => _HomeState();
 }
 
 class _HomeState extends State<Home> {
   int index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.checkUpdates && widget.app.settings.get('autoUpdate') != '0') {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => checkForUpdate(context, widget.app),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

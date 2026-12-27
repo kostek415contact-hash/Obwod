@@ -10,19 +10,13 @@ if gh release view "$tag" >/dev/null 2>&1; then
   exit 0
 fi
 
-rm -rf dist && mkdir dist
-suffix=""
+# pliki z poprzednich zadań leżą w dist/
 flags=""
-if [ -z "${KEYSTORE_B64:-}" ]; then
-  suffix="-TESTOWY"
-  flags="--prerelease"
-fi
-cp build/app/outputs/flutter-apk/app-release.apk "dist/obwod-$ver$suffix.apk"
-cp obwod-linux.tar.gz "dist/obwod-$ver-linux.tar.gz"
+for f in dist/*-TESTOWY.apk; do [ -e "$f" ] && flags="--prerelease"; done
 (cd dist && sha256sum obwod-* > SHA256SUMS)
 
 awk -v h="## $ver" '$0==h{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
-if [ -n "$suffix" ]; then
+if [ -n "$flags" ]; then
   printf '\n**APK testowe (bez stałego klucza): nie wpisuj w nim prawdziwych danych.** Zobacz README.\n' >> notes.md
 fi
 

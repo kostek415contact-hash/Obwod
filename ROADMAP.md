@@ -7,6 +7,11 @@
 - [x] wycena: robocizna i materiały osobno, rabat tylko na robociznę, VAT
 - [x] PDF wyceny (zapisana wycena zachowuje swoje ceny)
 
+## 0.1.3: wygoda
+- [x] tryb ciemny
+- [x] aktualizacje z GitHuba
+- [x] wersja na Windowsa
+
 ## 0.2: synchronizacja
 - [ ] serwer PocketBase na Proxmox i kopie zapasowe
 - [ ] logowanie, role i uprawnienia wymuszane na serwerze

@@ -5,13 +5,13 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: build-${{ github.ref }}
 
 jobs:
-  build:
+  android-linux:
     runs-on: ubuntu-latest
     env:
       KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -37,17 +37,58 @@ jobs:
           printf 'storeFile=obwod.p12\nstorePassword=%s\nkeyAlias=obwod\n' "$KEYSTORE_PASSWORD" > android/key.properties
       - run: flutter build apk --release
       - run: flutter build linux --release
-      - run: cp tools/install.sh assets/icon/obwod.svg build/linux/x64/release/bundle/ && tar -C build/linux/x64/release -czf obwod-linux.tar.gz bundle
+      - name: Pliki wydania
+        run: |
+          ver=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)
+          suffix=""
+          [ -n "$KEYSTORE_B64" ] || suffix="-TESTOWY"
+          mkdir dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/obwod-$ver$suffix.apk"
+          cp tools/install.sh assets/icon/obwod.svg build/linux/x64/release/bundle/
+          tar -C build/linux/x64/release -czf "dist/obwod-$ver-linux.tar.gz" bundle
       - uses: actions/upload-artifact@v4
         with:
-          name: obwod-android${{ env.KEYSTORE_B64 == '' && '-TESTOWE' || '' }}
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: android-linux
+          path: dist/
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter test
+      - run: flutter build windows --release
+      - name: Instalator
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path pubspec.yaml -Pattern '^version: *([0-9.]+)').Matches[0].Groups[1].Value
+          foreach ($dll in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') {
+            Copy-Item "$env:SystemRoot\System32\$dll" build\windows\x64\runner\Release\
+          }
+          choco install innosetup --no-progress -y
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$ver" tools\windows.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: obwod-linux
-          path: obwod-linux.tar.gz
-      - name: Wydanie (Releases)
-        if: github.ref == 'refs/heads/main'
-        env:
+          name: windows
+          path: dist/
+
+  release:
+    needs: [android-linux, windows]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
           GH_TOKEN: ${{ github.token }}
         run: sh tools/release.sh

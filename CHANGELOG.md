@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.1.3
+- tryb ciemny (Ustawienia: System, Jasny, Ciemny)
+- sprawdzanie i instalowanie aktualizacji z GitHuba
+- wersja na Windowsa
+
 ## 0.1.2
 - gotowe pliki programu w zakładce Releases
 - instrukcja w README
