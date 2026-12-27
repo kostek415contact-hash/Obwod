@@ -2,12 +2,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart' hide matches;
-import 'package:obwod/core/database.dart';
-import 'package:obwod/core/money.dart';
-import 'package:obwod/modules/clients/clients.dart';
-import 'package:obwod/modules/pricelist/pricelist.dart';
-import 'package:obwod/modules/quotes/quote_pdf.dart';
-import 'package:obwod/modules/quotes/quotes.dart';
+import 'package:obwod/core/data/database.dart';
+import 'package:obwod/core/util/money.dart';
+import 'package:obwod/modules/clients/data/clients.dart';
+import 'package:obwod/modules/pricelist/data/pricelist.dart';
+import 'package:obwod/modules/quotes/pdf/quote_pdf.dart';
+import 'package:obwod/modules/quotes/data/quotes.dart';
 
 QuoteLine line(ItemKind k, int price, [int qty = 1000]) => QuoteLine(
   kind: k,

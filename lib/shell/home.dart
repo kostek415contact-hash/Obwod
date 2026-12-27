@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../core/app.dart';
-import '../core/motion.dart';
-import '../core/theme.dart';
-import '../core/widgets.dart';
-import '../modules/account/account.dart';
-import '../modules/sync/auto_sync.dart';
-import '../modules/sync/sync_bar.dart';
-import '../modules/updates/update_dialog.dart';
-import 'modules.dart';
+import 'package:obwod/core/app.dart';
+import 'package:obwod/core/ui/motion.dart';
+import 'package:obwod/core/ui/theme.dart';
+import 'package:obwod/core/ui/widgets.dart';
+import 'package:obwod/modules/account/ui/account.dart';
+import 'package:obwod/modules/sync/data/auto_sync.dart';
+import 'package:obwod/modules/sync/ui/sync_bar.dart';
+import 'package:obwod/modules/updates/ui/update_dialog.dart';
+import 'package:obwod/shell/modules.dart';
 
 /// Rama programu: menu, wybrany moduł i synchronizacja w tle.
 class Home extends StatefulWidget {

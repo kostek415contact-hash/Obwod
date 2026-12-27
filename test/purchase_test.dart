@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
-import 'package:obwod/core/database.dart';
+import 'package:obwod/core/data/database.dart';
 import 'package:obwod/main.dart';
-import 'package:obwod/modules/pricelist/codes.dart';
-import 'package:obwod/modules/pricelist/pricelist.dart';
-import 'package:obwod/modules/purchases/purchase.dart';
-import 'package:obwod/modules/purchases/receipt_parser.dart';
-import 'package:obwod/modules/purchases/rows.dart';
-import 'package:obwod/modules/purchases/similar.dart';
+import 'package:obwod/modules/pricelist/data/codes.dart';
+import 'package:obwod/modules/pricelist/data/pricelist.dart';
+import 'package:obwod/modules/purchases/data/purchase.dart';
+import 'package:obwod/modules/purchases/data/receipt_parser.dart';
+import 'package:obwod/modules/purchases/data/rows.dart';
+import 'package:obwod/modules/purchases/data/similar.dart';
 
 import 'support/nav.dart';
 

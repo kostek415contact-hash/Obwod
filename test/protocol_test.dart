@@ -2,13 +2,13 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:obwod/core/database.dart';
-import 'package:obwod/modules/clients/clients.dart';
-import 'package:obwod/modules/protocols/protocol_files.dart';
-import 'package:obwod/modules/protocols/protocol_pdf.dart';
-import 'package:obwod/modules/protocols/protocols.dart';
-import 'package:obwod/modules/settings/settings.dart';
-import 'package:obwod/modules/sync/documents.dart';
+import 'package:obwod/core/data/database.dart';
+import 'package:obwod/modules/clients/data/clients.dart';
+import 'package:obwod/modules/protocols/data/protocol_files.dart';
+import 'package:obwod/modules/protocols/pdf/protocol_pdf.dart';
+import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/settings/data/settings.dart';
+import 'package:obwod/modules/sync/data/documents.dart';
 
 void main() {
   Verdict check(Circuit c, {String network = 'TN-S', bool strict = false}) =>

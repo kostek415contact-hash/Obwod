@@ -1,0 +1,356 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'package:obwod/core/util/dates.dart';
+import 'package:obwod/core/app.dart';
+import 'package:obwod/core/util/files.dart';
+import 'package:obwod/core/ui/widgets.dart';
+import 'package:obwod/modules/clients/ui/client_picker.dart';
+import 'package:obwod/modules/sync/data/presence.dart';
+import 'package:obwod/modules/protocols/ui/circuit_editor.dart';
+import 'package:obwod/modules/protocols/data/protocol_files.dart';
+import 'package:obwod/modules/protocols/pdf/protocol_pdf.dart';
+import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/ui/signature.dart';
+import 'package:obwod/modules/protocols/ui/protocol_imports.dart';
+import 'package:obwod/modules/protocols/ui/signature_tile.dart';
+import 'package:obwod/modules/protocols/ui/circuit_list.dart';
+import 'package:obwod/core/util/pdf_job.dart';
+import 'package:obwod/core/ui/progress_dialog.dart';
+
+/// Każda zmiana zapisuje się od razu.
+class ProtocolEditor extends StatefulWidget {
+  const ProtocolEditor(this.app, this.protocol, {super.key});
+  final AppData app;
+  final Protocol protocol;
+  @override
+  State<ProtocolEditor> createState() => _ProtocolEditorState();
+}
+
+class _ProtocolEditorState extends State<ProtocolEditor> {
+  late final presence = EditPresence(widget.app, 'protocol', p.id);
+
+  @override
+  void initState() {
+    super.initState();
+    presence.start();
+  }
+
+  @override
+  void dispose() {
+    presence.stop();
+    super.dispose();
+  }
+
+  Protocol get p => widget.protocol;
+
+  /// Odświeża pole daty po wybraniu jej przyciskiem.
+  int nextDatePicked = 0;
+
+  void change([VoidCallback? update]) {
+    setState(() => update?.call());
+    widget.app.protocols.save(p);
+  }
+
+  Widget field(
+    String label,
+    String value,
+    ValueChanged<String> set, {
+    int lines = 1,
+    Key? key,
+  }) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: TextFormField(
+      key: key,
+      initialValue: value,
+      minLines: 1,
+      maxLines: lines,
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
+      onChanged: (v) {
+        set(v.trim());
+        widget.app.protocols.save(p);
+      },
+    ),
+  );
+
+  Widget extra(String label, String key) =>
+      field(label, p.text(key), (v) => p.extra[key] = v, lines: 4);
+
+  Future<void> edit(Circuit circuit, {int? index}) async {
+    final result = await Navigator.push<Circuit>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CircuitEditor(p, circuit, presence: presence),
+      ),
+    );
+    if (result == null || !mounted) return;
+    change(() {
+      if (index == null) {
+        p.circuits.add(result);
+      } else {
+        p.circuits[index] = result;
+      }
+    });
+  }
+
+  /// Nowy obwód dziedziczy zabezpieczenia poprzedniego, bez wyników.
+  Circuit next() {
+    final last = p.circuits.lastOrNull;
+    return last == null
+        ? Circuit(amps: 16)
+        : Circuit(
+            room: last.room,
+            breaker: last.breaker,
+            pen: last.pen,
+            phases: last.phases,
+            rcdType: last.rcdType,
+            type: last.type,
+            amps: last.amps,
+            ia: last.ia,
+            testVoltage: last.testVoltage,
+            rcdMa: last.rcdMa,
+            selective: last.selective,
+          );
+  }
+
+  Future<void> pdf() async {
+    widget.app.protocols.save(p);
+    final bytes = await withProgress(context, 'Tworzę PDF…', (report) async {
+      final files = ProtocolFiles(widget.app.directory);
+      final job = protocolPdfJob(
+        protocol: p,
+        client: widget.app.clients.byId(p.clientId),
+        settings: {
+          for (final k in documentSettings) k: widget.app.settings.get(k),
+        },
+        logo: await files.logoBytes(),
+        attachments: await files.read(),
+        regular: await rootBundle.load('assets/fonts/DejaVuSans.ttf'),
+        bold: await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'),
+      );
+      return inBackground(job, report);
+    });
+    if (bytes == null) return;
+    if (!mounted) return;
+    final d = DateTime.fromMillisecondsSinceEpoch(p.createdAt);
+    await deliverFile(
+      context,
+      'protokol-${d.year}-${d.month}-${d.day}-${p.id.substring(0, 4)}.pdf',
+      bytes,
+      'application/pdf',
+    );
+  }
+
+  Future<void> sign() async {
+    final result = await Navigator.push<Signature>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SignatureScreen(
+          name: widget.app.clients.byId(p.clientId)?.name ?? '',
+          print: p.fingerprint,
+          administrator: [
+            widget.app.settings.get('company'),
+            widget.app.settings.get('address'),
+          ].where((s) => s.isNotEmpty).join(', '),
+          statement:
+              'Potwierdzam odbiór protokołu'
+              '${p.number.isEmpty ? '' : ' nr ${p.number}'}'
+              ' (obwodów: ${p.circuits.length}).',
+        ),
+      ),
+    );
+    if (result != null && mounted) change(() => p.signature = result.encode());
+  }
+
+  Future<void> chooseClient() async {
+    final choice = await pickClient(
+      context,
+      widget.app,
+      allowNone: p.clientId != null,
+    );
+    if (choice != null && mounted) {
+      change(() => p.clientId = choice.client?.id);
+    }
+  }
+
+  Future<void> remove() async {
+    if (!await confirm(context, 'Usunąć ten protokół?') || !mounted) return;
+    widget.app.protocols.delete(p.id);
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Protokół'),
+        actions: [
+          IconButton(
+            onPressed: pdf,
+            icon: const Icon(Icons.picture_as_pdf),
+            tooltip: 'PDF',
+          ),
+          IconButton(
+            onPressed: remove,
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Usuń protokół',
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => edit(next()),
+        icon: const Icon(Icons.add),
+        label: const Text('Obwód'),
+      ),
+      body: EditArea(
+        presence,
+        ListView(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 88),
+          children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.person_outline),
+              title: Text(
+                widget.app.clients.byId(p.clientId)?.name ?? 'Wybierz klienta',
+              ),
+              onTap: chooseClient,
+            ),
+            field('Numer protokołu', p.number, (v) => p.number = v),
+            field('Nazwa', p.title, (v) => p.title = v),
+            field('Adres obiektu', p.place, (v) => p.place = v),
+            field('Kto mierzył', p.inspector, (v) => p.inspector = v),
+            extra('Numery uprawnień wykonującego', 'inspectorCert'),
+            field(
+              'Kto sprawdził (dozór)',
+              p.supervisor,
+              (v) => p.supervisor = v,
+            ),
+            extra('Numery uprawnień sprawdzającego', 'supervisorCert'),
+            field('Przyrząd (producent i model)', p.meter, (v) => p.meter = v),
+            extra('Numer seryjny przyrządu', 'meterSerial'),
+            field('Pogoda', p.conditions, (v) => p.conditions = v),
+            field(
+              'Data następnego badania (dd.mm.rrrr)',
+              p.nextDate,
+              (v) => p.nextDate = v,
+              key: ValueKey(nextDatePicked),
+            ),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final (label, years) in [('za rok', 1), ('za 5 lat', 5)])
+                  ActionChip(
+                    label: Text(label),
+                    onPressed: () => change(() {
+                      final d = DateTime.fromMillisecondsSinceEpoch(
+                        p.createdAt,
+                      );
+                      p.nextDate = formatDay(
+                        DateTime(
+                          d.year + years,
+                          d.month,
+                          d.day,
+                        ).millisecondsSinceEpoch,
+                      );
+                      nextDatePicked++;
+                    }),
+                  ),
+              ],
+            ),
+            field('Uwagi do orzeczenia', p.notes, (v) => p.notes = v, lines: 6),
+            extra('Opis prac instalacyjnych', 'works'),
+            extra('Ograniczenia przy pomiarach', 'limitations'),
+            extra('Niezgodności z normami', 'deviations'),
+            field(
+              'Akty prawne i normy (po jednej w wierszu)',
+              p.norms,
+              (v) => p.norms = v,
+              lines: 12,
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final k in testKinds)
+                  ChoiceChip(
+                    label: Text('badanie $k'),
+                    selected: p.testKind == k,
+                    onSelected: (_) => change(() => p.testKind = k),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text('Instalacja'),
+                for (final k in installations)
+                  ChoiceChip(
+                    label: Text(k),
+                    selected: p.installation == k,
+                    onSelected: (_) => change(() => p.installation = k),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final n in networks)
+                  ChoiceChip(
+                    label: Text(n),
+                    selected: p.network == n,
+                    onSelected: (_) => change(() => p.network = n),
+                  ),
+              ],
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Poprawka 2/3 dla pętli zwarcia'),
+              subtitle: const Text('Surowsza ocena: przewody nagrzewają się'),
+              value: p.strict,
+              onChanged: (v) => change(() => p.strict = v),
+            ),
+            Text(
+              'Obwody: ${p.circuits.length}. Ocena: ${p.verdict.label}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () =>
+                    importFromBoard(context, widget.app, p, change),
+                icon: const Icon(Icons.electrical_services),
+                label: const Text('Wczytaj z rozdzielnicy'),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () =>
+                    importFromMeter(context, widget.app, p, change),
+                icon: const Icon(Icons.upload_file_outlined),
+                label: const Text('Import z MPI-520 (.val6)'),
+              ),
+            ),
+            CircuitList(
+              p,
+              onEdit: (c, i) => edit(c, index: i),
+              onRemove: (i) => change(() => p.circuits.removeAt(i)),
+            ),
+            const Divider(),
+            SignatureTile(
+              p,
+              onSign: sign,
+              onRemove: () => change(() => p.signature = ''),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,22 +1,22 @@
 import 'package:flutter/material.dart' show ValueNotifier;
 import 'package:sqlite3/sqlite3.dart';
 
-import '../modules/boards/boards.dart';
-import '../modules/clients/clients.dart';
-import '../modules/clients/visits.dart';
-import '../modules/databases/databases.dart';
-import '../modules/jobs/jobs.dart';
-import '../modules/payments/payments.dart';
-import '../modules/photos/photos.dart';
-import '../modules/pricelist/pricelist.dart';
-import '../modules/protocols/protocols.dart';
-import '../modules/quotes/quotes.dart';
-import '../modules/settings/settings.dart';
-import '../modules/shopping/shopping.dart';
-import '../modules/stock/stock.dart';
-import '../modules/sync/api.dart';
-import '../modules/sync/sync.dart';
-import 'theme.dart';
+import 'package:obwod/modules/boards/data/boards.dart';
+import 'package:obwod/modules/clients/data/clients.dart';
+import 'package:obwod/modules/clients/data/visits.dart';
+import 'package:obwod/modules/databases/data/databases.dart';
+import 'package:obwod/modules/jobs/data/jobs.dart';
+import 'package:obwod/modules/payments/data/payments.dart';
+import 'package:obwod/modules/photos/data/photos.dart';
+import 'package:obwod/modules/pricelist/data/pricelist.dart';
+import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/quotes/data/quotes.dart';
+import 'package:obwod/modules/settings/data/settings.dart';
+import 'package:obwod/modules/shopping/data/shopping.dart';
+import 'package:obwod/modules/stock/data/stock.dart';
+import 'package:obwod/modules/sync/data/api.dart';
+import 'package:obwod/modules/sync/data/sync.dart';
+import 'package:obwod/core/ui/theme.dart';
 
 class AppData {
   AppData(this.db, this.directory)

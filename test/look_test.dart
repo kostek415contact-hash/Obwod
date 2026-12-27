@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
-import 'package:obwod/core/database.dart';
-import 'package:obwod/core/theme.dart';
+import 'package:obwod/core/data/database.dart';
+import 'package:obwod/core/ui/theme.dart';
 import 'package:obwod/main.dart';
-import 'package:obwod/modules/clients/clients.dart';
-import 'package:obwod/modules/quotes/quotes.dart';
+import 'package:obwod/modules/clients/data/clients.dart';
+import 'package:obwod/modules/quotes/data/quotes.dart';
 
 import 'support/nav.dart';
 

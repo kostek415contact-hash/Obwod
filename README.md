@@ -126,5 +126,5 @@ GitHub buduje program po każdym wysłaniu zmian do `main`. Wydanie w Releases
 powstaje, gdy wersja w `pubspec.yaml` jest nowa. Przebieg widać w zakładce **Actions**.
 
 ## Kod
-`lib/core` to baza i wspólne elementy, `lib/modules/*` to moduły, `lib/shell` to menu i spis modułów (nowy moduł to jeden wpis w `lib/shell/modules.dart`). Testy: `flutter test`.
+`lib/core` to wspólne rzeczy (`data` baza, `ui` wygląd i elementy, `util` kwoty, daty, pliki), `lib/modules/<moduł>` to moduły podzielone na `data` (dane i logika), `ui` (ekrany) i `pdf` (dokumenty), a `lib/shell` to menu i spis modułów (nowy moduł to jeden wpis w `lib/shell/modules.dart`). Testy: `flutter test`.
 Czcionka DejaVu: licencja w `assets/fonts/LICENSE-DejaVu.txt`.

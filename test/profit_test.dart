@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
-import 'package:obwod/core/database.dart';
-import 'package:obwod/modules/payments/payments.dart';
-import 'package:obwod/modules/pricelist/pricelist.dart';
-import 'package:obwod/modules/protocols/signature.dart';
-import 'package:obwod/modules/quotes/profit.dart';
-import 'package:obwod/modules/quotes/quotes.dart';
-import 'package:obwod/modules/sync/documents.dart';
+import 'package:obwod/core/data/database.dart';
+import 'package:obwod/modules/payments/data/payments.dart';
+import 'package:obwod/modules/pricelist/data/pricelist.dart';
+import 'package:obwod/modules/protocols/ui/signature.dart';
+import 'package:obwod/modules/quotes/data/profit.dart';
+import 'package:obwod/modules/quotes/data/quotes.dart';
+import 'package:obwod/modules/sync/data/documents.dart';
 
 void main() {
   Quote quote() => Quote(

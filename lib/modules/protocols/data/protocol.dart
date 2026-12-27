@@ -1,0 +1,112 @@
+import 'package:obwod/core/data/database.dart';
+import 'package:obwod/modules/protocols/ui/signature.dart';
+import 'package:obwod/modules/protocols/data/circuit.dart';
+import 'package:obwod/modules/protocols/data/assessment.dart';
+
+const testKinds = ['okresowe', 'odbiorcze'];
+
+const installations = ['nowa', 'rozbudowa', 'modyfikacja', 'istniejąca'];
+
+/// Domyślny wykaz; w protokole można go zmienić.
+const defaultNorms =
+    'Ustawa z dnia 7 lipca 1994 r. Prawo budowlane\n'
+    'Ustawa z dnia 10 kwietnia 1997 r. Prawo energetyczne\n'
+    'Rozporządzenie MFiG z dnia 20 listopada 2026 r. w sprawie warunków technicznych budynków (Dz.U. 2026 poz. 1579)\n'
+    'Rozporządzenie Ministra Energii z dnia 28 sierpnia 2019 r. w sprawie bezpieczeństwa i higieny pracy przy urządzeniach energetycznych\n'
+    'Rozporządzenie Ministra Klimatu i Środowiska z dnia 1 lipca 2022 r. w sprawie stwierdzania posiadania kwalifikacji\n'
+    'PN-HD 60364-6:2016-07 Instalacje elektryczne niskiego napięcia. Sprawdzanie\n'
+    'PN-HD 60364-4-41:2017-09 Ochrona przed porażeniem elektrycznym\n'
+    'PN-HD 60364-5-54 Układy uziemiające i przewody ochronne\n'
+    'PN-EN 61557 Przyrządy do sprawdzania środków ochrony\n'
+    'PN-EN 60898-1 Wyłączniki nadprądowe\n'
+    'PN-EN 61008-1, PN-EN 61009-1 Wyłączniki różnicowoprądowe';
+
+/// Wykaz domyślny z wersji 0.6; nie przenosimy go do nowych protokołów.
+const previousDefaultNorms =
+    'PN-HD 60364-6:2016-07 Instalacje elektryczne niskiego napięcia. Sprawdzanie\n'
+    'PN-HD 60364-4-41:2017-09 Ochrona przed porażeniem elektrycznym\n'
+    'PN-HD 60364-5-54 Układy uziemiające i przewody ochronne\n'
+    'PN-EN 61557 Przyrządy do sprawdzania środków ochrony\n'
+    'PN-EN 60898-1 Wyłączniki nadprądowe\n'
+    'PN-EN 61008-1, PN-EN 61009-1 Wyłączniki różnicowoprądowe';
+
+/// Pola tekstowe protokołu trzymane pod własnymi nazwami.
+const protocolTexts = [
+  'inspectorCert',
+  'supervisorCert',
+  'meterSerial',
+  'works',
+  'limitations',
+  'deviations',
+];
+
+class Protocol {
+  Protocol({
+    String? id,
+    this.clientId,
+    this.title = '',
+    int? createdAt,
+    this.number = '',
+    this.testKind = 'okresowe',
+    this.nextDate = '',
+    this.conditions = '',
+    this.place = '',
+    this.network = 'TN-C-S',
+    this.u0 = 230,
+    this.strict = false,
+    this.inspector = '',
+    this.supervisor = '',
+    this.meter = '',
+    this.norms = defaultNorms,
+    this.notes = '',
+    this.installation = 'istniejąca',
+    this.signature = '',
+    Map<String, String>? extra,
+    List<Circuit>? circuits,
+  }) : id = id ?? newId(),
+       extra = extra ?? {},
+       createdAt = createdAt ?? now(),
+       circuits = circuits ?? [];
+
+  final String id;
+  String? clientId;
+  String title, place, network, inspector, supervisor, meter, notes, norms;
+  String number, testKind, nextDate, conditions, installation;
+
+  /// Zakodowany podpis klienta, pusty gdy nie ma.
+  String signature;
+
+  /// Odcisk tego, co klient podpisuje.
+  String get fingerprint => Signature.fingerprint({
+    'client': clientId,
+    'title': title,
+    'number': number,
+    'place': place,
+    'testKind': testKind,
+    'network': network,
+    'u0': u0,
+    'strict': strict,
+    'notes': notes,
+    'nextDate': nextDate,
+    'circuits': [for (final c in circuits) c.toJson()],
+  });
+
+  /// Podpis, o ile protokół nie zmienił się od jego złożenia.
+  Signature? get signed {
+    final s = Signature.decode(signature);
+    return s?.print == fingerprint ? s : null;
+  }
+
+  /// Wartości pól z [protocolTexts].
+  final Map<String, String> extra;
+  String text(String key) => extra[key] ?? '';
+  int createdAt;
+  double u0;
+  bool strict;
+  final List<Circuit> circuits;
+
+  Assessment assessCircuit(Circuit c) =>
+      assess(c, network: network, u0: u0, strict: strict);
+
+  Verdict get verdict => combine(circuits.map((c) => assessCircuit(c).verdict));
+}

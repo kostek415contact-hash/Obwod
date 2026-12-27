@@ -1,0 +1,369 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'package:obwod/modules/protocols/data/protocol_files.dart';
+import 'package:obwod/core/app.dart';
+import 'package:obwod/core/util/files.dart';
+import 'package:obwod/core/util/money.dart';
+import 'package:obwod/core/ui/basics.dart';
+import 'package:obwod/core/ui/widgets.dart';
+import 'package:obwod/modules/clients/ui/client_picker.dart';
+import 'package:obwod/modules/clients/ui/contact.dart';
+import 'package:obwod/modules/payments/ui/payments_section.dart';
+import 'package:obwod/modules/photos/ui/photos_screen.dart';
+import 'package:obwod/modules/pricelist/ui/catalog_sheet.dart';
+import 'package:obwod/modules/pricelist/data/codes.dart';
+import 'package:obwod/modules/pricelist/data/pricelist.dart';
+import 'package:obwod/modules/scanner/ui/scanner.dart';
+import 'package:obwod/modules/sync/data/presence.dart';
+import 'package:obwod/modules/quotes/ui/profit_section.dart';
+import 'package:obwod/modules/quotes/pdf/quote_pdf.dart';
+import 'package:obwod/modules/quotes/ui/quote_signature.dart';
+import 'package:obwod/modules/quotes/data/quotes.dart';
+import 'package:obwod/modules/quotes/ui/quote_line_card.dart';
+import 'package:obwod/modules/quotes/ui/discount_bar.dart';
+import 'package:obwod/modules/quotes/ui/quote_totals.dart';
+import 'package:obwod/core/util/pdf_job.dart';
+import 'package:obwod/core/ui/progress_dialog.dart';
+
+/// Wycena zapisuje się sama po każdej zmianie.
+class QuoteEditor extends StatefulWidget {
+  const QuoteEditor(this.app, this.quote, {super.key});
+  final AppData app;
+  final Quote quote;
+  @override
+  State<QuoteEditor> createState() => _QuoteEditorState();
+}
+
+class _QuoteEditorState extends State<QuoteEditor> {
+  Quote get q => widget.quote;
+  late final presence = EditPresence(widget.app, 'quote', q.id);
+
+  @override
+  void initState() {
+    super.initState();
+    // nowa wycena pracownika jest szkicem i nie ma rabatu
+    if (isWorker && !widget.app.quotes.all().any((x) => x.id == q.id)) {
+      q.draft = true;
+    }
+    presence.start();
+  }
+
+  @override
+  void dispose() {
+    presence.stop();
+    super.dispose();
+  }
+
+  bool get isWorker => widget.app.sync.isWorker;
+
+  /// Zatwierdzonej wyceny pracownik już nie zmieni.
+  bool get locked => isWorker && !q.draft;
+
+  void change(VoidCallback f) {
+    if (locked) return;
+    setState(f);
+    widget.app.quotes.save(q);
+  }
+
+  Future<void> chooseClient() async {
+    final choice = await pickClient(
+      context,
+      widget.app,
+      allowNone: q.clientId != null,
+    );
+    if (choice != null && mounted) {
+      change(() => q.clientId = choice.client?.id);
+    }
+  }
+
+  /// Ta sama pozycja w tej samej cenie to jeden wiersz wyceny.
+  Iterable<QuoteLine> _same(PriceItem i) => q.lines.where(
+    (l) =>
+        l.kind == i.kind &&
+        l.name == i.name &&
+        l.price == i.price &&
+        l.unit == i.unit,
+  );
+
+  void _addItem(PriceItem i, int count) => change(() {
+    final found = _same(i);
+    if (found.isEmpty) {
+      q.lines.add(QuoteLine.fromItem(i)..qty = count * 1000);
+    } else {
+      found.first.qty += count * 1000;
+    }
+  });
+
+  Future<void> addItems() => pickFromPriceList(
+    context,
+    items: widget.app.prices.all(),
+    byKind: true,
+    emptyText: 'Cennik jest pusty. Dodaj pozycje w zakładce Cennik.',
+    subtitle: (i) => '${i.kind.label} · ${formatMoney(i.price)} / ${i.unit}',
+    quantity: (i) => _same(i).fold(0, (s, l) => s + l.qty),
+    add: _addItem,
+    remove: (i) => change(() {
+      final line = _same(i).first;
+      if (line.qty <= 1000) {
+        q.lines.remove(line);
+      } else {
+        line.qty -= 1000;
+      }
+    }),
+    doneLabel: () => 'Gotowe (pozycji: ${q.lines.length})',
+  );
+
+  Future<void> editQty(QuoteLine l) async {
+    final v = await askFields(
+      context,
+      l.name,
+      {'Ilość (${l.unit})': formatQty(l.qty)},
+      validate: (v) =>
+          (parseQty(v[0]) ?? 0) > 0 ? null : 'Podaj ilość większą od zera.',
+    );
+    if (v != null && mounted) change(() => l.qty = parseQty(v[0])!);
+  }
+
+  void reserve() {
+    final r = widget.app.stock.reserveQuote(q, widget.app.prices.all());
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          [
+            'Zarezerwowane pozycje: ${r.done}',
+            if (r.unknown.isNotEmpty) 'brak w cenniku: ${r.unknown.join(', ')}',
+          ].join(', '),
+        ),
+      ),
+    );
+  }
+
+  Future<void> pdf() async {
+    final bytes = await withProgress(context, 'Tworzę PDF…', (report) async {
+      final job = quotePdfJob(
+        quote: q,
+        client: widget.app.clients.byId(q.clientId),
+        settings: {
+          for (final k in documentSettings) k: widget.app.settings.get(k),
+        },
+        logo: await ProtocolFiles(widget.app.directory).logoBytes(),
+        regular: await rootBundle.load('assets/fonts/DejaVuSans.ttf'),
+        bold: await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'),
+      );
+      return inBackground(job, report);
+    });
+    if (bytes == null) return;
+    if (!mounted) return;
+    final d = DateTime.fromMillisecondsSinceEpoch(q.createdAt);
+    await deliverFile(
+      context,
+      'Wycena-${d.year}-${d.month}-${d.day}-${q.id.substring(0, 6)}.pdf',
+      bytes,
+      'application/pdf',
+    );
+  }
+
+  Future<void> remove() async {
+    if (!await confirm(context, 'Usunąć tę wycenę?') || !mounted) return;
+    widget.app.quotes.delete(q.id);
+    Navigator.pop(context);
+  }
+
+  /// Kod z kartonu dodaje całe opakowanie.
+  Future<void> scanItem() async {
+    final code = await scanCode(context);
+    if (code == null || !mounted) return;
+    final found = findCode(widget.app.prices.all(), code);
+    if (found == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Nie ma w cenniku kodu $code.')));
+      return;
+    }
+    _addItem(found.item, found.pack);
+  }
+
+  /// Przy blokadzie listę nadal można przewijać.
+  List<Widget> _lockable(List<Widget> children) =>
+      locked ? [for (final c in children) IgnorePointer(child: c)] : children;
+
+  /// Lewa kolumna na komputerze, góra ekranu na telefonie.
+  List<Widget> content() {
+    final client = widget.app.clients.byId(q.clientId);
+    return [
+      if (q.draft)
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.hourglass_top),
+            title: const Text('Szkic do zatwierdzenia'),
+            trailing: isWorker
+                ? null
+                : FilledButton(
+                    onPressed: () => change(() => q.draft = false),
+                    child: const Text('Zatwierdź'),
+                  ),
+          ),
+        )
+      else if (locked)
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.lock_outline),
+            title: Text('Zatwierdzona, tylko do odczytu'),
+          ),
+        ),
+      Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          ActionChip(
+            avatar: const Icon(Icons.person_outline),
+            label: Text(client?.name ?? 'Wybierz klienta'),
+            onPressed: chooseClient,
+          ),
+          if (client != null)
+            ActionChip(
+              avatar: const Icon(Icons.photo_camera_outlined),
+              label: const Text('Zdjęcia'),
+              onPressed: () => openPhotos(context, widget.app, client),
+            ),
+        ],
+      ),
+      if (client != null) ContactButtons(client),
+      const SizedBox(height: 8),
+      TextFormField(
+        initialValue: q.title,
+        decoration: const InputDecoration(labelText: 'Nazwa / adres zlecenia'),
+        onChanged: (v) => change(() => q.title = v),
+      ),
+      for (final k in ItemKind.values)
+        if (q.lines.any((l) => l.kind == k)) ...[
+          SectionLabel(k.label, value: formatMoney(q.sum(k))),
+          for (final l in q.lines.where((l) => l.kind == k))
+            QuoteLineCard(
+              l,
+              onRemove: () => change(() => q.lines.remove(l)),
+              onStep: (by) => change(() => l.qty += by),
+              onQty: () => editQty(l),
+            ),
+        ],
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: addItems,
+        icon: const Icon(Icons.add),
+        label: const Text('Dodaj z cennika'),
+      ),
+      if (q.lines.any((l) => l.kind == ItemKind.material)) ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () {
+            final n = widget.app.shopping.addQuote(q);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Na liście zakupów, pozycji: $n')),
+            );
+          },
+          icon: const Icon(Icons.shopping_cart_outlined),
+          label: const Text('Materiały na listę zakupów'),
+        ),
+        if (q.clientId != null) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: reserve,
+            icon: const Icon(Icons.warehouse_outlined),
+            label: const Text('Zarezerwuj w magazynie'),
+          ),
+        ],
+      ],
+    ];
+  }
+
+  /// Rozliczenie: prawa kolumna na komputerze.
+  List<Widget> summary() => [
+    if (!isWorker) ...[
+      DiscountBar(q, change: change),
+      const SizedBox(height: 8),
+    ],
+    Wrap(
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        const Text('VAT'),
+        for (final v in [8, 23])
+          ChoiceChip(
+            label: Text('$v%'),
+            selected: q.vat == v,
+            onSelected: (_) => change(() => q.vat = v),
+          ),
+      ],
+    ),
+    // pracownik nie podpisuje z klientem szkicu ani zmian
+    if (!isWorker) ...[
+      const SizedBox(height: 8),
+      QuoteSignature(
+        widget.app,
+        q,
+        onChanged: (v) {
+          if (mounted) change(() => q.signature = v);
+        },
+      ),
+    ],
+    if (seesMoney(widget.app)) ...[
+      const SizedBox(height: 16),
+      PaymentsSection(widget.app, q),
+      const SizedBox(height: 16),
+      ProfitSection(widget.app, q),
+    ],
+  ];
+
+  Widget column(List<Widget> children) => ListView(
+    padding: const EdgeInsets.all(12),
+    children: _lockable(children),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Wycena'),
+        actions: [
+          if (!locked)
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Usuń wycenę',
+              onPressed: remove,
+            ),
+        ],
+      ),
+      body: Narrow(
+        width: wide ? 1200 : 760,
+        child: EditArea(
+          presence,
+          wide
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 3, child: column(content())),
+                    Expanded(flex: 2, child: column(summary())),
+                  ],
+                )
+              : column([
+                  ...content(),
+                  const SizedBox(height: 16),
+                  ...summary(),
+                ]),
+        ),
+      ),
+      bottomNavigationBar: ActionBar(header: QuoteTotals(q), [
+        if (!locked) BarAction('+ Dodaj', addItems, accent: true),
+        if (!locked && canScan) BarAction('Skanuj', scanItem),
+        // szkic pracownika nie trafia do klienta
+        BarAction(
+          'PDF',
+          q.lines.isEmpty || (isWorker && q.draft) ? null : pdf,
+          accent: locked,
+        ),
+      ]),
+    );
+  }
+}

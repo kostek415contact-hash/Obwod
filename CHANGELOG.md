@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.25.0
+- tworzenie PDF (protokół i wycena) pokazuje postęp w procentach, a program nie staje w tym czasie
+- PDF protokołu powstaje szybciej (jedno rysowanie zamiast dwóch)
+- wycena: kwoty (suma na dole i koszty zlecenia) wyrównane do prawej, koszt bez opisu ma nazwę „Koszt”
+- porządki w kodzie: każdy moduł ma foldery data / ui / pdf, duże pliki podzielone na mniejsze
+
 ## 0.24.0
 - dużo szybsze czytanie bazy: indeksy, pamięć odczytów, zapis w trybie WAL
 - synchronizacja nie przelicza wszystkiego, gdy nic się nie zmieniło

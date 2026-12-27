@@ -1,0 +1,243 @@
+import 'package:obwod/core/data/cache.dart';
+
+import 'dart:convert';
+
+import 'package:sqlite3/sqlite3.dart';
+
+import 'package:obwod/core/data/database.dart';
+import 'package:obwod/modules/boards/data/boards.dart';
+import 'package:obwod/modules/photos/data/photos.dart';
+import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/settings/data/settings.dart';
+
+/// Rekord w postaci wysyłanej na serwer. Wycena zawiera swoje pozycje,
+/// dzięki czemu zmienia się zawsze w całości.
+class Doc {
+  Doc(this.data, {this.deleted = false});
+  final Map<String, dynamic> data;
+  final bool deleted;
+
+  /// Zapis niezależny od kolejności kluczy, do porównań.
+  late final String canonical = deleted ? 'deleted' : jsonEncode(_sorted(data));
+
+  static Object? _sorted(Object? v) => switch (v) {
+    Map() => {
+      for (final k in v.keys.cast<String>().toList()..sort()) k: _sorted(v[k]),
+    },
+    List() => v.map(_sorted).toList(),
+    _ => v,
+  };
+
+  bool same(Doc? other) => other != null && other.canonical == canonical;
+}
+
+const kinds = [
+  'client',
+  'item',
+  'quote',
+  'protocol',
+  'shopping',
+  'visit',
+  'board',
+  'photo',
+  'company',
+  'payment',
+  'job',
+  'stock',
+];
+
+const _columns = {
+  'client': ('clients', ['name', 'phone', 'address']),
+  'item': (
+    'items',
+    ['kind', 'name', 'unit', 'price', 'buy_price', 'code', 'min_qty'],
+  ),
+  'quote': (
+    'quotes',
+    [
+      'client_id',
+      'title',
+      'created_at',
+      'vat',
+      'discount_percent',
+      'discount_amount',
+      'draft',
+      'signature',
+    ],
+  ),
+  'job': (
+    'jobs',
+    ['client_id', 'title', 'day', 'time', 'worker', 'note', 'done'],
+  ),
+  'protocol': ('protocols', ['client_id', 'title', 'created_at', 'data']),
+  'visit': ('visits', ['client_id', 'day', 'text']),
+  'board': ('boards', ['client_id', 'name', 'created_at', 'data']),
+  'stock': (
+    'stock_moves',
+    ['item_id', 'name', 'unit', 'kind', 'qty', 'client_id', 'note', 'day'],
+  ),
+  'payment': ('payments', ['quote_id', 'day', 'amount', 'note', 'cost']),
+  'shopping': (
+    'shopping',
+    ['client_id', 'name', 'unit', 'qty', 'done', 'done_at', 'archived'],
+  ),
+};
+const _photo = ('photos', ['client_id', 'room', 'note', 'ext', 'created_at']);
+const _optional = {
+  'done_at',
+  'archived',
+  'draft',
+  'min_qty',
+  'signature',
+  'cost',
+};
+const _line = ['id', 'kind', 'name', 'unit', 'price', 'qty', 'buy_price'];
+
+/// Wszystkie lokalne rekordy danego rodzaju, także usunięte.
+Map<String, Doc> readDocs(Database db, String kind) =>
+    memo(db, 'docs:$kind', () => _readDocs(db, kind));
+
+Map<String, Doc> _readDocs(Database db, String kind) {
+  if (kind == 'company') {
+    return {
+      for (final r in db.select('SELECT key,value FROM settings'))
+        if (SettingsRepo.fields.containsKey(r['key']))
+          r['key'] as String: Doc({'value': r['value']}),
+    };
+  }
+  final (table, columns) = kind == 'photo' ? _photo : _columns[kind]!;
+  final lines = kind == 'quote'
+      ? groupedRows(
+          db,
+          'SELECT * FROM quote_lines WHERE deleted=0 ORDER BY position',
+          'quote_id',
+        )
+      : const <String, List<Row>>{};
+  return {
+    for (final r in db.select('SELECT * FROM $table'))
+      r['id'] as String: Doc({
+        for (final c in columns)
+          // puste pola dodane później nie mogą udawać zmiany
+          if (r[c] != null || !_optional.contains(c)) c: r[c],
+        if (kind == 'quote')
+          'lines': [
+            for (final l in lines[r['id']] ?? const <Row>[])
+              {
+                for (final c in _line)
+                  if (l[c] != null || c != 'buy_price') c: l[c],
+              },
+          ],
+      }, deleted: r['deleted'] == 1),
+  };
+}
+
+/// Zapisuje rekord z serwera. Dane o złym kształcie rzucają wyjątek.
+void writeDoc(Database db, String kind, String id, Doc doc) {
+  final d = doc.data;
+  if (kind == 'company') {
+    if (!SettingsRepo.fields.containsKey(id)) return;
+    SettingsRepo(db).set(id, doc.deleted ? '' : d['value'] as String);
+    return;
+  }
+  final (table, columns) = kind == 'photo' ? _photo : _columns[kind]!;
+  if (doc.deleted) {
+    db.execute('UPDATE $table SET deleted=1, updated_at=? WHERE id=?', [
+      now(),
+      id,
+    ]);
+    return;
+  }
+  // sprawdzenie typów przed zapisem
+  if (kind == 'photo' && !safePhoto(id, d['ext'] as String)) {
+    throw const FormatException('photo');
+  }
+  if (kind == 'item') {
+    (d['name'] as String, d['price'] as int, d['min_qty'] as int?);
+    if (!['labor', 'material'].contains(d['kind'])) {
+      throw const FormatException('item');
+    }
+  }
+  if (kind == 'shopping') {
+    (d['done_at'] as int?, d['archived'] as int?);
+    (
+      d['name'] as String,
+      d['unit'] as String,
+      d['qty'] as int,
+      d['done'] as int,
+    );
+  }
+  if (kind == 'visit') {
+    (d['client_id'] as String, d['day'] as int, d['text'] as String);
+  }
+  if (kind == 'job') {
+    (
+      d['client_id'] as String?,
+      d['title'] as String,
+      d['day'] as int,
+      d['time'] as String,
+      d['worker'] as String,
+      d['note'] as String,
+      d['done'] as int,
+    );
+  }
+  if (kind == 'quote') (d['draft'] as int?, d['signature'] as String?);
+  if (kind == 'stock') {
+    (
+      d['item_id'] as String,
+      d['name'] as String,
+      d['unit'] as String,
+      d['qty'] as int,
+      d['client_id'] as String?,
+      d['note'] as String,
+      d['day'] as int,
+    );
+    if (!['receive', 'issue', 'reserve'].contains(d['kind'])) {
+      throw const FormatException('stock');
+    }
+  }
+  if (kind == 'payment') {
+    (
+      d['quote_id'] as String,
+      d['day'] as int,
+      d['amount'] as int,
+      d['note'] as String,
+      d['cost'] as int?,
+    );
+  }
+  if (kind == 'board') {
+    final data = jsonDecode(d['data'] as String) as Map<String, dynamic>;
+    (data['rows'] as num, d['client_id'] as String, d['name'] as String);
+    for (final x in data['devices'] as List) {
+      Device.fromJson(x as Map<String, dynamic>);
+    }
+    (d['created_at'] as int,);
+  }
+  if (kind == 'protocol') {
+    // uszkodzony zapis obwodów nie może wejść do bazy
+    final data = jsonDecode(d['data'] as String) as Map<String, dynamic>;
+    for (final c in data['circuits'] as List) {
+      Circuit.fromJson(c as Map<String, dynamic>);
+    }
+    (d['title'] as String, d['created_at'] as int);
+  }
+  db.execute(
+    'INSERT OR REPLACE INTO $table(id,${columns.join(',')},updated_at,deleted) '
+    'VALUES(?,${'?,' * columns.length}?,0)',
+    [id, for (final c in columns) d[c], now()],
+  );
+  if (kind == 'quote') {
+    db.execute('DELETE FROM quote_lines WHERE quote_id=?', [id]);
+    final lines = (d['lines'] as List).cast<Map<String, dynamic>>();
+    for (var i = 0; i < lines.length; i++) {
+      final l = lines[i];
+      if (!['labor', 'material'].contains(l['kind'])) {
+        throw const FormatException('line');
+      }
+      db.execute(
+        'INSERT OR REPLACE INTO quote_lines(${_line.join(',')},quote_id,position,updated_at,deleted) '
+        'VALUES(?,?,?,?,?,?,?,?,?,?,0)',
+        [for (final c in _line) l[c], id, i, now()],
+      );
+    }
+  }
+}

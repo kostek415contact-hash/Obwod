@@ -3,22 +3,22 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
-import 'package:obwod/core/database.dart';
-import 'package:obwod/modules/boards/boards.dart';
-import 'package:obwod/modules/clients/clients.dart';
-import 'package:obwod/modules/clients/visits.dart';
-import 'package:obwod/modules/jobs/jobs.dart';
-import 'package:obwod/modules/payments/payments.dart';
-import 'package:obwod/modules/stock/stock.dart';
-import 'package:obwod/modules/pricelist/pricelist.dart';
-import 'package:obwod/modules/quotes/quotes.dart';
-import 'package:obwod/modules/shopping/shopping.dart';
-import 'package:obwod/modules/protocols/protocols.dart';
-import 'package:obwod/modules/sync/api.dart';
-import 'package:obwod/modules/sync/auto_sync.dart';
-import 'package:obwod/modules/sync/presence.dart';
-import 'package:obwod/modules/sync/sync.dart';
-import 'package:obwod/modules/users/users.dart';
+import 'package:obwod/core/data/database.dart';
+import 'package:obwod/modules/boards/data/boards.dart';
+import 'package:obwod/modules/clients/data/clients.dart';
+import 'package:obwod/modules/clients/data/visits.dart';
+import 'package:obwod/modules/jobs/data/jobs.dart';
+import 'package:obwod/modules/payments/data/payments.dart';
+import 'package:obwod/modules/stock/data/stock.dart';
+import 'package:obwod/modules/pricelist/data/pricelist.dart';
+import 'package:obwod/modules/quotes/data/quotes.dart';
+import 'package:obwod/modules/shopping/data/shopping.dart';
+import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/sync/data/api.dart';
+import 'package:obwod/modules/sync/data/auto_sync.dart';
+import 'package:obwod/modules/sync/data/presence.dart';
+import 'package:obwod/modules/sync/data/sync.dart';
+import 'package:obwod/modules/users/data/users.dart';
 
 import 'support/fake_server.dart';
 

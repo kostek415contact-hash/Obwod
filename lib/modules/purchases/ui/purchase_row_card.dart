@@ -1,0 +1,87 @@
+import 'package:flutter/material.dart';
+import 'package:obwod/core/util/money.dart';
+import 'package:obwod/modules/scanner/ui/scanner.dart';
+import 'package:obwod/modules/stock/data/stock.dart';
+import 'package:obwod/modules/purchases/data/purchase.dart';
+
+/// Jedna pozycja z paragonu i to, z czym w cenniku ją dopasowano.
+class PurchaseRowCard extends StatelessWidget {
+  const PurchaseRowCard(
+    this.row,
+    this.levels, {
+    required this.onChoose,
+    required this.onEdit,
+    required this.onScan,
+    required this.onRemove,
+    super.key,
+  });
+  final PurchaseRow row;
+  final Map<String, Level> levels;
+  final VoidCallback onChoose, onEdit, onScan, onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final line = row.line;
+    final item = row.item;
+    final level = item == null ? null : levels[item.id] ?? Level();
+    final status = item != null
+        ? '${level!.stock > 0 ? 'Jest w magazynie' : 'W cenniku, brak na stanie'}: '
+              '${item.name} (${formatQty(level.stock)} ${item.unit})'
+        : row.create
+        ? 'Nowy materiał'
+        : 'Są podobne pozycje, wybierz';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(line.name, style: theme.textTheme.titleSmall),
+            Text(
+              '${formatQty(line.qty)} ${line.unit} × '
+              '${formatMoney(line.price)}'
+              '${line.discount > 0 ? ' − rabat ${formatMoney(line.discount)}' : ''}'
+              ' = '
+              '${formatMoney(line.total ?? line.computed)}',
+            ),
+            if (!line.consistent)
+              Text(
+                'Sprawdź: ilość × cena to ${formatMoney(line.computed)}',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            Text(
+              status,
+              style: TextStyle(
+                color: row.decided
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.error,
+              ),
+            ),
+            if (item != null && item.unit != line.unit)
+              Text(
+                'W cenniku jednostka to ${item.unit}',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            for (final c in row.codes)
+              Text('Kod: ${c.code}${c.pack > 1 ? ' (po ${c.pack})' : ''}'),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton(onPressed: onChoose, child: const Text('Wybierz')),
+                TextButton(onPressed: onEdit, child: const Text('Popraw')),
+                if (canScan)
+                  TextButton.icon(
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: const Text('Kod'),
+                    onPressed: onScan,
+                  ),
+                TextButton(onPressed: onRemove, child: const Text('Usuń')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

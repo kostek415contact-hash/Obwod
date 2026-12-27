@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:obwod/modules/updates/updater.dart';
+import 'package:obwod/modules/updates/data/updater.dart';
 
 // osobny plik: testWidgets podmienia klienta HTTP na atrapę
 void main() {

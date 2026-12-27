@@ -1,0 +1,200 @@
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+
+import 'package:obwod/core/app.dart';
+import 'package:obwod/core/ui/theme.dart';
+import 'package:obwod/core/ui/basics.dart';
+import 'package:obwod/core/ui/widgets.dart';
+import 'package:obwod/modules/protocols/data/protocol_files.dart';
+
+const _images = XTypeGroup(
+  label: 'Zdjęcia',
+  extensions: ['jpg', 'jpeg', 'png'],
+  mimeTypes: ['image/jpeg', 'image/png'],
+);
+
+/// Osoby na protokole, logo i załączniki.
+class ProtocolDataScreen extends StatefulWidget {
+  const ProtocolDataScreen(this.app, {super.key});
+  final AppData app;
+  @override
+  State<ProtocolDataScreen> createState() => _ProtocolDataScreenState();
+}
+
+class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
+  late final files = ProtocolFiles(widget.app.directory);
+
+  Future<void> run(Future<void> Function() action) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await action();
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e is FormatException ? e.message : 'Nie udało się: $e'),
+        ),
+      );
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> pick(Future<void> Function(List<int>) save) => run(() async {
+    final picked = await openFile(acceptedTypeGroups: [_images]);
+    if (picked != null) await save(await picked.readAsBytes());
+  });
+
+  Widget card(String title, List<Widget> children) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 10),
+          ...children,
+        ],
+      ),
+    ),
+  );
+
+  Widget setting(String key, String label) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: TextFormField(
+      key: ValueKey(key),
+      initialValue: widget.app.settings.get(key),
+      decoration: InputDecoration(labelText: label),
+      onChanged: (v) => widget.app.settings.set(key, v.trim()),
+    ),
+  );
+
+  /// [role] to `inspector` (E) albo `supervisor` (D).
+  Widget person(String title, String role, String letter) {
+    final scan = files.scan(letter);
+    return card(title, [
+      setting('proto.$role', 'Imię i nazwisko ($letter)'),
+      setting('proto.${role}Cert', 'Numer świadectwa $letter'),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () => pick((b) => files.setScan(letter, b)),
+              icon: Icon(scan.existsSync() ? Icons.check : Icons.attach_file),
+              label: Text(
+                scan.existsSync() ? 'Zmień skan' : 'Dodaj skan świadectwa',
+              ),
+            ),
+          ),
+          if (scan.existsSync())
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Usuń skan $letter',
+              onPressed: () async {
+                if (await confirm(context, 'Usunąć skan świadectwa $letter?')) {
+                  await run(() => scan.delete());
+                }
+              },
+            ),
+        ],
+      ),
+    ]);
+  }
+
+  Widget logo() => card('Logo', [
+    const Text('Na PDF protokołu i wyceny.'),
+    const SizedBox(height: 8),
+    if (files.logo.existsSync())
+      SizedBox(
+        height: 120,
+        child: Image.memory(
+          files.logo.readAsBytesSync(),
+          errorBuilder: (_, _, _) => const Center(child: Text('logo')),
+        ),
+      ),
+    const SizedBox(height: 8),
+    OutlinedButton.icon(
+      onPressed: () => pick(files.setLogo),
+      icon: const Icon(Icons.image_outlined),
+      label: Text(files.logo.existsSync() ? 'Zmień logo' : 'Dodaj logo'),
+    ),
+    if (files.logo.existsSync())
+      TextButton(
+        onPressed: () async {
+          if (await confirm(context, 'Usunąć logo?')) {
+            await run(() => files.logo.delete());
+          }
+        },
+        child: const Text('Usuń logo'),
+      ),
+  ]);
+
+  Widget attachments() => card('Załączniki', [
+    const Text('Dołączane na końcu protokołu, np. świadectwo wzorcowania.'),
+    for (final f in files.list())
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(p.basename(f.path)),
+        trailing: IconButton(
+          icon: const Icon(Icons.delete_outline),
+          tooltip: 'Usuń załącznik',
+          onPressed: () async {
+            if (await confirm(context, 'Usunąć ${p.basename(f.path)}?')) {
+              await run(() => f.delete());
+            }
+          },
+        ),
+      ),
+    const SizedBox(height: 8),
+    OutlinedButton.icon(
+      onPressed: () => run(() async {
+        for (final f in await openFiles(acceptedTypeGroups: [_images])) {
+          await files.add(f.name, await f.readAsBytes());
+        }
+      }),
+      icon: const Icon(Icons.add),
+      label: const Text('Dodaj załącznik'),
+    ),
+  ]);
+
+  @override
+  Widget build(BuildContext context) {
+    final people = [
+      person('Wykonujący pomiary (E)', 'inspector', 'E'),
+      person('Sprawdzający (D)', 'supervisor', 'D'),
+      Padding(
+        padding: const EdgeInsets.all(4),
+        child: Text(
+          'Osoby wpisują się do nowych protokołów. Te dane i pliki zostają na '
+          'tym urządzeniu: nie są synchronizowane ani dołączane do kopii '
+          'bazy.',
+          style: TextStyle(color: Palette.of(context).muted),
+        ),
+      ),
+    ];
+    final other = [logo(), attachments()];
+    return Scaffold(
+      appBar: AppBar(title: const Text('Dane do protokołów')),
+      body: LayoutBuilder(
+        builder: (context, size) => SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: size.maxWidth < 760
+              ? Narrow(
+                  width: 560,
+                  child: Column(children: [...people, ...other]),
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: Column(children: people)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(children: other)),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}

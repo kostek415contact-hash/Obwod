@@ -1,0 +1,152 @@
+import 'package:obwod/core/data/database.dart';
+
+/// Wartość wpisana z klawiatury: przecinek lub kropka, puste = brak.
+double? parseNumber(String text) {
+  final v = double.tryParse(text.trim().replaceAll(',', '.'));
+  return v == null || !v.isFinite || v < 0 ? null : v;
+}
+
+String formatNumber(double? v, [int digits = 2]) {
+  if (v == null) return '';
+  var s = v.toStringAsFixed(digits);
+  if (s.contains('.')) s = s.replaceFirst(RegExp(r'\.?0+$'), '');
+  return s.replaceAll('.', ',');
+}
+
+/// Krotność prądu znamionowego dająca zadziałanie wyzwalacza zwarciowego.
+const tripFactors = {'B': 5, 'C': 10, 'D': 20};
+
+const networks = ['TN-S', 'TN-C-S', 'TN-C', 'TT'];
+
+enum Verdict {
+  ok('pozytywna'),
+  fail('negatywna'),
+  incomplete('niepełne dane');
+
+  const Verdict(this.label);
+  final String label;
+}
+
+/// Pary żył do pomiaru izolacji. W TN-C przewód N i PE to jeden PEN.
+List<String> isolationPairs(int phases, String network, {bool pen = false}) {
+  final lines = phases == 3 ? ['L1', 'L2', 'L3'] : ['L'];
+  if (network == 'TN-C') pen = true;
+  return [
+    if (phases == 3) ...['L1-L2', 'L1-L3', 'L2-L3'],
+    for (final l in lines) '$l-${pen ? 'PEN' : 'N'}',
+    if (!pen) ...[for (final l in lines) '$l-PE', 'N-PE'],
+  ];
+}
+
+/// Wynik izolacji bywa wpisany jako „>999”.
+double? parseInsulation(String text) =>
+    parseNumber(text.trim().replaceFirst(RegExp(r'^>\s*'), ''));
+
+class Circuit {
+  Circuit({
+    String? id,
+    this.name = '',
+    this.breaker = '',
+    this.symbol = '',
+    this.room = '',
+    this.type = 'B',
+    this.amps,
+    this.ia,
+    this.zs,
+    this.phases = 1,
+    this.testVoltage = 500,
+    this.riso,
+    Map<String, String>? iso,
+    this.rcdMa,
+    this.rcdType = 'AC',
+    this.rcdButton = true,
+    this.selective = false,
+    this.pen = false,
+    this.rcdTime,
+    this.rcdTrip,
+    this.touch,
+    this.pe,
+    this.note = '',
+  }) : id = id ?? newId(),
+       iso = iso ?? {};
+
+  /// Stały znak obwodu, potrzebny do łączenia zmian z dwóch urządzeń.
+  final String id;
+
+  String name, breaker, symbol, room, type, rcdType, note;
+
+  /// Prąd znamionowy zabezpieczenia i ręcznie podany prąd wyłączający (inne).
+  /// [riso] to jedna wartość izolacji z protokołów sprzed wersji 0.6.
+  double? amps, ia, zs, riso, rcdTime, rcdTrip, touch, pe;
+  int phases, testVoltage;
+  final Map<String, String> iso;
+  int? rcdMa;
+  bool selective, rcdButton;
+
+  /// Stara instalacja: wspólny przewód PEN zamiast osobnych N i PE.
+  bool pen;
+
+  bool get hasRcd => rcdMa != null;
+
+  double? get tripCurrent {
+    final factor = tripFactors[type];
+    if (factor == null) return ia;
+    return amps == null ? null : amps! * factor;
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'breaker': breaker,
+    'symbol': symbol,
+    'room': room,
+    'type': type,
+    'amps': amps,
+    'ia': ia,
+    'zs': zs,
+    'phases': phases,
+    'testVoltage': testVoltage,
+    'riso': riso,
+    'iso': Map.of(iso),
+    'rcdMa': rcdMa,
+    'rcdType': rcdType,
+    'rcdButton': rcdButton,
+    'selective': selective,
+    'pen': pen,
+    'rcdTime': rcdTime,
+    'rcdTrip': rcdTrip,
+    'touch': touch,
+    'pe': pe,
+    'note': note,
+  };
+
+  static Circuit fromJson(Map<String, dynamic> j, [String? oldId]) {
+    double? n(String k) => (j[k] as num?)?.toDouble();
+    String s(String k, [String or = '']) => j[k] as String? ?? or;
+    return Circuit(
+      id: j['id'] as String? ?? oldId,
+      name: s('name'),
+      breaker: s('breaker'),
+      symbol: s('symbol'),
+      room: s('room'),
+      type: s('type', 'B'),
+      amps: n('amps'),
+      ia: n('ia'),
+      zs: n('zs'),
+      phases: (j['phases'] as num?)?.toInt() ?? 1,
+      testVoltage: (j['testVoltage'] as num?)?.toInt() ?? 500,
+      riso: n('riso'),
+      iso: (j['iso'] as Map<String, dynamic>?)?.cast<String, String>(),
+      rcdMa: (j['rcdMa'] as num?)?.toInt(),
+      rcdType: s('rcdType', 'AC'),
+      rcdButton: j['rcdButton'] as bool? ?? true,
+      selective: j['selective'] as bool? ?? false,
+      pen: j['pen'] as bool? ?? false,
+      rcdTime: n('rcdTime'),
+      rcdTrip: n('rcdTrip'),
+      touch: n('touch'),
+      pe: n('pe'),
+      note: s('note'),
+    );
+  }
+}

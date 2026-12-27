@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'core/app.dart';
-import 'core/theme.dart';
-import 'modules/account/welcome_screen.dart';
-import 'modules/databases/database_bar.dart';
-import 'modules/databases/databases.dart';
-import 'shell/home.dart';
+import 'package:obwod/core/app.dart';
+import 'package:obwod/core/ui/theme.dart';
+import 'package:obwod/modules/account/ui/welcome_screen.dart';
+import 'package:obwod/modules/databases/ui/database_bar.dart';
+import 'package:obwod/modules/databases/data/databases.dart';
+import 'package:obwod/shell/home.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

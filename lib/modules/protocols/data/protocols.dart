@@ -1,0 +1,7 @@
+/// Protokoły: obwody, ocena wyników, dokument i zapis w bazie.
+library;
+
+export 'package:obwod/modules/protocols/data/circuit.dart';
+export 'package:obwod/modules/protocols/data/assessment.dart';
+export 'package:obwod/modules/protocols/data/protocol.dart';
+export 'package:obwod/modules/protocols/data/protocol_repo.dart';

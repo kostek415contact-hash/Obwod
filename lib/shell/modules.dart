@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 
-import '../core/app.dart';
-import '../modules/clients/clients_screen.dart';
-import '../modules/home/more_screen.dart';
-import '../modules/home/today_screen.dart';
-import '../modules/jobs/jobs_screen.dart';
-import '../modules/pricelist/pricelist_screen.dart';
-import '../modules/protocols/protocols_screen.dart';
-import '../modules/protocols/reminders.dart';
-import '../modules/quotes/quotes_screen.dart';
-import '../modules/settings/settings_screen.dart';
-import '../modules/shopping/shopping_screen.dart';
-import '../modules/stock/restock.dart';
-import '../modules/stock/stock_screen.dart';
-import '../modules/users/users_screen.dart';
+import 'package:obwod/core/app.dart';
+import 'package:obwod/modules/clients/ui/clients_screen.dart';
+import 'package:obwod/modules/home/ui/more_screen.dart';
+import 'package:obwod/modules/home/ui/today_screen.dart';
+import 'package:obwod/modules/jobs/ui/jobs_screen.dart';
+import 'package:obwod/modules/pricelist/ui/pricelist_screen.dart';
+import 'package:obwod/modules/protocols/ui/protocols_screen.dart';
+import 'package:obwod/modules/protocols/data/reminders.dart';
+import 'package:obwod/modules/quotes/ui/quotes_screen.dart';
+import 'package:obwod/modules/settings/ui/settings_screen.dart';
+import 'package:obwod/modules/shopping/ui/shopping_screen.dart';
+import 'package:obwod/modules/stock/data/restock.dart';
+import 'package:obwod/modules/stock/ui/stock_screen.dart';
+import 'package:obwod/modules/users/ui/users_screen.dart';
 
 /// Wszystko, co menu musi wiedzieć o module.
 class AppModule {

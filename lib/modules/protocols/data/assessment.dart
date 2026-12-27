@@ -1,0 +1,84 @@
+import 'package:obwod/modules/protocols/data/circuit.dart';
+
+class Assessment {
+  Assessment(this.loop, this.insulation, this.rcd, this.problems, {this.zsMax});
+  final Verdict loop, insulation;
+
+  /// null, gdy obwód nie ma RCD.
+  final Verdict? rcd;
+  final List<String> problems;
+  final double? zsMax;
+
+  Verdict get verdict => combine([loop, insulation, ?rcd]);
+}
+
+Verdict combine(Iterable<Verdict> all) {
+  if (all.contains(Verdict.fail)) return Verdict.fail;
+  if (all.isEmpty || all.contains(Verdict.incomplete)) {
+    return Verdict.incomplete;
+  }
+  return Verdict.ok;
+}
+
+/// Najmniejsza dopuszczalna rezystancja izolacji (PN-HD 60364-6).
+double minInsulation(int testVoltage) => testVoltage <= 250 ? 0.5 : 1.0;
+
+/// Ocena obwodu. [strict] to poprawka 2/3 na nagrzanie przewodów.
+Assessment assess(
+  Circuit c, {
+  required String network,
+  required double u0,
+  bool strict = false,
+}) {
+  final problems = <String>[];
+
+  double? zsMax;
+  if (network == 'TT' && c.hasRcd) {
+    zsMax = 50 / (c.rcdMa! / 1000); // napięcie dotykowe najwyżej 50 V
+  } else if (c.tripCurrent != null && c.tripCurrent! > 0) {
+    zsMax = u0 / c.tripCurrent! * (strict ? 2 / 3 : 1);
+  }
+  var loop = Verdict.ok;
+  if (c.zs == null || zsMax == null) {
+    loop = Verdict.incomplete;
+  } else if (c.zs! > zsMax) {
+    loop = Verdict.fail;
+    problems.add('Zs za duża');
+  }
+
+  final pairs = isolationPairs(c.phases, network, pen: c.pen);
+  final values = [for (final p in pairs) parseInsulation(c.iso[p] ?? '')];
+  final entered = [...values.nonNulls, if (c.iso.isEmpty) ?c.riso];
+  var insulation = Verdict.ok;
+  if (entered.any((v) => v < minInsulation(c.testVoltage))) {
+    insulation = Verdict.fail;
+    problems.add('izolacja za słaba');
+  } else if (entered.isEmpty || (c.iso.isNotEmpty && values.contains(null))) {
+    insulation = Verdict.incomplete;
+  }
+
+  Verdict? rcd;
+  if (c.hasRcd) {
+    final found = problems.length;
+    final time = c.rcdTime;
+    if (time != null &&
+        (time > (c.selective ? 500 : 300) || (c.selective && time < 130))) {
+      problems.add('zły czas RCD');
+    }
+    final trip = c.rcdTrip;
+    if (trip != null && (trip > c.rcdMa! || trip < c.rcdMa! / 2)) {
+      problems.add('zły prąd RCD');
+    }
+    if (!c.rcdButton) problems.add('przycisk TEST nie działa');
+    if (c.touch != null && c.touch! > 50) {
+      problems.add('napięcie dotykowe ponad 50 V');
+    }
+    rcd = problems.length > found
+        ? Verdict.fail
+        : time == null
+        ? Verdict.incomplete
+        : Verdict.ok;
+  }
+
+  return Assessment(loop, insulation, rcd, problems, zsMax: zsMax);
+}

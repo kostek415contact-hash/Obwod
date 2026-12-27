@@ -1,0 +1,72 @@
+import 'package:flutter/material.dart';
+
+import 'package:obwod/core/app.dart';
+import 'package:obwod/core/ui/theme.dart';
+import 'package:obwod/modules/settings/data/settings.dart';
+
+/// Dane firmy; zapisują się od razu podczas pisania.
+class CompanyForm extends StatefulWidget {
+  const CompanyForm(this.app, {super.key});
+  final AppData app;
+  @override
+  State<CompanyForm> createState() => _CompanyFormState();
+}
+
+class _CompanyFormState extends State<CompanyForm> {
+  bool saved = false;
+
+  String? problem(String key, String value) {
+    if (value.isEmpty) return null;
+    if (key == 'nip' && value.replaceAll(RegExp(r'[\s-]'), '').length != 10) {
+      return 'NIP ma 10 cyfr';
+    }
+    if (key == 'email' && !RegExp(r'^\S+@\S+\.\S+$').hasMatch(value)) {
+      return 'To nie wygląda na adres e-mail';
+    }
+    return null;
+  }
+
+  Widget field(String key) {
+    final value = widget.app.settings.get(key);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextFormField(
+        initialValue: value,
+        decoration: InputDecoration(
+          labelText: SettingsRepo.fields[key],
+          errorText: problem(key, value),
+        ),
+        onChanged: (v) => setState(() {
+          widget.app.settings.set(key, v.trim());
+          saved = true;
+        }),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(
+          saved ? 'Zapisano ✓' : 'Te dane trafiają na PDF.',
+          style: TextStyle(color: Palette.of(context).muted),
+        ),
+      ),
+      field('company'),
+      field('address'),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: field('nip')),
+          const SizedBox(width: 8),
+          Expanded(child: field('phone')),
+        ],
+      ),
+      field('email'),
+      field('footer'),
+    ],
+  );
+}
