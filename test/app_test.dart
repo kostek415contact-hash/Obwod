@@ -436,8 +436,6 @@ void main() {
         bold: font('DejaVuSans-Bold'),
       );
       expect(String.fromCharCodes(pdf.take(4)), '%PDF');
-      if (format == labelFormats['A5'])
-        File('/tmp/label.pdf').writeAsBytesSync(pdf);
     }
   });
 
