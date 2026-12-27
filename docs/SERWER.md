@@ -8,7 +8,35 @@ Instrukcja nie została sprawdzona na prawdziwym Proxmoxie. Jeśli któryś krok
 W przykładach: Proxmox `192.168.1.100`, kontener `192.168.1.50`, router `192.168.1.1`.
 Sprawdź swoją bramę i wybierz **wolny** adres spoza puli DHCP.
 
-## 1. Kontener (w powłoce Proxmoxa)
+## Sposób A: community-scripts (najprostszy, zalecany na start)
+
+[community-scripts.org](https://community-scripts.org/) to skrypty społeczności (nie firmy Proxmox),
+które same tworzą kontener i instalują program. Skrypt działa jako root na hoście,
+więc warto najpierw go przejrzeć. W powłoce Proxmoxa:
+
+```
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/pocketbase.sh)"
+```
+
+Domyślnie: Debian 13, 1 rdzeń, 512 MB RAM, 8 GB dysku. W trybie zaawansowanym ustaw
+stały adres IP. PocketBase nasłuchuje na porcie **8080** i działa w kontenerze jako root.
+
+Skrypt nie tworzy konta administratora. Wejdź do kontenera (`pct enter NUMER`) i wpisz:
+
+```
+cd /opt/pocketbase
+read -r -p "E-mail: " E; read -r -s -p "Hasło: " P; echo
+./pocketbase superuser upsert "$E" "$P"; unset P
+```
+
+Panel: `http://ADRES_KONTENERA:8080/_/`. **Zrób to od razu po instalacji.**
+
+## Sposób B: własny skrypt z tego repozytorium
+
+Osobny użytkownik usługi zamiast roota i sprawdzanie sumy kontrolnej. Port **8090**.
+Użyj tylko jednego ze sposobów.
+
+### Kontener (w powłoce Proxmoxa)
 
 ```
 pveam update
@@ -29,7 +57,7 @@ pct start 120
 
 Jeśli nie masz magazynu `local-lvm`, sprawdź nazwy poleceniem `pvesm status`.
 
-## 2. PocketBase
+### PocketBase
 
 Na komputerze, w katalogu projektu:
 
@@ -48,11 +76,11 @@ sh /root/setup.sh
 Skrypt pobiera PocketBase 0.43.3, sprawdza sumę kontrolną, tworzy usługę i konto
 administratora. Na końcu pokazuje adres panelu: `http://192.168.1.50:8090/_/`.
 
-## 3. Dostęp spoza domu (Back To Home)
+## Dostęp spoza domu (Back To Home)
 
-**Nie przekierowuj portu 8090 na routerze.** Ruch ma iść tylko przez VPN.
+**Nie przekierowuj portu PocketBase (8080 lub 8090) na routerze.** Ruch ma iść tylko przez VPN.
 
-Test: wyłącz Wi-Fi w telefonie, włącz tunel i otwórz `http://192.168.1.50:8090/_/`.
+Test: wyłącz Wi-Fi w telefonie, włącz tunel i otwórz `http://192.168.1.50:PORT/_/` (8080 w sposobie A, 8090 w B).
 Udział dla telefonu musi mieć włączony dostęp do sieci lokalnej (`allow-lan`).
 
 Komputer poza domem łączy się zwykłym klientem WireGuard z osobnym udziałem
@@ -77,14 +105,15 @@ tunelu tej osoby z jej konfiguracji:
 To nie obejmuje samego routera (łańcuch `input`) ani IPv6. Po dodaniu sprawdź z tego
 telefonu, że inne urządzenia w domu są niedostępne.
 
-## 4. Kopie zapasowe
+## Kopie zapasowe
 1. Proxmox: Datacenter → Backup → Add, codziennie, tryb Snapshot, na **inny dysk** niż kontener.
 2. Panel PocketBase: Settings → Backups, włącz kopie automatyczne.
 3. Raz w tygodniu szyfrowana kopia poza dom.
 4. Co jakiś czas **przywróć kopię do nowego kontenera** i sprawdź, czy działa.
    Przed uruchomieniem zmień mu adres IP albo odłącz sieć.
 
-## 5. Aktualizacje
+## Aktualizacje
+W sposobie A aktualizuje się przez ponowne uruchomienie skryptu wewnątrz kontenera (polecenie `update`).
 PocketBase przed wersją 1.0 może zmieniać się niezgodnie wstecz. Przeczytaj listę zmian,
 zrób migawkę (`pct snapshot 120 przed_aktualizacja`) i dopiero wtedy aktualizuj.
 Wydania: https://ganigeorgiev.com/pocketbase/pocketbase/releases

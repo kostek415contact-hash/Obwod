@@ -55,7 +55,7 @@ class SettingsScreen extends StatelessWidget {
           'Ta wersja nie ma synchronizacji: dane są tylko na tym urządzeniu.',
         ),
         const SizedBox(height: 16),
-        const Text('Obwód 0.1.0'),
+        const Text('Obwód 0.1.2'),
       ],
     ),
   );
