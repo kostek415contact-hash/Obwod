@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/app.dart';
 import '../../core/files.dart';
 import '../../core/widgets.dart';
+import '../sync/api.dart';
 import '../users/users.dart';
 import '../users/users_screen.dart';
 
@@ -44,6 +45,17 @@ class _SyncScreenState extends State<SyncScreen> {
   Future<void> login() async {
     setState(() => busy = true);
     try {
+      final databases = widget.app.databases;
+      final other = databases?.sharedServer(
+        databases.activeId,
+        normalizeServer(server.text),
+      );
+      if (other != null) {
+        throw FormatException(
+          'Ten serwer należy do bazy „$other”. Testowa i główna muszą mieć '
+          'osobne serwery.',
+        );
+      }
       await widget.app.sync.login(server.text, email.text, password.text);
       password.clear();
       await widget.app.syncNow();

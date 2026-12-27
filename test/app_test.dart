@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/database.dart';
 import 'package:obwod/main.dart';
+import 'package:obwod/modules/databases/databases.dart';
 import 'package:obwod/modules/jobs/jobs.dart';
 import 'package:obwod/modules/payments/payments_section.dart';
 import 'package:obwod/modules/payments/payments.dart';
@@ -514,6 +515,83 @@ void main() {
       p(4, '01.01.2031', 'Biuro'),
     ], today: today);
     expect(list.map((r) => r.days), [-7, 9]);
+  });
+
+  test('bazy: osobne dane, główna, serwer i usuwanie', () async {
+    final dir = Directory.systemTemp.createTempSync('obwod-bazy');
+    final all = Databases(dir.path);
+    addTearDown(() {
+      all.close();
+      dir.deleteSync(recursive: true);
+    });
+    all.current.prices.save(PriceItem(name: 'Punkt', price: 100));
+    all.current.settings.set('company', 'Firma');
+    final test = all.create('Próby', copy: true);
+    all.select(test.id);
+    expect(all.isTest, isTrue);
+    expect(all.current.prices.all().single.name, 'Punkt');
+    expect(all.current.settings.get('company'), 'Firma');
+    all.current.clients.save(Client(name: 'Próbny'));
+    all.select('');
+    expect(all.current.clients.all(), isEmpty);
+
+    // główna i testowa nie mogą dzielić serwera
+    all.current.settings.set('sync.server', 'http://192.168.1.5:8090');
+    expect(all.sharedServer(test.id, 'http://192.168.1.5:8090'), 'Główna');
+    expect(all.sharedServer(test.id, 'http://192.168.1.6:8090'), isNull);
+    expect(all.setMain(test.id), isNull);
+    expect(all.isTest, isTrue);
+    expect(all.canRemove(test.id), isFalse);
+    expect(all.setMain(''), isNull);
+
+    // po ponownym uruchomieniu wszystko zostaje
+    final again = Databases(dir.path);
+    addTearDown(again.close);
+    expect(again.list.map((e) => e.name), ['Główna', 'Próby']);
+    expect(again.open(test.id).clients.all().single.name, 'Próbny');
+    again.close();
+    all.remove(test.id);
+    expect(all.list.length, 1);
+    expect(Directory(all.directory(test.id)).existsSync(), isFalse);
+  });
+
+  testWidgets('bazy: przełączenie i pasek, ekran 360', (t) async {
+    t.view.physicalSize = const Size(360, 740);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final dir = Directory.systemTemp.createTempSync('obwod-bazy');
+    final all = Databases(dir.path);
+    await t.pumpWidget(ObwodRoot(all));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Baza główna'), findsNothing);
+    await t.tap(find.byTooltip('Ustawienia'));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(
+      find.text('Bazy danych'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.ensureVisible(find.text('Bazy danych'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Bazy danych'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Nowa baza'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Zapisz'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Baza główna · Główna'), findsOneWidget);
+    await t.tap(find.text('Włącz'));
+    await t.pumpAndSettle();
+    expect(find.text('Pracujesz na bazie testowej'), findsOneWidget);
+    await t.tap(find.text('Zamknij'));
+    await t.pumpAndSettle();
+    expect(find.text('UWAGA: baza TESTOWA · Testowa'), findsOneWidget);
+    expect(find.text('Zlecenia'), findsWidgets);
+    expect(t.takeException(), isNull);
+    // przed usunięciem katalogu baza musi być zamknięta (Windows)
+    await t.pumpWidget(const SizedBox());
+    all.close();
+    dir.deleteSync(recursive: true);
   });
 
   test('godzina zlecenia', () {

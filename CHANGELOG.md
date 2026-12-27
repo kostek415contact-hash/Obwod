@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.16.0
+- kilka baz danych na urządzeniu: główna i testowe, z paskiem pokazującym włączoną
+- ostrzeżenie po włączeniu bazy testowej i przy starcie na niej
+- wpłaty i zlecenia wysyłają się na serwer od razu, a nie co 2 minuty
+
 ## 0.15.0
 - kalendarz zleceń: nowa zakładka Zlecenia, zaległe, zlecenia na karcie klienta
 - zlecenie przydzielone pracownikowi widzi tylko on i właściciel

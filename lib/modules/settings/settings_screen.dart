@@ -9,6 +9,7 @@ import '../../core/database.dart';
 import '../../core/files.dart';
 import '../../core/version.dart';
 import '../../core/widgets.dart';
+import '../databases/databases_screen.dart';
 import '../protocols/files_section.dart';
 import '../sync/sync_screen.dart';
 import '../updates/update_dialog.dart';
@@ -119,6 +120,20 @@ class SettingsScreen extends StatelessWidget {
           label: const Text('Przywróć kopię'),
         ),
         const SizedBox(height: 8),
+        if (app.databases case final databases?)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.storage_outlined),
+            title: const Text('Bazy danych'),
+            subtitle: Text('włączona: ${databases.active.name}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => DatabasesScreen(databases),
+              ),
+            ),
+          ),
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.sync),

@@ -31,10 +31,17 @@ Future<void> checkForUpdate(
       return;
     }
     accepted = true;
-    // kopia bazy przed aktualizacją
-    final backup = File(p.join(app.directory, 'przed-aktualizacja.db'));
-    if (backup.existsSync()) backup.deleteSync();
-    app.db.execute('VACUUM INTO ?', [backup.path]);
+    // kopia przed aktualizacją, każdej bazy: nowa wersja zmienia je wszystkie
+    final databases = app.databases;
+    for (final one in [
+      app,
+      for (final e in databases?.list ?? [])
+        if (e.id != databases!.activeId) databases.open(e.id),
+    ]) {
+      final backup = File(p.join(one.directory, 'przed-aktualizacja.db'));
+      if (backup.existsSync()) backup.deleteSync();
+      one.db.execute('VACUUM INTO ?', [backup.path]);
+    }
     if (!context.mounted) return;
     final progress = ValueNotifier(const Progress('Przygotowanie…'));
     final navigator = Navigator.of(context, rootNavigator: true);

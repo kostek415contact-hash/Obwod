@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'core/app.dart';
-import 'core/database.dart';
+import 'core/widgets.dart';
 import 'modules/clients/clients_screen.dart';
+import 'modules/databases/database_bar.dart';
+import 'modules/databases/databases.dart';
 import 'modules/jobs/jobs_screen.dart';
 import 'modules/pricelist/pricelist_screen.dart';
 import 'modules/protocols/protocols_screen.dart';
@@ -21,12 +22,9 @@ Future<void> main() async {
   try {
     final dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);
-    runApp(
-      ObwodApp(
-        AppData(openDatabase(p.join(dir.path, 'obwod.db')), dir.path),
-        checkUpdates: true,
-      ),
-    );
+    final databases = Databases(dir.path);
+    databases.current; // błąd otwarcia ma trafić do komunikatu niżej
+    runApp(ObwodRoot(databases));
   } catch (e) {
     runApp(
       MaterialApp(
@@ -36,6 +34,22 @@ Future<void> main() async {
       ),
     );
   }
+}
+
+/// Po przełączeniu bazy cały program buduje się od nowa na innych danych.
+class ObwodRoot extends StatelessWidget {
+  const ObwodRoot(this.databases, {super.key});
+  final Databases databases;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: databases,
+    builder: (_, _) => ObwodApp(
+      databases.current,
+      key: ValueKey(databases.activeId),
+      checkUpdates: databases.switches == 0,
+    ),
+  );
 }
 
 /// Moduły: dodanie nowego to jeden wpis na tej liście.
@@ -103,6 +117,9 @@ class ObwodApp extends StatelessWidget {
       theme: obwodTheme(Brightness.light),
       darkTheme: obwodTheme(Brightness.dark),
       themeMode: mode,
+      builder: app.databases == null
+          ? null
+          : (_, child) => DatabaseBar(app.databases!, child!),
       home: Home(app, checkUpdates: checkUpdates),
     ),
   );
@@ -138,6 +155,18 @@ class _HomeState extends State<Home> {
     final sync = auto = AutoSync(widget.app, idle: idle)..start();
     WidgetsBinding.instance.addPostFrameCallback((_) => sync.now());
     lifecycle = AppLifecycleListener(onResume: sync.now, onHide: sync.flush);
+    // po włączeniu bazy testowej i przy starcie na niej
+    if (widget.app.databases case final databases? when databases.isTest) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showMessage(
+          context,
+          'Pracujesz na bazie testowej',
+          'Włączona jest baza „${databases.active.name}”. To, co tu wpiszesz, '
+              'nie trafi do głównej. Nie wysyłaj klientom dokumentów z tej bazy.',
+        );
+      });
+    }
     if (widget.checkUpdates && widget.app.settings.get('autoUpdate') != '0') {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => checkForUpdate(context, widget.app),

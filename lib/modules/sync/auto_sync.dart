@@ -13,6 +13,8 @@ const _watched = {
   'photos',
   'visits',
   'boards',
+  'payments',
+  'jobs',
 };
 
 /// Synchronizacja po każdej zmianie i co pewien czas.

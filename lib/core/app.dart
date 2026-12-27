@@ -4,6 +4,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../modules/boards/boards.dart';
 import '../modules/clients/clients.dart';
 import '../modules/clients/visits.dart';
+import '../modules/databases/databases.dart';
 import '../modules/jobs/jobs.dart';
 import '../modules/payments/payments.dart';
 import '../modules/photos/photos.dart';
@@ -39,6 +40,9 @@ class AppData {
   }
 
   final Database db;
+
+  /// Null, gdy program ma tylko jedną bazę podaną wprost (testy).
+  Databases? databases;
 
   /// Katalog roboczy programu (baza, kopie).
   final String directory;
