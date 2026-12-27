@@ -6,6 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/database.dart';
 import 'package:obwod/main.dart';
+import 'package:obwod/modules/payments/payments_section.dart';
+import 'package:obwod/modules/payments/payments.dart';
+import 'package:obwod/modules/clients/contact.dart';
+import 'package:obwod/modules/protocols/reminders.dart';
 import 'package:obwod/modules/protocols/sonel.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 import 'package:obwod/modules/boards/label_pdf.dart';
@@ -478,6 +482,35 @@ void main() {
 
     final other = File('${dir.path}/b.val6')..writeAsStringSync('nie baza');
     expect(() => readSonel(other.path), throwsFormatException);
+  });
+
+  test('przypomnienia: liczy się najnowszy protokół pod adresem', () {
+    Protocol p(int at, String next, [String place = 'Dom']) =>
+        Protocol(clientId: 'k', place: place, createdAt: at, nextDate: next);
+    final today = DateTime(2026, 12, 27);
+    expect(parseDay('31.02.2027'), isNull);
+    expect(parseDay('2027-01-05'), DateTime(2027, 1, 5));
+    final list = reminders([
+      p(1, '01.01.2026'),
+      p(2, '05.01.2027'),
+      p(3, '20.12.2026', 'Garaż'),
+      p(4, '01.01.2031', 'Biuro'),
+    ], today: today);
+    expect(list.map((r) => r.days), [-7, 9]);
+  });
+
+  test('telefon, mapa i saldo wyceny', () {
+    expect(phoneUri('600 100-200, 601')?.toString(), 'tel:600100200');
+    expect(phoneUri('brak'), isNull);
+    expect(mapUri('Rynek 1, Ą', mobile: true).scheme, 'geo');
+    expect(mapUri('Rynek 1', mobile: false).host, 'www.google.com');
+    expect(balance(1000, 1000), contains('w całości'));
+    expect(balance(1000, 400), contains('zostało 6,00 zł'));
+    final a = AppData(openDatabase(null), '.');
+    a.payments.save(Payment(quoteId: 'q', day: 0, amount: 500));
+    expect(a.payments.paid('q'), 500);
+    a.payments.delete(a.payments.ofQuote('q').single.id);
+    expect(a.payments.paid('q'), 0);
   });
 
   test('naklejka rozdzielnicy w PDF i tekst do kodu QR', () async {

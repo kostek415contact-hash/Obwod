@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.14.0
+- karta klienta: przyciski „Zadzwoń” (telefon) i „Prowadź”
+- zaliczki i płatności pod wyceną, widoczne tylko dla właściciela
+- przypomnienia o przeglądach: lista w Protokołach i licznik przy zakładce
+- data następnego badania jednym przyciskiem: za rok albo za 5 lat
+
 ## 0.13.0
 - import pomiarów z Sonel MPI-520 (plik .val6): Zs, RCD i izolacja trafiają do protokołu
 

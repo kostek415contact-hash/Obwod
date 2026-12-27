@@ -9,6 +9,7 @@ import '../../core/files.dart';
 import '../../core/widgets.dart';
 import '../boards/boards.dart';
 import '../clients/client_picker.dart';
+import '../clients/client_screen.dart';
 import '../sync/presence.dart';
 import 'circuit_editor.dart';
 import 'protocol_files.dart';
@@ -44,6 +45,9 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
 
   Protocol get p => widget.protocol;
 
+  /// Odświeża pole daty po wybraniu jej przyciskiem.
+  int nextDatePicked = 0;
+
   void change([VoidCallback? update]) {
     setState(() => update?.call());
     widget.app.protocols.save(p);
@@ -54,9 +58,11 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
     String value,
     ValueChanged<String> set, {
     int lines = 1,
+    Key? key,
   }) => Padding(
     padding: const EdgeInsets.only(top: 10),
     child: TextFormField(
+      key: key,
       initialValue: value,
       minLines: 1,
       maxLines: lines,
@@ -375,7 +381,34 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
             field('Przyrząd (producent i model)', p.meter, (v) => p.meter = v),
             extra('Numer seryjny przyrządu', 'meterSerial'),
             field('Pogoda', p.conditions, (v) => p.conditions = v),
-            field('Data następnego badania', p.nextDate, (v) => p.nextDate = v),
+            field(
+              'Data następnego badania (dd.mm.rrrr)',
+              p.nextDate,
+              (v) => p.nextDate = v,
+              key: ValueKey(nextDatePicked),
+            ),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final (label, years) in [('za rok', 1), ('za 5 lat', 5)])
+                  ActionChip(
+                    label: Text(label),
+                    onPressed: () => change(() {
+                      final d = DateTime.fromMillisecondsSinceEpoch(
+                        p.createdAt,
+                      );
+                      p.nextDate = formatDay(
+                        DateTime(
+                          d.year + years,
+                          d.month,
+                          d.day,
+                        ).millisecondsSinceEpoch,
+                      );
+                      nextDatePicked++;
+                    }),
+                  ),
+              ],
+            ),
             field('Uwagi do orzeczenia', p.notes, (v) => p.notes = v, lines: 6),
             extra('Opis prac instalacyjnych', 'works'),
             extra('Ograniczenia przy pomiarach', 'limitations'),

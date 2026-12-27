@@ -4,8 +4,10 @@ import '../../core/app.dart';
 import '../../core/money.dart';
 import '../../core/widgets.dart';
 import '../clients/client_screen.dart';
+import '../clients/contact.dart';
 import 'protocol_editor.dart';
 import 'protocols.dart';
+import 'reminders.dart';
 
 Color verdictColor(Verdict v) => switch (v) {
   Verdict.ok => Colors.green,
@@ -60,6 +62,41 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
     if (mounted) setState(() {});
   }
 
+  List<Widget> dueSoon() {
+    final list = reminders(widget.app.protocols.all());
+    if (list.isEmpty) return [];
+    return [
+      Card(
+        margin: const EdgeInsets.all(8),
+        child: ExpansionTile(
+          shape: const Border(),
+          initiallyExpanded: list.first.days < 0,
+          leading: Icon(
+            Icons.notifications_active_outlined,
+            color: list.first.days < 0 ? Colors.red : Colors.orange,
+          ),
+          title: Text('Przeglądy do zrobienia: ${list.length}'),
+          children: [
+            for (final r in list)
+              () {
+                final client = widget.app.clients.byId(r.protocol.clientId);
+                return ListTile(
+                  title: Text(client?.name ?? r.protocol.title),
+                  subtitle: Text(
+                    '${formatDay(r.due.millisecondsSinceEpoch)}, ${r.label}',
+                  ),
+                  trailing: client == null
+                      ? null
+                      : ContactButtons(client, compact: true),
+                  onTap: () => open(r.protocol),
+                );
+              }(),
+          ],
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final rows = [
@@ -86,6 +123,7 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
             child: ListView(
               padding: const EdgeInsets.only(bottom: 88),
               children: [
+                if (query.isEmpty) ...dueSoon(),
                 for (final r in rows)
                   ListTile(
                     leading: Icon(

@@ -32,10 +32,11 @@
 - [ ] podpis klienta pod wyceną
 
 ## 0.4: firma
-- [ ] kalendarz zleceń, telefon i nawigacja do klienta
-- [ ] płatności i zaliczki
+- [x] telefon i nawigacja do klienta
+- [ ] kalendarz zleceń
+- [x] płatności i zaliczki
 - [ ] zysk na zleceniu
-- [ ] przypomnienia o przeglądach
+- [x] przypomnienia o przeglądach
 - [ ] eksport do programu do faktur
 
 ## 0.5: magazyn

@@ -7,6 +7,7 @@ import 'package:obwod/core/database.dart';
 import 'package:obwod/modules/boards/boards.dart';
 import 'package:obwod/modules/clients/clients.dart';
 import 'package:obwod/modules/clients/visits.dart';
+import 'package:obwod/modules/payments/payments.dart';
 import 'package:obwod/modules/pricelist/pricelist.dart';
 import 'package:obwod/modules/quotes/quotes.dart';
 import 'package:obwod/modules/shopping/shopping.dart';
@@ -353,6 +354,14 @@ void main() {
     await a.sync.run();
     expect(seen(a).devices.map((d) => d.name), ['kuchnia', 'salon']);
     expect(seen(b).devices.length, 2);
+
+    // wpłaty widzi tylko właściciel, na każdym swoim urządzeniu
+    a.payments.save(Payment(quoteId: 'q1', day: 1, amount: 500));
+    await a.sync.run();
+    await b.sync.run();
+    if (Platform.environment['OBWOD_TEST_SERVER'] != null) {
+      expect(b.payments.ofQuote('q1'), isEmpty);
+    }
 
     // obecność w edytorze
     final ea = EditPresence(a, 'protocol', protocol.id);

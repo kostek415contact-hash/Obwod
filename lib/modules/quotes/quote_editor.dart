@@ -6,6 +6,7 @@ import '../../core/files.dart';
 import '../../core/money.dart';
 import '../../core/widgets.dart';
 import '../clients/client_picker.dart';
+import '../payments/payments_section.dart';
 import '../photos/photos_screen.dart';
 import '../pricelist/pricelist.dart';
 import '../sync/presence.dart';
@@ -397,6 +398,10 @@ class _QuoteEditorState extends State<QuoteEditor> {
                       ),
                   ],
                 ),
+                if (seesMoney(widget.app)) ...[
+                  const SizedBox(height: 16),
+                  PaymentsSection(widget.app, q),
+                ],
               ],
             ),
           ),

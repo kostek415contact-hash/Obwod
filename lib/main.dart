@@ -7,6 +7,7 @@ import 'core/database.dart';
 import 'modules/clients/clients_screen.dart';
 import 'modules/pricelist/pricelist_screen.dart';
 import 'modules/protocols/protocols_screen.dart';
+import 'modules/protocols/reminders.dart';
 import 'modules/quotes/quotes_screen.dart';
 import 'modules/settings/settings_screen.dart';
 import 'modules/shopping/shopping_screen.dart';
@@ -154,6 +155,12 @@ class _HomeState extends State<Home> {
       ),
     );
     void select(int i) => setState(() => index = i);
+    final due = reminders(widget.app.protocols.all()).length;
+    Widget icon(
+      ({String label, IconData icon, Widget Function(AppData) screen}) m,
+    ) => m.label == 'Protokoły' && due > 0
+        ? Badge(label: Text('$due'), child: Icon(m.icon))
+        : Icon(m.icon);
     return Scaffold(
       body: wide
           ? Row(
@@ -165,7 +172,7 @@ class _HomeState extends State<Home> {
                   destinations: [
                     for (final m in modules)
                       NavigationRailDestination(
-                        icon: Icon(m.icon),
+                        icon: icon(m),
                         label: Text(m.label),
                       ),
                   ],
@@ -194,7 +201,7 @@ class _HomeState extends State<Home> {
               onDestinationSelected: select,
               destinations: [
                 for (final m in modules)
-                  NavigationDestination(icon: Icon(m.icon), label: m.label),
+                  NavigationDestination(icon: icon(m), label: m.label),
               ],
             ),
     );

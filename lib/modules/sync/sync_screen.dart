@@ -14,6 +14,7 @@ const _kindNames = {
   'shopping': 'Zakupy',
   'visit': 'Opis pracy',
   'board': 'Rozdzielnica',
+  'payment': 'Wpłata',
   'photo': 'Zdjęcie',
   'company': 'Dane firmy',
 };

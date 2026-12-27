@@ -5,6 +5,7 @@ import '../../core/money.dart';
 import '../../core/widgets.dart';
 import '../boards/board_screen.dart';
 import '../boards/boards.dart';
+import '../payments/payments_section.dart';
 import '../photos/photos.dart';
 import '../photos/photos_screen.dart';
 import '../protocols/protocol_editor.dart';
@@ -15,6 +16,7 @@ import '../shopping/shopping.dart';
 import '../shopping/shopping_screen.dart';
 import 'clients.dart';
 import 'clients_screen.dart';
+import 'contact.dart';
 import 'visits.dart';
 
 String formatDay(int millis) {
@@ -213,6 +215,7 @@ class _ClientScreenState extends State<ClientScreen> {
             children: [
               if (client.address.isNotEmpty) Text(client.address),
               if (client.phone.isNotEmpty) SelectableText(client.phone),
+              ContactButtons(client),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -312,7 +315,13 @@ class _ClientScreenState extends State<ClientScreen> {
                   title: Text(
                     '${formatDay(q.createdAt)}  ${q.title}'.trimRight(),
                   ),
-                  subtitle: Text('${formatMoney(q.gross)} brutto'),
+                  subtitle: Text(
+                    [
+                      '${formatMoney(q.gross)} brutto',
+                      if (seesMoney(app) && app.payments.paid(q.id) > 0)
+                        balance(q.gross, app.payments.paid(q.id)),
+                    ].join('\n'),
+                  ),
                   onTap: () => open(QuoteEditor(app, q)),
                   trailing: trash(
                     'Usunąć tę wycenę?',
