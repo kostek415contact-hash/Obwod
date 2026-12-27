@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/database.dart';
 import 'package:obwod/main.dart';
+import 'package:obwod/modules/quotes/quotes.dart';
 import 'package:obwod/modules/shopping/shopping.dart';
 import 'package:obwod/modules/pricelist/markup.dart';
 import 'package:obwod/modules/photos/photos_screen.dart';
@@ -198,6 +199,41 @@ void main() {
     await t.tap(find.text('Zakupy'));
     await t.pumpAndSettle();
     expect(find.text('Lista jest pusta.'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('wycena: podział cennika i usuwanie, ekran 360', (t) async {
+    t.view.physicalSize = const Size(360, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = AppData(openDatabase(null), '.');
+    app.prices.save(
+      PriceItem(kind: ItemKind.labor, name: 'Montaż', price: 100),
+    );
+    app.prices.save(
+      PriceItem(kind: ItemKind.material, name: 'Puszka', price: 200),
+    );
+    app.quotes.save(Quote(title: 'Do usunięcia'));
+
+    await t.pumpWidget(ObwodApp(app));
+    await t.tap(find.textContaining('Do usunięcia'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Dodaj z cennika'));
+    await t.pumpAndSettle();
+    expect(find.text('Montaż'), findsOneWidget);
+    expect(find.text('Puszka'), findsNothing);
+    await t.tap(find.text('Materiały'));
+    await t.pumpAndSettle();
+    expect(find.text('Puszka'), findsOneWidget);
+    expect(find.text('Montaż'), findsNothing);
+    await t.tap(find.textContaining('Gotowe'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Usuń wycenę'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Tak'));
+    await t.pumpAndSettle();
+    expect(app.quotes.all(), isEmpty);
+    expect(find.textContaining('Do usunięcia'), findsNothing);
     expect(t.takeException(), isNull);
   });
 

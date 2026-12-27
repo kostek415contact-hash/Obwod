@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.10.1
+- usuwanie wyceny i protokołu z otwartego dokumentu i z karty klienta
+- wybór z cennika w wycenie podzielony na usługi i materiały
+- daty na listach wycen i protokołów
+- jaśniejsze ostrzeżenie przy usuwaniu klienta
+
 ## 0.10.0
 - karta klienta: nowy protokół, wycena i zakupy z jednego miejsca
 - historia protokołów, wycen i kupionych materiałów z datami

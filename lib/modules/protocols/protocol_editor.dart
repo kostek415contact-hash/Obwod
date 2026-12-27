@@ -124,6 +124,12 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
     );
   }
 
+  Future<void> remove() async {
+    if (!await confirm(context, 'Usunąć ten protokół?') || !mounted) return;
+    widget.app.protocols.delete(p.id);
+    Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final clients = widget.app.clients.all();
@@ -135,6 +141,11 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
             onPressed: pdf,
             icon: const Icon(Icons.picture_as_pdf),
             tooltip: 'PDF',
+          ),
+          IconButton(
+            onPressed: remove,
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Usuń protokół',
           ),
         ],
       ),

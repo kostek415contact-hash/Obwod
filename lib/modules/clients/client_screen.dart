@@ -46,6 +46,16 @@ class _ClientScreenState extends State<ClientScreen> {
     if (mounted) setState(() {});
   }
 
+  Widget trash(String question, VoidCallback delete) => IconButton(
+    icon: const Icon(Icons.delete_outline),
+    tooltip: 'Usuń',
+    onPressed: () async {
+      if (!await confirm(context, question)) return;
+      delete();
+      if (mounted) setState(() {});
+    },
+  );
+
   Widget header(String text) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 20, 4, 4),
     child: Text(text, style: Theme.of(context).textTheme.titleMedium),
@@ -269,6 +279,10 @@ class _ClientScreenState extends State<ClientScreen> {
                     ].join(' · '),
                   ),
                   onTap: () => open(ProtocolEditor(app, p)),
+                  trailing: trash(
+                    'Usunąć ten protokół?',
+                    () => app.protocols.delete(p.id),
+                  ),
                 ),
               header('Wyceny'),
               if (quotes.isEmpty) empty('Jeszcze nie było wycen.'),
@@ -280,6 +294,10 @@ class _ClientScreenState extends State<ClientScreen> {
                   ),
                   subtitle: Text('${formatMoney(q.gross)} brutto'),
                   onTap: () => open(QuoteEditor(app, q)),
+                  trailing: trash(
+                    'Usunąć tę wycenę?',
+                    () => app.quotes.delete(q.id),
+                  ),
                 ),
               header('Kupione materiały'),
               if (history.isEmpty) empty('Jeszcze nic nie odhaczono.'),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/app.dart';
 import '../../core/money.dart';
 import '../../core/widgets.dart';
+import '../clients/client_screen.dart';
 import 'protocol_editor.dart';
 import 'protocols.dart';
 
@@ -93,7 +94,7 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
                     ),
                     title: Text(r.client),
                     subtitle: Text(
-                      '${r.protocol.title}\nobwody: ${r.protocol.circuits.length}, ${r.protocol.verdict.label}',
+                      '${formatDay(r.protocol.createdAt)}  ${r.protocol.title}\nobwody: ${r.protocol.circuits.length}, ${r.protocol.verdict.label}',
                     ),
                     isThreeLine: true,
                     onTap: () => open(r.protocol),

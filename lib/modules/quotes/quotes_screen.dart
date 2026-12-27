@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/app.dart';
 import '../../core/money.dart';
 import '../../core/widgets.dart';
+import '../clients/client_screen.dart';
 import 'quote_editor.dart';
 import 'quotes.dart';
 
@@ -54,7 +55,8 @@ class _QuotesScreenState extends State<QuotesScreen> {
                   ListTile(
                     title: Text(r.client),
                     subtitle: Text(
-                      '${r.quote.title}\n${formatMoney(r.quote.gross)} brutto',
+                      '${formatDay(r.quote.createdAt)}  ${r.quote.title}\n'
+                      '${formatMoney(r.quote.gross)} brutto',
                     ),
                     isThreeLine: true,
                     onTap: () => open(r.quote),

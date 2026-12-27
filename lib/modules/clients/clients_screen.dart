@@ -86,7 +86,9 @@ class _ClientsScreenState extends State<ClientsScreen> {
                           onPressed: () async {
                             if (!await confirm(
                               context,
-                              'Usunąć klienta ${c.name}?',
+                              'Usunąć klienta ${c.name}? Wyceny i protokoły '
+                              'zostaną jako „Bez klienta”, a zdjęć i opisów '
+                              'prac nie będzie już widać.',
                             )) {
                               return;
                             }

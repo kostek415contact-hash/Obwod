@@ -71,6 +71,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
   Future<void> addItems() async {
     final items = widget.app.prices.all();
     var query = '';
+    var kind = ItemKind.labor;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -109,8 +110,13 @@ class _QuoteEditorState extends State<QuoteEditor> {
             setSheet(() {});
           }
 
+          // szukanie przegląda cały cennik, bez niego widać wybraną część
           final list = items
-              .where((i) => matches('${i.name} ${i.code}', query))
+              .where(
+                (i) => query.isEmpty
+                    ? i.kind == kind
+                    : matches('${i.name} ${i.code}', query),
+              )
               .toList();
           return Padding(
             padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
@@ -127,6 +133,15 @@ class _QuoteEditorState extends State<QuoteEditor> {
                     return found != null;
                   },
                 ),
+                if (query.isEmpty)
+                  SegmentedButton<ItemKind>(
+                    segments: [
+                      for (final k in ItemKind.values)
+                        ButtonSegment(value: k, label: Text(k.label)),
+                    ],
+                    selected: {kind},
+                    onSelectionChanged: (s) => setSheet(() => kind = s.first),
+                  ),
                 if (items.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(16),
@@ -224,6 +239,12 @@ class _QuoteEditorState extends State<QuoteEditor> {
     );
   }
 
+  Future<void> remove() async {
+    if (!await confirm(context, 'Usunąć tę wycenę?') || !mounted) return;
+    widget.app.quotes.delete(q.id);
+    Navigator.pop(context);
+  }
+
   Widget line(QuoteLine l) => Card(
     child: Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
@@ -314,6 +335,11 @@ class _QuoteEditorState extends State<QuoteEditor> {
               tooltip: 'Zdjęcia klienta',
               onPressed: () => openPhotos(context, widget.app, client),
             ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Usuń wycenę',
+            onPressed: remove,
+          ),
         ],
       ),
       body: Center(
