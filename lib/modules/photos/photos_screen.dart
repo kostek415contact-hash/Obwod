@@ -26,6 +26,85 @@ Future<void> openPhotos(BuildContext context, AppData app, Client client) =>
       MaterialPageRoute<void>(builder: (_) => PhotosScreen(app, client)),
     );
 
+/// Aparat (seria zdjęć) albo wybór plików.
+Future<void> addPhotos(
+  BuildContext context,
+  AppData app,
+  String clientId,
+  String room, {
+  required bool camera,
+  VoidCallback? onAdded,
+}) async {
+  final picker = ImagePicker();
+  Future<void> keep(XFile f) async {
+    await app.photos.add(clientId, room, f.path);
+    onAdded?.call();
+  }
+
+  try {
+    if (camera) {
+      // seria: aparat otwiera się ponownie, aż użytkownik się cofnie
+      while (context.mounted) {
+        final f = await picker.pickImage(
+          source: ImageSource.camera,
+          maxWidth: 2560,
+          maxHeight: 2560,
+          imageQuality: 85,
+        );
+        if (f == null) break;
+        await keep(f);
+      }
+    } else {
+      for (final f in await picker.pickMultiImage(
+        maxWidth: 2560,
+        maxHeight: 2560,
+        imageQuality: 85,
+      )) {
+        await keep(f);
+      }
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Nie udało się dodać zdjęcia: $e')),
+      );
+    }
+  }
+}
+
+class PhotoThumbnail extends StatelessWidget {
+  const PhotoThumbnail(this.app, this.photo, {super.key, this.onClosed});
+  final AppData app;
+  final Photo photo;
+  final VoidCallback? onClosed;
+
+  @override
+  Widget build(BuildContext context) {
+    final file = app.photos.file(photo);
+    return InkWell(
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute<void>(builder: (_) => PhotoViewer(app, photo)),
+        );
+        onClosed?.call();
+      },
+      child: SizedBox.square(
+        dimension: 88,
+        child: file.existsSync()
+            ? Image.file(
+                file,
+                fit: BoxFit.cover,
+                cacheWidth: 200,
+                errorBuilder: (_, _, _) =>
+                    const Icon(Icons.broken_image_outlined),
+              )
+            : const Icon(Icons.cloud_download_outlined),
+      ),
+    );
+  }
+}
+
 class PhotosScreen extends StatefulWidget {
   const PhotosScreen(this.app, this.client, {super.key});
   final AppData app;
@@ -88,42 +167,17 @@ class _PhotosScreenState extends State<PhotosScreen> {
 
   Future<void> add({required bool camera}) async {
     final room = await askRoom();
-    if (room == null) return;
-    final picker = ImagePicker();
-    Future<void> keep(XFile f) async {
-      await repo.add(widget.client.id, room, f.path);
-      if (mounted) setState(() {});
-    }
-
-    try {
-      if (camera) {
-        // seria: aparat otwiera się ponownie, aż użytkownik się cofnie
-        while (mounted) {
-          final f = await picker.pickImage(
-            source: ImageSource.camera,
-            maxWidth: 2560,
-            maxHeight: 2560,
-            imageQuality: 85,
-          );
-          if (f == null) break;
-          await keep(f);
-        }
-      } else {
-        for (final f in await picker.pickMultiImage(
-          maxWidth: 2560,
-          maxHeight: 2560,
-          imageQuality: 85,
-        )) {
-          await keep(f);
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Nie udało się dodać zdjęcia: $e')),
-        );
-      }
-    }
+    if (room == null || !mounted) return;
+    await addPhotos(
+      context,
+      widget.app,
+      widget.client.id,
+      room,
+      camera: camera,
+      onAdded: () {
+        if (mounted) setState(() {});
+      },
+    );
   }
 
   @override

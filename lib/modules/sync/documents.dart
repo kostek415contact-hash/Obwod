@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../core/database.dart';
+import '../boards/boards.dart';
 import '../photos/photos.dart';
 import '../protocols/protocols.dart';
 import '../settings/settings.dart';
@@ -35,6 +36,7 @@ const kinds = [
   'protocol',
   'shopping',
   'visit',
+  'board',
   'photo',
   'company',
 ];
@@ -55,6 +57,7 @@ const _columns = {
   ),
   'protocol': ('protocols', ['client_id', 'title', 'created_at', 'data']),
   'visit': ('visits', ['client_id', 'day', 'text']),
+  'board': ('boards', ['client_id', 'name', 'created_at', 'data']),
   'shopping': (
     'shopping',
     ['client_id', 'name', 'unit', 'qty', 'done', 'done_at', 'archived'],
@@ -129,6 +132,14 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
   }
   if (kind == 'visit') {
     (d['client_id'] as String, d['day'] as int, d['text'] as String);
+  }
+  if (kind == 'board') {
+    final data = jsonDecode(d['data'] as String) as Map<String, dynamic>;
+    (data['rows'] as num, d['client_id'] as String, d['name'] as String);
+    for (final x in data['devices'] as List) {
+      Device.fromJson(x as Map<String, dynamic>);
+    }
+    (d['created_at'] as int,);
   }
   if (kind == 'protocol') {
     // uszkodzony zapis obwodów nie może wejść do bazy

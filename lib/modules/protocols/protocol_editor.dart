@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/app.dart';
 import '../../core/files.dart';
 import '../../core/widgets.dart';
+import '../boards/boards.dart';
 import '../clients/client_picker.dart';
 import '../sync/presence.dart';
 import 'circuit_editor.dart';
@@ -136,6 +137,39 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
     }
   }
 
+  Future<void> fromBoard() async {
+    void say(String text) =>
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(text)));
+    final id = p.clientId;
+    if (id == null) return say('Najpierw wybierz klienta.');
+    final boards = widget.app.boards.ofClient(id);
+    if (boards.isEmpty) return say('Ten klient nie ma jeszcze rozdzielnicy.');
+    final board = boards.length == 1
+        ? boards.single
+        : await showDialog<Board>(
+            context: context,
+            builder: (c) => SimpleDialog(
+              title: const Text('Rozdzielnica'),
+              children: [
+                for (final b in boards)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(c, b),
+                    child: Text(b.name),
+                  ),
+              ],
+            ),
+          );
+    if (board == null || !mounted) return;
+    final added = board.circuits({for (final c in p.circuits) c.id});
+    change(() => p.circuits.addAll(added));
+    say(
+      added.isEmpty
+          ? 'Te obwody już są w protokole.'
+          : 'Dodano obwodów: ${added.length}',
+    );
+  }
+
   Future<void> remove() async {
     if (!await confirm(context, 'Usunąć ten protokół?') || !mounted) return;
     widget.app.protocols.delete(p.id);
@@ -251,6 +285,14 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
             Text(
               'Obwody: ${p.circuits.length}. Ocena: ${p.verdict.label}',
               style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: fromBoard,
+                icon: const Icon(Icons.electrical_services),
+                label: const Text('Wczytaj z rozdzielnicy'),
+              ),
             ),
             for (final (i, c) in p.circuits.indexed)
               Builder(

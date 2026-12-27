@@ -36,6 +36,7 @@ const _restored = [
   'protocols',
   'shopping',
   'visits',
+  'boards',
   'conflicts',
 ];
 
@@ -116,6 +117,10 @@ const _migrations = <List<String>>[
     'ALTER TABLE shopping ADD COLUMN done_at INTEGER',
     'ALTER TABLE shopping ADD COLUMN archived INTEGER',
     'CREATE TABLE visits(id TEXT PRIMARY KEY, client_id TEXT NOT NULL, day INTEGER NOT NULL, text TEXT NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)',
+    "DELETE FROM settings WHERE key='sync.cursor'",
+  ],
+  [
+    'CREATE TABLE boards(id TEXT PRIMARY KEY, client_id TEXT NOT NULL, name TEXT NOT NULL, created_at INTEGER NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)',
     "DELETE FROM settings WHERE key='sync.cursor'",
   ],
 ];

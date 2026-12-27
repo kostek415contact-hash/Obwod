@@ -20,7 +20,7 @@ Object? _merge(Object? base, Object? local, Object? remote) {
     final result = <String, dynamic>{};
     for (final k in <String>{...remote.keys.cast(), ...local.keys.cast()}) {
       Object? at(Map<Object?, Object?> m) => m.containsKey(k) ? m[k] : _absent;
-      final v = k == 'lines' || k == 'circuits'
+      final v = k == 'lines' || k == 'circuits' || k == 'devices'
           ? _list(base[k] as List, local[k] as List, remote[k] as List)
           : _merge(at(base), at(local), at(remote));
       if (!identical(v, _absent)) result[k] = v;
@@ -50,18 +50,20 @@ List<Object?> _list(List base, List local, List remote) {
   return result;
 }
 
-/// Łączy wycenę albo protokół zmienione na dwóch urządzeniach: różne pozycje,
+/// Łączy wycenę, protokół albo rozdzielnicę zmienione na dwóch urządzeniach: różne pozycje,
 /// obwody i pola przechodzą obie. Zwraca null, gdy się nie da.
 Doc? mergeDocs(String kind, Doc base, Doc local, Doc remote) {
-  if (kind != 'quote' && kind != 'protocol') return null;
+  if (!const {'quote', 'protocol', 'board'}.contains(kind)) return null;
+  // protokół i rozdzielnica trzymają treść jako zapis JSON
+  final packed = kind != 'quote';
   if (base.deleted || local.deleted || remote.deleted) return null;
   try {
-    Map<String, dynamic> open(Doc d) => kind == 'protocol'
+    Map<String, dynamic> open(Doc d) => packed
         ? {...d.data, 'data': jsonDecode(d.data['data'] as String)}
         : d.data;
     final merged =
         _merge(open(base), open(local), open(remote)) as Map<String, dynamic>;
-    if (kind == 'protocol') merged['data'] = jsonEncode(merged['data']);
+    if (packed) merged['data'] = jsonEncode(merged['data']);
     return Doc(merged);
   } on _Clash {
     return null;

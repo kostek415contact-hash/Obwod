@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.11.0
+- rozdzielnice klienta: rzędy, aparaty, RCD z typem, przypisanie obwodów, zdjęcia
+- protokół może wczytać obwody z rozdzielnicy
+- typ RCD B+ w obwodzie
+
 ## 0.10.2
 - serwer z włączoną autoaktualizacją sprawdza nowe wydanie co 10 minut (uruchom raz jeszcze serwer-auto.sh)
 - wybór klienta z wyszukiwarką w wycenie, protokole i zakupach

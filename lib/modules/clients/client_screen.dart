@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/app.dart';
 import '../../core/money.dart';
 import '../../core/widgets.dart';
+import '../boards/board_screen.dart';
+import '../boards/boards.dart';
 import '../photos/photos.dart';
 import '../photos/photos_screen.dart';
 import '../protocols/protocol_editor.dart';
@@ -46,6 +48,14 @@ class _ClientScreenState extends State<ClientScreen> {
     if (mounted) setState(() {});
   }
 
+  Future<void> newBoard() async {
+    final name = await askBoardName(context, widget.app, client.id);
+    if (name == null || !mounted) return;
+    final board = Board(clientId: client.id, name: name);
+    widget.app.boards.save(board);
+    await open(BoardScreen(widget.app, client, board));
+  }
+
   Widget trash(String question, VoidCallback delete) => IconButton(
     icon: const Icon(Icons.delete_outline),
     tooltip: 'Usuń',
@@ -84,24 +94,13 @@ class _ClientScreenState extends State<ClientScreen> {
     setState(() {});
   }
 
-  Widget thumbnail(Photo ph) {
-    final file = widget.app.photos.file(ph);
-    return InkWell(
-      onTap: () => open(PhotoViewer(widget.app, ph)),
-      child: SizedBox.square(
-        dimension: 88,
-        child: file.existsSync()
-            ? Image.file(
-                file,
-                fit: BoxFit.cover,
-                cacheWidth: 200,
-                errorBuilder: (_, _, _) =>
-                    const Icon(Icons.broken_image_outlined),
-              )
-            : const Icon(Icons.cloud_download_outlined),
-      ),
-    );
-  }
+  Widget thumbnail(Photo ph) => PhotoThumbnail(
+    widget.app,
+    ph,
+    onClosed: () {
+      if (mounted) setState(() {});
+    },
+  );
 
   /// Dni z opisem pracy lub zdjęciami, od najnowszych.
   List<Widget> works() {
@@ -238,6 +237,11 @@ class _ClientScreenState extends State<ClientScreen> {
                         open(QuoteEditor(app, Quote(clientId: client.id))),
                   ),
                   OutlinedButton.icon(
+                    icon: const Icon(Icons.electrical_services),
+                    label: const Text('Nowa rozdzielnica'),
+                    onPressed: newBoard,
+                  ),
+                  OutlinedButton.icon(
                     icon: const Icon(Icons.edit_note),
                     label: const Text('Opis pracy'),
                     onPressed: editVisit,
@@ -258,6 +262,22 @@ class _ClientScreenState extends State<ClientScreen> {
                   ),
                 ],
               ),
+              header('Rozdzielnice'),
+              if (app.boards.ofClient(client.id).isEmpty)
+                empty('Jeszcze nie ma opisanej rozdzielnicy.'),
+              for (final b in app.boards.ofClient(client.id))
+                ListTile(
+                  leading: const Icon(Icons.electrical_services),
+                  title: Text(b.name),
+                  subtitle: Text(
+                    'obwody: ${b.devices.where((d) => d.isCircuit).length}',
+                  ),
+                  onTap: () => open(BoardScreen(app, client, b)),
+                  trailing: trash(
+                    'Usunąć rozdzielnicę ${b.name}?',
+                    () => app.boards.delete(b.id),
+                  ),
+                ),
               header('Prace i zdjęcia'),
               ...works(),
               header('Protokoły'),

@@ -283,6 +283,61 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('rozdzielnica i protokół z niej, ekran 360', (t) async {
+    t.view.physicalSize = const Size(360, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = AppData(openDatabase(null), '.');
+    final client = Client(name: 'Adam');
+    app.clients.save(client);
+
+    await t.pumpWidget(ObwodApp(app));
+    await t.tap(find.text('Klienci'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Adam'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Nowa rozdzielnica'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Zapisz'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Dodaj aparat'));
+    await t.pumpAndSettle();
+    // różnicówka bez typu nie przejdzie
+    await t.tap(find.widgetWithText(ChoiceChip, 'RCD'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Zapisz i następny'));
+    await t.pumpAndSettle();
+    expect(find.text('Wybierz prąd różnicowy i typ RCD.'), findsOneWidget);
+    for (final label in ['30 mA', 'A']) {
+      final chip = find.widgetWithText(ChoiceChip, label);
+      await t.ensureVisible(chip);
+      await t.tap(chip);
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.text('Zapisz i następny'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Zapisz'));
+    await t.pumpAndSettle();
+
+    final board = app.boards.ofClient(client.id).single;
+    expect(board.labels.values, ['RCD1', 'F1']);
+    expect(board.devices.last.rcdId, board.devices.first.id);
+    await t.scrollUntilVisible(
+      find.text('Nowy protokół z tymi obwodami'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await t.tap(find.text('Nowy protokół z tymi obwodami'));
+    await t.pumpAndSettle();
+    final circuit = app.protocols.all().single.circuits.single;
+    expect(
+      (circuit.symbol, circuit.amps, circuit.rcdMa, circuit.rcdType),
+      ('F1', 16, 30, 'A'),
+    );
+    expect(board.circuits({circuit.id}), isEmpty);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('ekran synchronizacji, ekran 360', (t) async {
     t.view.physicalSize = const Size(360, 800);
     t.view.devicePixelRatio = 1;

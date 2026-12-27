@@ -1,0 +1,290 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import '../../core/app.dart';
+import '../../core/widgets.dart';
+import '../clients/clients.dart';
+import '../photos/photos_screen.dart';
+import '../protocols/protocol_editor.dart';
+import '../protocols/protocols_screen.dart';
+import '../sync/presence.dart';
+import 'boards.dart';
+import 'device_editor.dart';
+
+/// Pyta o nazwę; dwie rozdzielnice klienta nie mogą się nazywać tak samo.
+Future<String?> askBoardName(
+  BuildContext context,
+  AppData app,
+  String clientId, {
+  Board? board,
+}) async {
+  final taken = {
+    for (final b in app.boards.ofClient(clientId))
+      if (b.id != board?.id) b.name.toLowerCase(),
+  };
+  var proposed = 'RG';
+  for (var i = 2; taken.contains(proposed.toLowerCase()); i++) {
+    proposed = 'RG $i';
+  }
+  final v = await askFields(
+    context,
+    'Rozdzielnica',
+    {'Nazwa, np. RG albo Piętro': board?.name ?? proposed},
+    validate: (v) => v[0].isEmpty
+        ? 'Podaj nazwę.'
+        : taken.contains(v[0].toLowerCase())
+        ? 'Ten klient ma już rozdzielnicę o tej nazwie.'
+        : null,
+  );
+  return v?[0];
+}
+
+/// Rzędy aparatów jednej rozdzielnicy. Każda zmiana zapisuje się od razu.
+class BoardScreen extends StatefulWidget {
+  const BoardScreen(this.app, this.client, this.board, {super.key});
+  final AppData app;
+  final Client client;
+  final Board board;
+  @override
+  State<BoardScreen> createState() => _BoardScreenState();
+}
+
+class _BoardScreenState extends State<BoardScreen> {
+  Board get board => widget.board;
+  late final presence = EditPresence(widget.app, 'board', board.id);
+
+  @override
+  void initState() {
+    super.initState();
+    presence.start();
+  }
+
+  @override
+  void dispose() {
+    presence.stop();
+    super.dispose();
+  }
+
+  void change(VoidCallback f) {
+    setState(f);
+    widget.app.boards.save(board);
+  }
+
+  Future<void> edit(Device device, {bool isNew = false}) async {
+    final result = await Navigator.push<(Device, bool)>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            DeviceEditor(board, device, isNew: isNew, presence: presence),
+      ),
+    );
+    if (result == null || !mounted) return;
+    change(() => board.put(result.$1));
+    if (result.$2) await edit(board.next(result.$1.row), isNew: true);
+  }
+
+  Future<void> rename() async {
+    final name = await askBoardName(
+      context,
+      widget.app,
+      board.clientId,
+      board: board,
+    );
+    if (name == null || !mounted) return;
+    // zdjęcia są przypięte po nazwie
+    for (final ph in widget.app.photos.ofClient(board.clientId)) {
+      if (ph.room == board.name) widget.app.photos.save(ph..room = name);
+    }
+    change(() => board.name = name);
+  }
+
+  Future<void> remove() async {
+    if (!await confirm(context, 'Usunąć rozdzielnicę ${board.name}?') ||
+        !mounted) {
+      return;
+    }
+    widget.app.boards.delete(board.id);
+    Navigator.pop(context);
+  }
+
+  Future<void> photo() async {
+    await addPhotos(
+      context,
+      widget.app,
+      board.clientId,
+      board.name,
+      camera: Platform.isAndroid,
+    );
+    if (mounted) setState(() {});
+  }
+
+  Future<void> protocol() async {
+    final p = blankProtocol(widget.app)
+      ..clientId = board.clientId
+      ..place = widget.client.address;
+    p.circuits.addAll(board.circuits({}));
+    widget.app.protocols.save(p);
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => ProtocolEditor(widget.app, p)),
+    );
+  }
+
+  Widget tile(Device d, String mark, Map<String, String> marks) {
+    final behind = board.byId(d.rcdId);
+    return Card(
+      child: ListTile(
+        onTap: () => edit(d),
+        leading: Container(
+          width: 48,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: const Color(0xFF17191C),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: FittedBox(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                mark,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+        ),
+        title: Text(d.name.isEmpty ? deviceKinds[d.kind] ?? 'Aparat' : d.name),
+        subtitle: Text(
+          [
+            d.spec,
+            if (behind != null) 'za ${marks[behind.id]}',
+            if (d.note.isNotEmpty) d.note,
+          ].where((s) => s.isNotEmpty).join(' · '),
+        ),
+        trailing: PopupMenuButton<String>(
+          onSelected: (v) async {
+            if (v == 'up') change(() => board.move(d, -1));
+            if (v == 'down') change(() => board.move(d, 1));
+            if (v == 'delete' &&
+                await confirm(context, 'Usunąć $mark?') &&
+                mounted) {
+              change(() => board.remove(d));
+            }
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'up', child: Text('Przesuń w lewo (wyżej)')),
+            PopupMenuItem(
+              value: 'down',
+              child: Text('Przesuń w prawo (niżej)'),
+            ),
+            PopupMenuItem(value: 'delete', child: Text('Usuń')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final marks = board.labels;
+    final photos = widget.app.photos
+        .ofClient(board.clientId)
+        .where((ph) => ph.room == board.name)
+        .toList();
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Rozdzielnica ${board.name}'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit_outlined),
+            tooltip: 'Zmień nazwę',
+            onPressed: rename,
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Usuń rozdzielnicę',
+            onPressed: remove,
+          ),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: EditArea(
+            presence,
+            ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                Text(widget.client.name),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final ph in photos)
+                      PhotoThumbnail(
+                        widget.app,
+                        ph,
+                        onClosed: () {
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: photo,
+                      icon: const Icon(Icons.add_a_photo_outlined),
+                      label: const Text('Zdjęcie'),
+                    ),
+                  ],
+                ),
+                for (var r = 0; r < board.rows; r++) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 16, 4, 4),
+                    child: Text(
+                      'Rząd ${r + 1}',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  for (final d in board.row(r)) tile(d, marks[d.id]!, marks),
+                  Row(
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => edit(board.next(r), isNew: true),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Dodaj aparat'),
+                      ),
+                      const Spacer(),
+                      if (r > 0 && r == board.rows - 1 && board.row(r).isEmpty)
+                        TextButton(
+                          onPressed: () => change(() => board.rows--),
+                          child: const Text('Usuń pusty rząd'),
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => change(() => board.rows++),
+                  icon: const Icon(Icons.table_rows_outlined),
+                  label: const Text('Dodaj rząd'),
+                ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: board.devices.any((d) => d.isCircuit)
+                      ? protocol
+                      : null,
+                  icon: const Icon(Icons.fact_check_outlined),
+                  label: const Text('Nowy protokół z tymi obwodami'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

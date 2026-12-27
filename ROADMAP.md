@@ -26,7 +26,8 @@
 - [x] skanowanie kodów kreskowych
 - [ ] własne naklejki QR
 - [x] zdjęcia instalacji przed tynkowaniem (z podziałem na pomieszczenia)
-- [ ] rozdzielnice: obwody, zdjęcia, etykiety
+- [x] rozdzielnice: obwody, zdjęcia, wczytywanie do protokołu
+- [ ] naklejka na drzwiczki (tabelka i kod QR)
 - [ ] podpis klienta na telefonie
 
 ## 0.4: firma
@@ -44,4 +45,9 @@
 - [ ] spadek napięcia, dobór przekroju i zabezpieczeń (z testami)
 - [x] protokoły pomiarów (wpisywane ręcznie, ocena według jawnych reguł)
 - [ ] import danych z Sonel MPI-520
+- [ ] odświeżenie interfejsu: nowocześniejszy, prostszy, z wygodami w obsłudze
 - [ ] czytelniejszy edytor protokołów (po pozostałych punktach)
+
+## Później
+- [ ] skanowanie rozdzielnicy aparatem (rozpoznawanie tekstu na telefonie)
+- [ ] otwieranie protokołu z kodu QR

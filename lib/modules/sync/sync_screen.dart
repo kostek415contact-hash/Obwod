@@ -13,6 +13,7 @@ const _kindNames = {
   'protocol': 'Protokół',
   'shopping': 'Zakupy',
   'visit': 'Opis pracy',
+  'board': 'Rozdzielnica',
   'photo': 'Zdjęcie',
   'company': 'Dane firmy',
 };

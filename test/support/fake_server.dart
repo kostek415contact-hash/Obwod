@@ -204,6 +204,7 @@ class FakeServer {
               kind == 'protocol' ||
               kind == 'shopping' ||
               kind == 'visit' ||
+              kind == 'board' ||
               (kind == 'item' && u['can_prices'] == true)) &&
           (deleted == false || u['can_delete'] == true));
 

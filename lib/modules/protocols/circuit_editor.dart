@@ -224,7 +224,7 @@ class _CircuitEditorState extends State<CircuitEditor> {
                   if (c.hasRcd) ...[
                     chips(
                       'Typ',
-                      {'AC': 'AC', 'A': 'A', 'F': 'F', 'B': 'B'},
+                      {'AC': 'AC', 'A': 'A', 'F': 'F', 'B': 'B', 'B+': 'B+'},
                       c.rcdType,
                       (v) => c.rcdType = v,
                     ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' show ThemeMode, ValueNotifier;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../modules/boards/boards.dart';
 import '../modules/clients/clients.dart';
 import '../modules/clients/visits.dart';
 import '../modules/photos/photos.dart';
@@ -22,6 +23,7 @@ class AppData {
       settings = SettingsRepo(db),
       photos = PhotoRepo(db, directory),
       visits = VisitRepo(db),
+      boards = BoardRepo(db),
       sync = Sync(db, directory) {
     theme.value =
         ThemeMode.values.asNameMap()[settings.get('theme')] ?? ThemeMode.system;
@@ -44,6 +46,7 @@ class AppData {
   final SettingsRepo settings;
   final PhotoRepo photos;
   final VisitRepo visits;
+  final BoardRepo boards;
   final Sync sync;
 
   /// Rośnie, gdy dane zmieniły się poza otwartym ekranem.

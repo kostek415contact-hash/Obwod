@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/database.dart';
+import 'package:obwod/modules/boards/boards.dart';
 import 'package:obwod/modules/clients/clients.dart';
 import 'package:obwod/modules/clients/visits.dart';
 import 'package:obwod/modules/pricelist/pricelist.dart';
@@ -338,6 +339,20 @@ void main() {
     expect(a.shopping.history(client.id).single.doneAt, item.doneAt);
     expect(a.shopping.all().any((i) => i.id == item.id), isFalse);
     expect(a.sync.hasPending(), isFalse);
+
+    // rozdzielnica: każdy dopisuje aparat, oba zostają
+    final board = Board(clientId: client.id, name: 'RG');
+    a.boards.save(board);
+    await a.sync.run();
+    await b.sync.run();
+    Board seen(AppData app) => app.boards.ofClient(client.id).single;
+    a.boards.save(seen(a)..devices.add(Device(name: 'kuchnia')));
+    b.boards.save(seen(b)..devices.add(Device(name: 'salon')));
+    await a.sync.run();
+    expect((await b.sync.run())!.conflicts, 0);
+    await a.sync.run();
+    expect(seen(a).devices.map((d) => d.name), ['kuchnia', 'salon']);
+    expect(seen(b).devices.length, 2);
 
     // obecność w edytorze
     final ea = EditPresence(a, 'protocol', protocol.id);
