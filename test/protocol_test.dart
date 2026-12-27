@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/database.dart';
 import 'package:obwod/modules/clients/clients.dart';
+import 'package:obwod/modules/protocols/protocol_files.dart';
 import 'package:obwod/modules/protocols/protocol_pdf.dart';
 import 'package:obwod/modules/protocols/protocols.dart';
 import 'package:obwod/modules/settings/settings.dart';
@@ -120,7 +121,21 @@ void main() {
       setting: SettingsRepo(db).get,
       regular: font('DejaVuSans.ttf'),
       bold: font('DejaVuSans-Bold.ttf'),
+      logo: File('assets/icon.png').existsSync()
+          ? File('assets/icon.png').readAsBytesSync()
+          : null,
     );
+    final dir = Directory.systemTemp.createTempSync('obwod');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final files = ProtocolFiles(dir.path);
+    final png = [0x89, 0x50, 0x4E, 0x47, 13, 10, 26, 10, 0];
+    await files.add('../../a.png', png);
+    await files.add('a.png', png);
+    expect(files.list().map((f) => f.path.split('/').last), [
+      '2-a.png',
+      'a.png',
+    ]);
+    await expectLater(files.add('x.png', [1, 2, 3]), throwsFormatException);
     File('build/protokol-test.pdf')
       ..createSync(recursive: true)
       ..writeAsBytesSync(pdf);

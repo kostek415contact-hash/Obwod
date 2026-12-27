@@ -48,6 +48,7 @@ double? parseInsulation(String text) =>
 class Circuit {
   Circuit({
     this.name = '',
+    this.breaker = '',
     this.symbol = '',
     this.room = '',
     this.type = 'B',
@@ -69,7 +70,7 @@ class Circuit {
     this.note = '',
   }) : iso = iso ?? {};
 
-  String name, symbol, room, type, rcdType, note;
+  String name, breaker, symbol, room, type, rcdType, note;
 
   /// Prąd znamionowy zabezpieczenia i ręcznie podany prąd wyłączający (inne).
   /// [riso] to jedna wartość izolacji z protokołów sprzed wersji 0.6.
@@ -89,6 +90,7 @@ class Circuit {
 
   Map<String, dynamic> toJson() => {
     'name': name,
+    'breaker': breaker,
     'symbol': symbol,
     'room': room,
     'type': type,
@@ -115,6 +117,7 @@ class Circuit {
     String s(String k, [String or = '']) => j[k] as String? ?? or;
     return Circuit(
       name: s('name'),
+      breaker: s('breaker'),
       symbol: s('symbol'),
       room: s('room'),
       type: s('type', 'B'),
@@ -223,14 +226,40 @@ Assessment assess(
 
 const testKinds = ['okresowe', 'odbiorcze'];
 
+const installations = ['nowa', 'rozbudowa', 'modyfikacja', 'istniejąca'];
+
 /// Domyślny wykaz; w protokole można go zmienić.
 const defaultNorms =
+    'Ustawa z dnia 7 lipca 1994 r. Prawo budowlane\n'
+    'Ustawa z dnia 10 kwietnia 1997 r. Prawo energetyczne\n'
+    'Rozporządzenie MFiG z dnia 20 listopada 2026 r. w sprawie warunków technicznych budynków (Dz.U. 2026 poz. 1579)\n'
+    'Rozporządzenie Ministra Energii z dnia 28 sierpnia 2019 r. w sprawie bezpieczeństwa i higieny pracy przy urządzeniach energetycznych\n'
+    'Rozporządzenie Ministra Klimatu i Środowiska z dnia 1 lipca 2022 r. w sprawie stwierdzania posiadania kwalifikacji\n'
     'PN-HD 60364-6:2016-07 Instalacje elektryczne niskiego napięcia. Sprawdzanie\n'
     'PN-HD 60364-4-41:2017-09 Ochrona przed porażeniem elektrycznym\n'
     'PN-HD 60364-5-54 Układy uziemiające i przewody ochronne\n'
     'PN-EN 61557 Przyrządy do sprawdzania środków ochrony\n'
     'PN-EN 60898-1 Wyłączniki nadprądowe\n'
     'PN-EN 61008-1, PN-EN 61009-1 Wyłączniki różnicowoprądowe';
+
+/// Wykaz domyślny z wersji 0.6; nie przenosimy go do nowych protokołów.
+const previousDefaultNorms =
+    'PN-HD 60364-6:2016-07 Instalacje elektryczne niskiego napięcia. Sprawdzanie\n'
+    'PN-HD 60364-4-41:2017-09 Ochrona przed porażeniem elektrycznym\n'
+    'PN-HD 60364-5-54 Układy uziemiające i przewody ochronne\n'
+    'PN-EN 61557 Przyrządy do sprawdzania środków ochrony\n'
+    'PN-EN 60898-1 Wyłączniki nadprądowe\n'
+    'PN-EN 61008-1, PN-EN 61009-1 Wyłączniki różnicowoprądowe';
+
+/// Pola tekstowe protokołu trzymane pod własnymi nazwami.
+const protocolTexts = [
+  'inspectorCert',
+  'supervisorCert',
+  'meterSerial',
+  'works',
+  'limitations',
+  'deviations',
+];
 
 class Protocol {
   Protocol({
@@ -251,15 +280,22 @@ class Protocol {
     this.meter = '',
     this.norms = defaultNorms,
     this.notes = '',
+    this.installation = 'istniejąca',
+    Map<String, String>? extra,
     List<Circuit>? circuits,
   }) : id = id ?? newId(),
+       extra = extra ?? {},
        createdAt = createdAt ?? now(),
        circuits = circuits ?? [];
 
   final String id;
   String? clientId;
   String title, place, network, inspector, supervisor, meter, notes, norms;
-  String number, testKind, nextDate, conditions;
+  String number, testKind, nextDate, conditions, installation;
+
+  /// Wartości pól z [protocolTexts].
+  final Map<String, String> extra;
+  String text(String key) => extra[key] ?? '';
   int createdAt;
   double u0;
   bool strict;
@@ -289,6 +325,8 @@ class ProtocolRepo {
       conditions: s('conditions'),
       supervisor: s('supervisor'),
       norms: d['norms'] as String? ?? defaultNorms,
+      installation: d['installation'] as String? ?? 'istniejąca',
+      extra: {for (final k in protocolTexts) k: s(k)},
       place: s('place'),
       network: s('network'),
       u0: (d['u0'] as num?)?.toDouble() ?? 230,
@@ -325,6 +363,8 @@ class ProtocolRepo {
         'conditions': p.conditions,
         'supervisor': p.supervisor,
         'norms': p.norms,
+        'installation': p.installation,
+        for (final k in protocolTexts) k: p.text(k),
         'place': p.place,
         'network': p.network,
         'u0': p.u0,

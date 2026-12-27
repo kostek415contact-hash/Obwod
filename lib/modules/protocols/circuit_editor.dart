@@ -172,6 +172,11 @@ class _CircuitEditorState extends State<CircuitEditor> {
                   text('Nazwa obwodu / punkt', c.name, (v) => c.name = v),
                   text('Symbol (np. F1)', c.symbol, (v) => c.symbol = v),
                   text(
+                    'Wyłącznik (np. S 301)',
+                    c.breaker,
+                    (v) => c.breaker = v,
+                  ),
+                  text(
                     'Pomieszczenie / rozdzielnica',
                     c.room,
                     (v) => c.room = v,

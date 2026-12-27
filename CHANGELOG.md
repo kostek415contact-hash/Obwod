@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.7.0
+- protokół w układzie jak w PE6: strona tytułowa, orzeczenie, wyniki, legenda,
+  kryteria, akty prawne, załączniki, informacje, statystyki, terminy, spis treści
+- własne logo i załączniki (uprawnienia, świadectwa wzorcowania)
+- wyłącznik przy obwodzie, rodzaj instalacji, uwagi i ograniczenia
+
 ## 0.6.0
 - protokół PDF w układzie jak z programów Sonel PE: strona tytułowa, osobne
   tabele badań z legendą, kryteriami i normami

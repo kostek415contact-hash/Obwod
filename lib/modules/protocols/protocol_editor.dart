@@ -5,6 +5,7 @@ import '../../core/app.dart';
 import '../../core/files.dart';
 import '../../core/widgets.dart';
 import 'circuit_editor.dart';
+import 'protocol_files.dart';
 import 'protocol_pdf.dart';
 import 'protocols.dart';
 import 'protocols_screen.dart';
@@ -48,6 +49,9 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
     ),
   );
 
+  Widget extra(String label, String key) =>
+      field(label, p.text(key), (v) => p.extra[key] = v, lines: 4);
+
   Future<void> edit(Circuit circuit, {int? index}) async {
     final result = await Navigator.push<Circuit>(
       context,
@@ -70,6 +74,7 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
         ? Circuit(amps: 16)
         : Circuit(
             room: last.room,
+            breaker: last.breaker,
             phases: last.phases,
             rcdType: last.rcdType,
             type: last.type,
@@ -86,6 +91,8 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
     final bytes = await buildProtocolPdf(
       protocol: p,
       client: widget.app.clients.byId(p.clientId),
+      logo: await ProtocolFiles(widget.app.directory).logoBytes(),
+      attachments: await ProtocolFiles(widget.app.directory).read(),
       setting: widget.app.settings.get,
       regular: await rootBundle.load('assets/fonts/DejaVuSans.ttf'),
       bold: await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'),
@@ -143,22 +150,20 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
           field('Numer protokołu', p.number, (v) => p.number = v),
           field('Nazwa', p.title, (v) => p.title = v),
           field('Adres obiektu', p.place, (v) => p.place = v),
-          field(
-            'Kto mierzył (z numerem uprawnień)',
-            p.inspector,
-            (v) => p.inspector = v,
-          ),
+          field('Kto mierzył', p.inspector, (v) => p.inspector = v),
+          extra('Numery uprawnień wykonującego', 'inspectorCert'),
           field('Kto sprawdził (dozór)', p.supervisor, (v) => p.supervisor = v),
-          field(
-            'Przyrząd, numer seryjny, data wzorcowania',
-            p.meter,
-            (v) => p.meter = v,
-          ),
-          field('Warunki pomiarów', p.conditions, (v) => p.conditions = v),
+          extra('Numery uprawnień sprawdzającego', 'supervisorCert'),
+          field('Przyrząd (producent i model)', p.meter, (v) => p.meter = v),
+          extra('Numer seryjny przyrządu', 'meterSerial'),
+          field('Pogoda', p.conditions, (v) => p.conditions = v),
           field('Data następnego badania', p.nextDate, (v) => p.nextDate = v),
-          field('Uwagi i zalecenia', p.notes, (v) => p.notes = v, lines: 6),
+          field('Uwagi do orzeczenia', p.notes, (v) => p.notes = v, lines: 6),
+          extra('Opis prac instalacyjnych', 'works'),
+          extra('Ograniczenia przy pomiarach', 'limitations'),
+          extra('Niezgodności z normami', 'deviations'),
           field(
-            'Normy (po jednej w wierszu)',
+            'Akty prawne i normy (po jednej w wierszu)',
             p.norms,
             (v) => p.norms = v,
             lines: 12,
@@ -172,6 +177,20 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
                   label: Text('badanie $k'),
                   selected: p.testKind == k,
                   onSelected: (_) => change(() => p.testKind = k),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text('Instalacja'),
+              for (final k in installations)
+                ChoiceChip(
+                  label: Text(k),
+                  selected: p.installation == k,
+                  onSelected: (_) => change(() => p.installation = k),
                 ),
             ],
           ),

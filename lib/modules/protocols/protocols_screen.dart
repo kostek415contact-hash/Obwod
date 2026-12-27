@@ -44,10 +44,16 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
       (p) => DateTime.fromMillisecondsSinceEpoch(p.createdAt).year == d.year,
     );
     return Protocol(
+      extra: {
+        for (final k in ['inspectorCert', 'supervisorCert', 'meterSerial'])
+          k: last?.text(k) ?? '',
+      },
       number:
           '${thisYear.length + 1}/${d.month.toString().padLeft(2, '0')}/${d.year}',
       supervisor: last?.supervisor ?? '',
-      norms: last?.norms ?? defaultNorms,
+      norms: last == null || last.norms == previousDefaultNorms
+          ? defaultNorms
+          : last.norms,
       inspector: last?.inspector ?? '',
       meter: last?.meter ?? 'Sonel MPI-520',
     );

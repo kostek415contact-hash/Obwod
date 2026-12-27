@@ -9,6 +9,7 @@ import '../../core/database.dart';
 import '../../core/files.dart';
 import '../../core/version.dart';
 import '../../core/widgets.dart';
+import '../protocols/files_section.dart';
 import '../sync/sync_screen.dart';
 import '../updates/update_dialog.dart';
 import 'settings.dart';
@@ -102,6 +103,8 @@ class SettingsScreen extends StatelessWidget {
               onChanged: (v) => app.settings.set(f.key, v.trim()),
             ),
           ),
+        const SizedBox(height: 24),
+        ProtocolFilesSection(app),
         const SizedBox(height: 24),
         OutlinedButton.icon(
           onPressed: () => backup(context),
