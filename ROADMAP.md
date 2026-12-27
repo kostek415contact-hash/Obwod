@@ -23,7 +23,8 @@
 - [ ] wycena pracownika jako szkic do zatwierdzenia, bez rabatu
 
 ## 0.3: w terenie
-- [ ] skanowanie kodów i własne naklejki QR
+- [x] skanowanie kodów kreskowych
+- [ ] własne naklejki QR
 - [x] zdjęcia instalacji przed tynkowaniem (z podziałem na pomieszczenia)
 - [ ] rozdzielnice: obwody, zdjęcia, etykiety
 - [ ] podpis klienta na telefonie
@@ -43,3 +44,4 @@
 - [ ] spadek napięcia, dobór przekroju i zabezpieczeń (z testami)
 - [x] protokoły pomiarów (wpisywane ręcznie, ocena według jawnych reguł)
 - [ ] import danych z Sonel MPI-520
+- [ ] czytelniejszy edytor protokołów (po pozostałych punktach)

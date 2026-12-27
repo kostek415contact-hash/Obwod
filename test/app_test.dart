@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/database.dart';
 import 'package:obwod/main.dart';
+import 'package:obwod/modules/pricelist/markup.dart';
 import 'package:obwod/modules/photos/photos_screen.dart';
 import 'package:obwod/modules/photos/photos.dart';
 import 'package:obwod/modules/clients/clients.dart';
@@ -95,6 +96,59 @@ void main() {
     await t.pumpAndSettle();
     expect(app.shopping.all().single.done, isTrue);
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('cennik: narzut liczy cenę, a z cennika widać ilość', (t) async {
+    t.view.physicalSize = const Size(360, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = AppData(openDatabase(null), '.');
+    await t.pumpWidget(ObwodApp(app));
+    await t.tap(find.text('Cennik'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Materiały'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Dodaj pozycję'));
+    await t.pumpAndSettle();
+    final fields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    // lista jednostek nie jest polem tekstowym: nazwa, zakup, narzut, cena, kod
+    await t.enterText(fields.at(0), 'Puszka');
+    await t.enterText(fields.at(1), '10');
+    await t.enterText(fields.at(2), '25');
+    await t.enterText(fields.at(4), '5901234123457');
+    await t.tap(find.text('Zapisz'));
+    await t.pumpAndSettle();
+    final item = app.prices.byCode('5901234123457')!;
+    expect((item.buyPrice, item.price, item.unit), (1000, 1250, 'szt.'));
+    expect(app.settings.get('markup'), '25');
+
+    await t.tap(find.text('Zakupy'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Z cennika'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Dodaj'));
+    await t.tap(find.byTooltip('Dodaj'));
+    await t.pumpAndSettle();
+    expect(app.shopping.quantity(null, 'Puszka', 'szt.'), 2000);
+    await t.tap(find.byTooltip('Odejmij'));
+    await t.pumpAndSettle();
+    expect(app.shopping.all().single.qty, 1000);
+    // czytnik USB: kod i Enter
+    await t.enterText(find.byType(TextField), '5901234123457');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(app.shopping.all().single.qty, 2000);
+    expect(t.takeException(), isNull);
+  });
+
+  test('przeliczanie ceny z narzutu', () {
+    expect(recalculate(0, '10', '30', ''), ('30', '13.00'));
+    expect(recalculate(2, '10', '30', '15'), ('50', '15'));
+    expect(recalculate(0, '', '30', '15'), ('30', '15'));
+    expect(markupText(0, 100), '');
   });
 
   testWidgets('ekran synchronizacji, ekran 360', (t) async {

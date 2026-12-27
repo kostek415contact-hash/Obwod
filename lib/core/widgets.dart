@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../modules/scanner/scanner.dart';
+import 'money.dart';
+
 Future<bool> confirm(BuildContext context, String question) async =>
     await showDialog<bool>(
       context: context,
@@ -27,17 +30,41 @@ Future<List<String>?> askFields(
   Map<String, String> fields, {
   String? Function(List<String>)? validate,
   int lines = 1,
+  Map<int, List<String>> choices = const {},
+  Set<int> scanFields = const {},
+  void Function(int changed, List<TextEditingController> fields)? onChanged,
 }) => showDialog<List<String>>(
   context: context,
-  builder: (_) => _FieldsDialog(title, fields, validate, lines),
+  builder: (_) => _FieldsDialog(
+    title,
+    fields,
+    validate,
+    lines,
+    choices,
+    scanFields,
+    onChanged,
+  ),
 );
 
 class _FieldsDialog extends StatefulWidget {
-  const _FieldsDialog(this.title, this.fields, this.validate, this.lines);
+  const _FieldsDialog(
+    this.title,
+    this.fields,
+    this.validate,
+    this.lines,
+    this.choices,
+    this.scanFields,
+    this.onChanged,
+  );
   final String title;
   final Map<String, String> fields;
   final String? Function(List<String>)? validate;
   final int lines;
+
+  /// Pola o tych numerach to lista wyboru zamiast tekstu.
+  final Map<int, List<String>> choices;
+  final Set<int> scanFields;
+  final void Function(int, List<TextEditingController>)? onChanged;
   @override
   State<_FieldsDialog> createState() => _FieldsDialogState();
 }
@@ -66,6 +93,44 @@ class _FieldsDialogState extends State<_FieldsDialog> {
     }
   }
 
+  InputDecoration decoration(int i) => InputDecoration(
+    labelText: widget.fields.keys.elementAt(i),
+    border: const OutlineInputBorder(),
+    suffixIcon: widget.scanFields.contains(i) && canScan
+        ? IconButton(
+            icon: const Icon(Icons.qr_code_scanner),
+            tooltip: 'Skanuj kod',
+            onPressed: () async {
+              final code = await scanCode(context);
+              if (code != null && mounted) controllers[i].text = code;
+            },
+          )
+        : null,
+  );
+
+  Widget field(int i) => TextField(
+    controller: controllers[i],
+    autofocus: i == 0,
+    maxLines: widget.lines,
+    onChanged: (_) => widget.onChanged?.call(i, controllers),
+    onSubmitted: (_) => submit(),
+    decoration: decoration(i),
+  );
+
+  Widget choice(int i) {
+    final value = controllers[i].text;
+    return DropdownButtonFormField<String>(
+      initialValue: value,
+      isExpanded: true,
+      decoration: decoration(i),
+      items: [
+        for (final v in {...widget.choices[i]!, value})
+          DropdownMenuItem(value: v, child: Text(v)),
+      ],
+      onChanged: (v) => controllers[i].text = v ?? value,
+    );
+  }
+
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(widget.title),
@@ -78,16 +143,7 @@ class _FieldsDialogState extends State<_FieldsDialog> {
           for (var i = 0; i < controllers.length; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: TextField(
-                controller: controllers[i],
-                autofocus: i == 0,
-                maxLines: widget.lines,
-                onSubmitted: (_) => submit(),
-                decoration: InputDecoration(
-                  labelText: widget.fields.keys.elementAt(i),
-                  border: const OutlineInputBorder(),
-                ),
-              ),
+              child: widget.choices.containsKey(i) ? choice(i) : field(i),
             ),
           if (error != null)
             Text(
@@ -107,22 +163,103 @@ class _FieldsDialogState extends State<_FieldsDialog> {
   );
 }
 
-class SearchField extends StatelessWidget {
-  const SearchField({super.key, required this.hint, required this.onChanged});
+class SearchField extends StatefulWidget {
+  const SearchField({
+    super.key,
+    required this.hint,
+    required this.onChanged,
+    this.onCode,
+  });
   final String hint;
   final ValueChanged<String> onChanged;
+
+  /// Kod ze skanera albo z czytnika USB (zatwierdzony Enterem). Zwraca true,
+  /// gdy został obsłużony: wtedy pole się czyści.
+  final bool Function(String code)? onCode;
+  @override
+  State<SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<SearchField> {
+  final controller = TextEditingController();
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void set(String text) {
+    controller.text = text;
+    widget.onChanged(text);
+  }
+
+  void code(String value) {
+    if (value.trim().isEmpty) return;
+    set(value.trim());
+    if (widget.onCode!(value.trim())) set('');
+  }
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.all(12),
     child: TextField(
-      onChanged: onChanged,
+      controller: controller,
+      onChanged: widget.onChanged,
+      onSubmitted: widget.onCode == null ? null : code,
       decoration: InputDecoration(
-        hintText: hint,
+        hintText: widget.hint,
         prefixIcon: const Icon(Icons.search),
+        suffixIcon: widget.onCode != null && canScan
+            ? IconButton(
+                icon: const Icon(Icons.qr_code_scanner),
+                tooltip: 'Skanuj kod',
+                onPressed: () async {
+                  final value = await scanCode(context);
+                  if (value != null && mounted) code(value);
+                },
+              )
+            : null,
         filled: true,
         fillColor: Theme.of(context).colorScheme.surfaceContainerLowest,
         border: const OutlineInputBorder(),
       ),
     ),
+  );
+}
+
+/// Ile już dodano: przycisk minus, liczba i plus.
+class QtyStepper extends StatelessWidget {
+  const QtyStepper({
+    super.key,
+    required this.qty,
+    required this.onMinus,
+    required this.onPlus,
+  });
+
+  /// W tysięcznych częściach jednostki.
+  final int qty;
+  final VoidCallback onMinus, onPlus;
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (qty > 0) ...[
+        IconButton(
+          tooltip: 'Odejmij',
+          onPressed: onMinus,
+          icon: const Icon(Icons.remove_circle_outline),
+        ),
+        Text(
+          formatQty(qty),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+      ],
+      IconButton(
+        tooltip: 'Dodaj',
+        onPressed: onPlus,
+        icon: const Icon(Icons.add_circle),
+      ),
+    ],
   );
 }

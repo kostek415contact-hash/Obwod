@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.9.0
+- przy dodawaniu z cennika widać ilość każdej pozycji, można odejmować
+- jednostki wybierane z listy
+- cena sprzedaży liczona z ceny zakupu i narzutu
+- skanowanie kodów aparatem na telefonie, czytnik USB na komputerze
+
 ## 0.8.0
 - lista zakupów: ogólna i dla klientów, dodawanie ręczne, z cennika i z wyceny
 - po aktualizacji programu zaktualizuj serwer (konto.sh)

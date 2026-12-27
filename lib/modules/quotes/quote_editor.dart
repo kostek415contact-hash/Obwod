@@ -63,6 +63,38 @@ class _QuoteEditorState extends State<QuoteEditor> {
       useSafeArea: true,
       builder: (c) => StatefulBuilder(
         builder: (c, setSheet) {
+          // ta sama pozycja w tej samej cenie to jeden wiersz wyceny
+          Iterable<QuoteLine> same(PriceItem i) => q.lines.where(
+            (l) =>
+                l.kind == i.kind &&
+                l.name == i.name &&
+                l.price == i.price &&
+                l.unit == i.unit,
+          );
+          void add(PriceItem i) {
+            change(() {
+              final found = same(i);
+              if (found.isEmpty) {
+                q.lines.add(QuoteLine.fromItem(i));
+              } else {
+                found.first.qty += 1000;
+              }
+            });
+            setSheet(() {});
+          }
+
+          void remove(PriceItem i) {
+            change(() {
+              final line = same(i).first;
+              if (line.qty <= 1000) {
+                q.lines.remove(line);
+              } else {
+                line.qty -= 1000;
+              }
+            });
+            setSheet(() {});
+          }
+
           final list = items
               .where((i) => matches('${i.name} ${i.code}', query))
               .toList();
@@ -71,8 +103,15 @@ class _QuoteEditorState extends State<QuoteEditor> {
             child: Column(
               children: [
                 SearchField(
-                  hint: 'Szukaj w cenniku…',
+                  hint: 'Nazwa lub kod…',
                   onChanged: (v) => setSheet(() => query = v),
+                  onCode: (code) {
+                    final found = items
+                        .where((i) => i.code == code)
+                        .firstOrNull;
+                    if (found != null) add(found);
+                    return found != null;
+                  },
                 ),
                 if (items.isEmpty)
                   const Padding(
@@ -90,33 +129,12 @@ class _QuoteEditorState extends State<QuoteEditor> {
                           subtitle: Text(
                             '${i.kind.label} · ${formatMoney(i.price)} / ${i.unit}',
                           ),
-                          trailing: const Icon(Icons.add_circle),
-                          onTap: () {
-                            change(() {
-                              // ta sama pozycja w tej samej cenie zwiększa ilość
-                              final same = q.lines.where(
-                                (l) =>
-                                    l.kind == i.kind &&
-                                    l.name == i.name &&
-                                    l.price == i.price &&
-                                    l.unit == i.unit,
-                              );
-                              if (same.isEmpty) {
-                                q.lines.add(QuoteLine.fromItem(i));
-                              } else {
-                                same.first.qty += 1000;
-                              }
-                            });
-                            ScaffoldMessenger.of(context)
-                              ..hideCurrentSnackBar()
-                              ..showSnackBar(
-                                SnackBar(
-                                  content: Text('Dodano: ${i.name}'),
-                                  duration: const Duration(seconds: 1),
-                                ),
-                              );
-                            setSheet(() {});
-                          },
+                          onTap: () => add(i),
+                          trailing: QtyStepper(
+                            qty: same(i).fold(0, (s, l) => s + l.qty),
+                            onPlus: () => add(i),
+                            onMinus: () => remove(i),
+                          ),
                         ),
                     ],
                   ),

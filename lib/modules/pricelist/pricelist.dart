@@ -66,6 +66,10 @@ class PriceRepo {
   PriceRepo(this.db);
   final Database db;
 
+  /// Materiał o tym kodzie kreskowym.
+  PriceItem? byCode(String code) =>
+      all().where((i) => i.code == code).firstOrNull;
+
   List<PriceItem> all() =>
       db
           .select('SELECT * FROM items WHERE deleted=0')

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/app.dart';
 import '../../core/money.dart';
+import '../../core/units.dart';
 import '../../core/widgets.dart';
+import 'markup.dart';
 import 'pricelist.dart';
 
 class PriceListScreen extends StatefulWidget {
@@ -18,26 +20,51 @@ class _PriceListScreenState extends State<PriceListScreen> {
 
   Future<void> edit(PriceItem item) async {
     final material = item.kind == ItemKind.material;
+    final isNew = item.name.isEmpty;
+    final title = material ? 'Materiał' : 'Usługa';
+    final price = item.price == 0 ? '' : moneyText(item.price);
     final v = await askFields(
       context,
-      item.kind == ItemKind.labor ? 'Usługa' : 'Materiał',
-      {
-        'Nazwa': item.name,
-        'Jednostka': item.unit,
-        'Cena sprzedaży netto (zł)': item.price == 0
-            ? ''
-            : (item.price / 100).toStringAsFixed(2),
-        if (material)
-          'Cena zakupu netto (zł)': item.buyPrice == null
-              ? ''
-              : (item.buyPrice! / 100).toStringAsFixed(2),
-        if (material) 'Kod kreskowy': item.code,
-      },
+      title,
+      material
+          ? {
+              'Nazwa': item.name,
+              'Jednostka': item.unit,
+              'Cena zakupu netto (zł)': moneyText(item.buyPrice),
+              'Narzut (%)': isNew
+                  ? widget.app.settings.get('markup')
+                  : markupText(item.buyPrice, item.price),
+              'Cena sprzedaży netto (zł)': price,
+              'Kod kreskowy': item.code,
+            }
+          : {
+              'Nazwa': item.name,
+              'Jednostka': item.unit,
+              'Cena sprzedaży netto (zł)': price,
+            },
+      choices: const {1: units},
+      scanFields: material ? const {5} : const {},
+      // zakup i narzut liczą cenę, a wpisana cena pokazuje narzut
+      onChanged: !material
+          ? null
+          : (changed, f) {
+              if (changed < 2 || changed > 4) return;
+              final (markup, sale) = recalculate(
+                changed - 2,
+                f[2].text,
+                f[3].text,
+                f[4].text,
+              );
+              if (f[3].text != markup) f[3].text = markup;
+              if (f[4].text != sale) f[4].text = sale;
+            },
       validate: (v) {
         if (v[0].isEmpty) return 'Podaj nazwę.';
-        if (parseMoney(v[2]) == null) return 'Błędna cena sprzedaży.';
-        if (material && v[3].isNotEmpty && parseMoney(v[3]) == null) {
+        if (material && v[2].isNotEmpty && parseMoney(v[2]) == null) {
           return 'Błędna cena zakupu.';
+        }
+        if (parseMoney(v[material ? 4 : 2]) == null) {
+          return 'Błędna cena sprzedaży.';
         }
         return null;
       },
@@ -46,14 +73,23 @@ class _PriceListScreenState extends State<PriceListScreen> {
     item
       ..name = v[0]
       ..unit = v[1].isEmpty ? 'szt.' : v[1]
-      ..price = parseMoney(v[2])!;
+      ..price = parseMoney(v[material ? 4 : 2])!;
     if (material) {
       item
-        ..buyPrice = parseMoney(v[3])
-        ..code = v[4];
+        ..buyPrice = parseMoney(v[2])
+        ..code = v[5];
+      // następny nowy materiał dostanie ten sam narzut
+      if (parseMarkup(v[3]) != null) widget.app.settings.set('markup', v[3]);
     }
     widget.app.prices.save(item);
     if (mounted) setState(() {});
+  }
+
+  /// Zeskanowany kod: otwiera materiał albo zakłada nowy z tym kodem.
+  bool openCode(String code) {
+    final found = widget.app.prices.byCode(code);
+    edit(found ?? PriceItem(kind: ItemKind.material, code: code));
+    return true;
   }
 
   Future<void> import() async {
@@ -143,8 +179,9 @@ class _PriceListScreenState extends State<PriceListScreen> {
             ),
           ),
           SearchField(
-            hint: 'Szukaj w cenniku…',
+            hint: 'Nazwa lub kod…',
             onChanged: (v) => setState(() => query = v),
+            onCode: openCode,
           ),
           Expanded(
             child: ListView(

@@ -53,17 +53,35 @@ class ShoppingRepo {
 
   /// Ta sama niekupiona pozycja na tej samej liście zwiększa ilość.
   void add(ShopItem item) {
-    final same = all().where(
-      (i) =>
-          !i.done &&
-          i.clientId == item.clientId &&
-          i.unit == item.unit &&
-          fold(i.name) == fold(item.name),
-    );
+    final same = _open(item.clientId, item.name, item.unit);
     if (same.isEmpty) {
       save(item);
     } else {
       save(same.first..qty += item.qty);
+    }
+  }
+
+  /// Niekupione pozycje tego materiału na danej liście.
+  Iterable<ShopItem> _open(String? client, String name, String unit) =>
+      all().where(
+        (i) =>
+            !i.done &&
+            i.clientId == client &&
+            i.unit == unit &&
+            fold(i.name) == fold(name),
+      );
+
+  int quantity(String? client, String name, String unit) =>
+      _open(client, name, unit).fold(0, (s, i) => s + i.qty);
+
+  /// Odejmuje jedną sztukę (metr); przy zerze pozycja znika.
+  void takeOne(String? client, String name, String unit) {
+    final item = _open(client, name, unit).firstOrNull;
+    if (item == null) return;
+    if (item.qty <= 1000) {
+      delete(item.id);
+    } else {
+      save(item..qty -= 1000);
     }
   }
 

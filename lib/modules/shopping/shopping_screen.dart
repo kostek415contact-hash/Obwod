@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/app.dart';
 import '../../core/money.dart';
+import '../../core/units.dart';
 import '../../core/widgets.dart';
 import '../clients/clients.dart';
 import '../pricelist/pricelist.dart';
@@ -55,6 +56,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
         'Ilość': item == null ? '1' : formatQty(item.qty),
         'Jednostka': item?.unit ?? 'szt.',
       },
+      choices: const {2: units},
       validate: (v) {
         if (v[0].isEmpty) return 'Podaj nazwę.';
         if ((parseQty(v[1]) ?? 0) <= 0) return 'Podaj ilość większą od zera.';
@@ -90,58 +92,68 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
         .where((i) => i.kind == ItemKind.material)
         .toList();
     var query = '';
-    var added = 0;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (c) => StatefulBuilder(
-        builder: (c, setSheet) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
-          child: Column(
-            children: [
-              SearchField(
-                hint: 'Szukaj materiału…',
-                onChanged: (v) => setSheet(() => query = v),
-              ),
-              if (items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('W cenniku nie ma jeszcze materiałów.'),
+        builder: (c, setSheet) {
+          void add(PriceItem i) => setSheet(
+            () => repo.add(
+              ShopItem(clientId: client, name: i.name, unit: i.unit),
+            ),
+          );
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
+            child: Column(
+              children: [
+                SearchField(
+                  hint: 'Nazwa lub kod…',
+                  onChanged: (v) => setSheet(() => query = v),
+                  onCode: (code) {
+                    final found = items
+                        .where((i) => i.code == code)
+                        .firstOrNull;
+                    if (found != null) add(found);
+                    return found != null;
+                  },
                 ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final i in items)
-                      if (matches('${i.name} ${i.code}', query))
-                        ListTile(
-                          title: Text(i.name),
-                          subtitle: Text(i.unit),
-                          trailing: const Icon(Icons.add_circle),
-                          onTap: () {
-                            repo.add(
-                              ShopItem(
-                                clientId: client,
-                                name: i.name,
-                                unit: i.unit,
+                if (items.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('W cenniku nie ma jeszcze materiałów.'),
+                  ),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      for (final i in items)
+                        if (matches('${i.name} ${i.code}', query))
+                          ListTile(
+                            title: Text(i.name),
+                            subtitle: Text(i.unit),
+                            onTap: () => add(i),
+                            trailing: QtyStepper(
+                              qty: repo.quantity(client, i.name, i.unit),
+                              onPlus: () => add(i),
+                              onMinus: () => setSheet(
+                                () => repo.takeOne(client, i.name, i.unit),
                               ),
-                            );
-                            setSheet(() => added++);
-                          },
-                        ),
-                  ],
+                            ),
+                          ),
+                    ],
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: FilledButton(
-                  onPressed: () => Navigator.pop(c),
-                  child: Text('Gotowe (dodano: $added)'),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(c),
+                    child: const Text('Gotowe'),
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
+              ],
+            ),
+          );
+        },
       ),
     );
     if (mounted) setState(() {});
