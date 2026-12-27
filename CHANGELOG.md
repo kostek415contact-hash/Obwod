@@ -1,5 +1,8 @@
 # Zmiany
 
+## 0.12.1
+- Linux z kartą NVIDIA: okno przez XWayland, żeby obraz nie znikał przy starcie i zmianie rozmiaru
+
 ## 0.12.0
 - naklejka na drzwiczki rozdzielnicy (PDF A4, A5, A6): tabelka aparatów i kod QR z opisem
 - podpis klienta na ekranie pod protokołem, drukowany w PDF
