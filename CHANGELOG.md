@@ -1,5 +1,8 @@
 # Zmiany
 
+## 0.12.2
+- podpis: duże pole także przy telefonie trzymanym poziomo i przy otwartej klawiaturze
+
 ## 0.12.1
 - Linux z kartą NVIDIA: okno przez XWayland, żeby obraz nie znikał przy starcie i zmianie rozmiaru
 

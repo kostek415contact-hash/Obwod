@@ -138,106 +138,147 @@ class _SignatureScreenState extends State<SignatureScreen> {
     );
   }
 
+  Widget pad() => Center(
+    child: AspectRatio(
+      aspectRatio: 2,
+      child: LayoutBuilder(
+        builder: (context, box) => Listener(
+          key: const Key('pole podpisu'),
+          behavior: HitTestBehavior.opaque,
+          // tylko jeden palec naraz, żeby dłoń nie dorysowała
+          onPointerDown: (e) {
+            if (finger != null) return;
+            FocusScope.of(context).unfocus();
+            finger = e.pointer;
+            strokes.add([]);
+            point(e, box.maxWidth);
+          },
+          onPointerMove: (e) {
+            if (e.pointer == finger) point(e, box.maxWidth);
+          },
+          onPointerUp: (e) {
+            if (e.pointer == finger) finger = null;
+          },
+          onPointerCancel: (e) {
+            if (e.pointer == finger) finger = null;
+          },
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: Colors.grey),
+            ),
+            child: CustomPaint(
+              painter: SignaturePainter(strokes, Colors.black),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  List<Widget> details() => [
+    Text(widget.statement),
+    const Text(signatureScope, style: TextStyle(fontSize: 12)),
+    Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton(
+        onPressed: privacy,
+        child: const Text('Informacja o danych osobowych'),
+      ),
+    ),
+    const SizedBox(height: 8),
+    TextField(
+      controller: name,
+      textInputAction: TextInputAction.done,
+      onChanged: (_) => setState(() {}),
+      decoration: const InputDecoration(
+        labelText: 'Imię i nazwisko podpisującego',
+        border: OutlineInputBorder(),
+      ),
+    ),
+  ];
+
+  void privacy() => showDialog<void>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('Dane osobowe'),
+      content: SingleChildScrollView(
+        child: Text(privacyNotice(widget.administrator)),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(c),
+          child: const Text('Zamknij'),
+        ),
+      ],
+    ),
+  );
+
+  Widget buttons() {
+    final length = strokes.fold(0, (sum, s) => sum + s.length);
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      children: [
+        TextButton(
+          onPressed: () => setState(strokes.clear),
+          child: const Text('Wyczyść'),
+        ),
+        FilledButton(
+          // pojedyncze dotknięcie to nie podpis
+          onPressed: length < 20 || name.text.trim().isEmpty ? null : save,
+          child: const Text('Zapisz podpis'),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final length = strokes.fold(0, (sum, s) => sum + s.length);
     return Scaffold(
       appBar: AppBar(title: const Text('Podpis klienta')),
+      // klawiatura przykrywa dół ekranu zamiast ściskać pole podpisu
+      resizeToAvoidBottomInset: false,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(widget.statement),
-              const Text(signatureScope, style: TextStyle(fontSize: 12)),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (c) => AlertDialog(
-                      title: const Text('Dane osobowe'),
-                      content: SingleChildScrollView(
-                        child: Text(privacyNotice(widget.administrator)),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(c),
-                          child: const Text('Zamknij'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  child: const Text('Informacja o danych osobowych'),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: name,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Imię i nazwisko podpisującego',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: Center(
-                  child: AspectRatio(
-                    aspectRatio: 2,
-                    child: LayoutBuilder(
-                      builder: (context, box) => Listener(
-                        key: const Key('pole podpisu'),
-                        behavior: HitTestBehavior.opaque,
-                        // tylko jeden palec naraz, żeby dłoń nie dorysowała
-                        onPointerDown: (e) {
-                          if (finger != null) return;
-                          finger = e.pointer;
-                          strokes.add([]);
-                          point(e, box.maxWidth);
-                        },
-                        onPointerMove: (e) {
-                          if (e.pointer == finger) point(e, box.maxWidth);
-                        },
-                        onPointerUp: (e) {
-                          if (e.pointer == finger) finger = null;
-                        },
-                        onPointerCancel: (e) {
-                          if (e.pointer == finger) finger = null;
-                        },
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            border: Border.all(color: Colors.grey),
-                          ),
-                          child: CustomPaint(
-                            painter: SignaturePainter(strokes, Colors.black),
-                          ),
+          child: LayoutBuilder(
+            builder: (context, box) => box.maxWidth > box.maxHeight
+                // poziomo: opis z boku, pole na całą wysokość
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: box.maxWidth * 0.36,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: details(),
+                                ),
+                              ),
+                            ),
+                            buttons(),
+                          ],
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 12),
+                      Expanded(child: pad()),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ...details(),
+                      const SizedBox(height: 12),
+                      Expanded(child: pad()),
+                      const SizedBox(height: 12),
+                      buttons(),
+                    ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                children: [
-                  TextButton(
-                    onPressed: () => setState(strokes.clear),
-                    child: const Text('Wyczyść'),
-                  ),
-                  FilledButton(
-                    // pojedyncze dotknięcie to nie podpis
-                    onPressed: length < 20 || name.text.trim().isEmpty
-                        ? null
-                        : save,
-                    child: const Text('Zapisz podpis'),
-                  ),
-                ],
-              ),
-            ],
           ),
         ),
       ),

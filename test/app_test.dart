@@ -412,6 +412,20 @@ void main() {
     expect(button().onPressed, isNotNull);
   });
 
+  testWidgets('podpis poziomo ma duże pole', (t) async {
+    t.view.physicalSize = const Size(800, 340);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      const MaterialApp(
+        home: SignatureScreen(name: 'Jan', print: 'x', statement: 'Odbiór'),
+      ),
+    );
+    final size = t.getSize(find.byKey(const Key('pole podpisu')));
+    expect(size.width, greaterThan(440));
+    expect(size.height, greaterThan(220));
+  });
+
   test('naklejka rozdzielnicy w PDF i tekst do kodu QR', () async {
     final board = Board(
       clientId: 'x',
