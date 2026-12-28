@@ -52,6 +52,42 @@ void handOver(List<Circuit> all, Circuit removed) {
   }
 }
 
+/// Jeden pomiar izolacji na każdy bezpiecznik (oznaczenie F1, F2…). Punkt z
+/// wpisanym odczytem nigdy go nie traci.
+void balanceInsulation(List<Circuit> all) {
+  final breakers = <String, List<Circuit>>{};
+  for (final c in all) {
+    if (c.symbol.isNotEmpty) breakers.putIfAbsent(c.symbol, () => []).add(c);
+  }
+  for (final points in breakers.values) {
+    final read = [
+      for (final c in points)
+        if (c.iso.isNotEmpty || c.riso != null) c,
+    ];
+    final measured = read.isNotEmpty
+        ? read
+        : [points.where((c) => !c.isoShared).firstOrNull ?? points.first];
+    for (final c in points) {
+      c.isoShared = !measured.contains(c);
+    }
+  }
+}
+
+/// Ręczne przełączenie „Mierzyć”: pomiar przechodzi na ten punkt, a w tym
+/// samym obwodzie zostają tylko te, które mają już odczyt.
+void measureInsulation(List<Circuit> all, Circuit point, bool measure) {
+  point.isoShared = !measure;
+  if (!measure || point.symbol.isEmpty) return;
+  for (final c in all) {
+    if (c.id != point.id &&
+        c.symbol == point.symbol &&
+        c.iso.isEmpty &&
+        c.riso == null) {
+      c.isoShared = true;
+    }
+  }
+}
+
 /// Pierwsze wolne oznaczenie po F1, F2…
 String nextSymbol(List<Circuit> all) {
   var last = 0;

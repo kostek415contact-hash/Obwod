@@ -180,46 +180,73 @@ class _SurveyScreenState extends State<SurveyScreen> {
     final (id, text) = entry;
     final key = '${s.id}.$id';
     final note = p.forms['$key.n'] != null || noted.contains(key);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('$number. $text'),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (final r in ratings.entries)
-                ChoiceChip(
-                  label: Text(r.key == 'ND' ? 'nie dot.' : r.value),
-                  visualDensity: VisualDensity.compact,
-                  selected: p.forms[key] == r.key,
-                  onSelected: (on) => change(() => put(key, on ? r.key : '')),
-                ),
-              IconButton(
-                icon: const Icon(Icons.edit_note),
-                tooltip: 'Uwaga do punktu $number',
-                onPressed: () => setState(() => noted.add(key)),
-              ),
-              if (id.startsWith('own.'))
+    final scheme = Theme.of(context).colorScheme;
+    final mark = switch (p.forms[key]) {
+      'C' => Colors.green,
+      'NC' => scheme.error,
+      'ND' => scheme.outline,
+      _ => null,
+    };
+    // każdy punkt w osobnej ramce, a pasek pokazuje ocenę
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(color: mark ?? Colors.transparent, width: 5),
+          ),
+        ),
+        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '$number. $text',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final r in ratings.entries)
+                  ChoiceChip(
+                    label: Text(r.key == 'ND' ? 'nie dot.' : r.value),
+                    visualDensity: VisualDensity.compact,
+                    selected: p.forms[key] == r.key,
+                    selectedColor:
+                        (r.key == 'C'
+                                ? Colors.green
+                                : r.key == 'NC'
+                                ? scheme.error
+                                : scheme.outline)
+                            .withValues(alpha: 0.35),
+                    onSelected: (on) => change(() => put(key, on ? r.key : '')),
+                  ),
                 IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Usuń punkt $number',
-                  onPressed: () => change(
-                    () => p.forms.removeWhere(
-                      (k, _) => k == key || k.startsWith('$key.'),
+                  icon: const Icon(Icons.edit_note),
+                  tooltip: 'Uwaga do punktu $number',
+                  onPressed: () => setState(() => noted.add(key)),
+                ),
+                if (id.startsWith('own.'))
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: 'Usuń punkt $number',
+                    onPressed: () => change(
+                      () => p.forms.removeWhere(
+                        (k, _) => k == key || k.startsWith('$key.'),
+                      ),
                     ),
                   ),
-                ),
+              ],
+            ),
+            if (note) ...[
+              const SizedBox(height: 6),
+              input('$key.n', 'Uwaga', lines: 4),
             ],
-          ),
-          if (note) ...[
-            const SizedBox(height: 6),
-            input('$key.n', 'Uwaga', lines: 4),
           ],
-        ],
+        ),
       ),
     );
   }

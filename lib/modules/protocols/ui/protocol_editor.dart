@@ -186,6 +186,10 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         } else {
           p.circuits[i] = saved;
         }
+        // nowy bezpiecznik to nowy pomiar izolacji
+        if (saved.symbol != circuit.symbol || i < 0) {
+          balanceInsulation(p.circuits);
+        }
       });
       if (step == 0) return;
       // po zapisie punkt mógł zmienić pomieszczenie, więc liczymy od nowa

@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.36.3
+
+- oględziny i ocena stanu: każdy punkt w osobnej ramce z kolorem oceny
+- izolacja: jeden pomiar na każdy bezpiecznik; zmiana oznaczenia (F1, F2…) sama dodaje albo przenosi pomiar, odczyty nie giną
+
 ## 0.36.2
 
 - RCD i izolacja pokazują tylko punkty z pomiarem (np. 1 zamiast 6 po „Z opisu”); resztę włącza przełącznik

@@ -98,4 +98,25 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Gniazdo 2'), findsOneWidget);
   });
+
+  test('izolacji jest tyle, ile bezpieczników', () {
+    Circuit at(String symbol, {bool shared = false}) =>
+        Circuit(symbol: symbol, amps: 16, isoShared: shared);
+    final all = [at('F1'), at('F1'), at('F2', shared: true), at('F1')];
+    balanceInsulation(all);
+    expect([for (final c in all) c.isoShared], [false, true, false, true]);
+
+    // zmiana oznaczenia daje nowy pomiar
+    all[1].symbol = 'F3';
+    balanceInsulation(all);
+    expect(all.where((c) => !c.isoShared).length, 3);
+
+    // odczyt zostaje, a ręczny wybór przenosi pusty pomiar
+    all[3].iso['L-N'] = '500';
+    balanceInsulation(all);
+    expect([all[0].isoShared, all[3].isoShared], [true, false]);
+    final two = [at('F1'), at('F1', shared: true)];
+    measureInsulation(two, two[1], true);
+    expect([two[0].isoShared, two[1].isoShared], [true, false]);
+  });
 }

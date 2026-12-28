@@ -132,7 +132,16 @@ class CircuitTable extends StatelessWidget {
       (
         title: 'Symbol',
         width: 66,
-        cell: (c) => _input(c, 'symbol', c.symbol, (v) => c.symbol = v),
+        // liczba pomiarów izolacji wyrównuje się po wyjściu z pola, żeby
+        // wiersz nie zniknął w połowie pisania
+        cell: (c) => Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onFocusChange: (focused) {
+            if (!focused) change(() => balanceInsulation(p.circuits));
+          },
+          child: _input(c, 'symbol', c.symbol, (v) => c.symbol = v),
+        ),
       ),
       (
         title: 'Układ',
@@ -258,7 +267,8 @@ class CircuitTable extends StatelessWidget {
             width: 60,
             cell: (c) => Checkbox(
               value: !c.isoShared,
-              onChanged: (v) => change(() => c.isoShared = !(v ?? true)),
+              onChanged: (v) =>
+                  change(() => measureInsulation(p.circuits, c, v ?? true)),
             ),
           ),
           for (final pair in pairs)
