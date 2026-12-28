@@ -12,7 +12,7 @@ class ProtocolFiles {
   Directory get _attachments => Directory(p.join(directory, 'zalaczniki'));
   File get logo => File(p.join(directory, 'logo'));
 
-  /// Skan świadectwa kwalifikacji: litera E albo D.
+  /// Skan świadectwa: kwalifikacji E albo D, wzorcowania miernika W.
   File scan(String letter) =>
       File(p.join(directory, 'swiadectwo-${letter.toLowerCase()}'));
 
@@ -56,6 +56,8 @@ class ProtocolFiles {
     for (final letter in ['E', 'D'])
       if (scan(letter).existsSync())
         ('Świadectwo kwalifikacji $letter', await scan(letter).readAsBytes()),
+    if (scan('W').existsSync())
+      ('Świadectwo wzorcowania', await scan('W').readAsBytes()),
     for (final f in list())
       (p.basenameWithoutExtension(f.path), await f.readAsBytes()),
   ];

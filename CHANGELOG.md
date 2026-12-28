@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.36.2
+
+- RCD i izolacja pokazują tylko punkty z pomiarem (np. 1 zamiast 6 po „Z opisu”); resztę włącza przełącznik
+- tabela pomiarów ma kolumnę „Układ”: każdy punkt może mieć inny układ sieci
+- świadectwo wzorcowania miernika można dodać w „Danych do protokołów”; daty wybiera się też z kalendarza
+- „Dodaj badanie”: czytelniejsza lista
+- szybkie wybory łamią się do kolejnych wierszy zamiast chować się za krawędzią
+
 ## 0.36.1
 
 - układ sieci ustawia się przy pomiarze: w punkcie, w serii albo dla pomieszczenia i piętra (przycisk „Układ” w pomiarach); jeden protokół może mieć kilka układów, a PDF ma dla każdego osobną tabelę

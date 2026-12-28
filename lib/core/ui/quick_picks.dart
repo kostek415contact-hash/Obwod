@@ -8,21 +8,35 @@ class QuickPicks extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(
+  Widget build(BuildContext context) {
+    // łamane do kolejnych wierszy: na komputerze nie da się przewinąć w bok
+    final chips = Wrap(
+      spacing: 6,
+      runSpacing: 6,
       children: [
-        if (label.isNotEmpty)
-          SizedBox(
-            width: 68,
-            child: Text(label, style: Theme.of(context).textTheme.bodySmall),
-          ),
         for (final v in values)
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: ActionChip(label: Text(v), onPressed: () => pick(v)),
-          ),
+          ActionChip(label: Text(v), onPressed: () => pick(v)),
       ],
-    ),
-  );
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (label.isNotEmpty)
+            SizedBox(
+              width: 68,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ),
+          Expanded(child: chips),
+        ],
+      ),
+    );
+  }
 }

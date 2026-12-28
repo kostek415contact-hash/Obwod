@@ -8,6 +8,7 @@ import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/protocols/data/protocol_files.dart';
 import 'package:obwod/modules/protocols/data/defaults.dart';
+import 'package:obwod/modules/protocols/data/reminders.dart';
 
 const _images = XTypeGroup(
   label: 'Zdjęcia',
@@ -71,7 +72,12 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
   Widget meter() => card('Przyrząd pomiarowy', [
     setting('proto.meter', 'Producent i model'),
     setting('proto.meterSerial', 'Numer seryjny'),
-    setting('proto.meterCalibration', 'Następne wzorcowanie (dd.mm.rrrr)'),
+    setting(
+      'proto.meterCalibration',
+      'Następne wzorcowanie (dd.mm.rrrr)',
+      date: true,
+    ),
+    scanRow('W', 'wzorcowania', 'Dodaj świadectwo wzorcowania'),
   ]);
 
   Widget norms() => card('Akty prawne i normy', [
@@ -84,52 +90,84 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
     ),
   ]);
 
-  Widget setting(String key, String label) => Padding(
+  /// Odświeża pole po wybraniu daty z kalendarza.
+  int picked = 0;
+
+  Widget setting(String key, String label, {bool date = false}) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: TextFormField(
-      key: ValueKey(key),
+      key: ValueKey('$key#$picked'),
       initialValue: widget.app.settings.get(key),
       textCapitalization: key.endsWith('Cert')
           ? TextCapitalization.characters
           : TextCapitalization.words,
+      keyboardType: date ? TextInputType.datetime : null,
       autocorrect: false,
-      decoration: InputDecoration(labelText: label),
+      decoration: InputDecoration(
+        labelText: label,
+        suffixIcon: date
+            ? IconButton(
+                icon: const Icon(Icons.calendar_month),
+                tooltip: 'Wybierz datę',
+                onPressed: () => pickDate(key),
+              )
+            : null,
+      ),
       onChanged: (v) => widget.app.settings.set(key, v.trim()),
     ),
   );
 
-  /// [role] to `inspector` (E) albo `supervisor` (D).
-  Widget person(String title, String role, String letter) {
-    final scan = files.scan(letter);
-    return card(title, [
-      setting('proto.$role', 'Imię i nazwisko ($letter)'),
-      setting('proto.${role}Cert', 'Numer świadectwa $letter'),
-      setting('proto.${role}Valid', 'Ważne do (dd.mm.rrrr)'),
-      Row(
-        children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () => pick((b) => files.setScan(letter, b)),
-              icon: Icon(scan.existsSync() ? Icons.check : Icons.attach_file),
-              label: Text(
-                scan.existsSync() ? 'Zmień skan' : 'Dodaj skan świadectwa',
-              ),
-            ),
-          ),
-          if (scan.existsSync())
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Usuń skan $letter',
-              onPressed: () async {
-                if (await confirm(context, 'Usunąć skan świadectwa $letter?')) {
-                  await run(() => scan.delete());
-                }
-              },
-            ),
-        ],
-      ),
-    ]);
+  Future<void> pickDate(String key) async {
+    final now = DateTime.now();
+    final first = DateTime(now.year - 10);
+    final last = DateTime(now.year + 15, 12, 31);
+    final set = parseDay(widget.app.settings.get(key));
+    final d = await showDatePicker(
+      context: context,
+      initialDate: set == null || set.isBefore(first) || set.isAfter(last)
+          ? now
+          : set,
+      firstDate: first,
+      lastDate: last,
+    );
+    if (d == null || !mounted) return;
+    String two(int v) => v.toString().padLeft(2, '0');
+    widget.app.settings.set(key, '${two(d.day)}.${two(d.month)}.${d.year}');
+    setState(() => picked++);
   }
+
+  Widget scanRow(String letter, String of, String add) {
+    final scan = files.scan(letter);
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () => pick((b) => files.setScan(letter, b)),
+            icon: Icon(scan.existsSync() ? Icons.check : Icons.attach_file),
+            label: Text(scan.existsSync() ? 'Zmień skan' : add),
+          ),
+        ),
+        if (scan.existsSync())
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Usuń skan $letter',
+            onPressed: () async {
+              if (await confirm(context, 'Usunąć skan świadectwa $of?')) {
+                await run(() => scan.delete());
+              }
+            },
+          ),
+      ],
+    );
+  }
+
+  /// [role] to `inspector` (E) albo `supervisor` (D).
+  Widget person(String title, String role, String letter) => card(title, [
+    setting('proto.$role', 'Imię i nazwisko ($letter)'),
+    setting('proto.${role}Cert', 'Numer świadectwa $letter'),
+    setting('proto.${role}Valid', 'Ważne do (dd.mm.rrrr)', date: true),
+    scanRow(letter, letter, 'Dodaj skan świadectwa'),
+  ]);
 
   Widget logo() => card('Logo', [
     const Text('Na PDF protokołu i wyceny.'),
@@ -160,7 +198,7 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
   ]);
 
   Widget attachments() => card('Załączniki', [
-    const Text('Dołączane na końcu protokołu, np. świadectwo wzorcowania.'),
+    const Text('Dołączane na końcu protokołu.'),
     for (final f in files.list())
       ListTile(
         contentPadding: EdgeInsets.zero,

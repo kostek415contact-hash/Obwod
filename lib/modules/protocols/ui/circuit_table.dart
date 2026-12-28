@@ -134,6 +134,13 @@ class CircuitTable extends StatelessWidget {
         width: 66,
         cell: (c) => _input(c, 'symbol', c.symbol, (v) => c.symbol = v),
       ),
+      (
+        title: 'Układ',
+        width: 90,
+        cell: (c) => _list(p.networkOf(c), {
+          for (final n in networks) n: n,
+        }, (v) => c.network = v),
+      ),
       ...switch (test) {
         Test.loop => <_Column>[
           (

@@ -54,6 +54,42 @@ class _MeasurementsState extends State<Measurements> {
   /// Punkt, w którym stoi kursor w tabeli.
   String? selected;
 
+  /// RCD i izolację mierzy się raz na wyłącznik i obwód, więc domyślnie widać
+  /// tylko punkty z pomiarem.
+  bool everyPoint = false;
+
+  bool measured(Circuit c) => switch (test) {
+    Test.rcd => c.testsRcd,
+    Test.insulation => !c.isoShared,
+    _ => true,
+  };
+
+  List<CircuitGroup> narrowed(List<CircuitGroup> groups) => [
+    for (final g in groups)
+      if (everyPoint)
+        g
+      else if (g.circuits.where(measured).toList() case final points
+          when points.isNotEmpty)
+        (floor: g.floor, room: g.room, circuits: points),
+  ];
+
+  /// Przełącznik, gdy część punktów jest schowana albo pokazana na życzenie.
+  Widget hidden() {
+    final skipped = widget.p.circuits.where((c) => !measured(c)).length;
+    if (skipped == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: FilterChip(
+          label: Text('Pokaż też punkty bez pomiaru ($skipped)'),
+          selected: everyPoint,
+          onSelected: (v) => setState(() => everyPoint = v),
+        ),
+      ),
+    );
+  }
+
   bool shows(CircuitGroup g) =>
       (floor == null || g.floor == floor) && (room == null || g.room == room);
 
@@ -288,11 +324,11 @@ class _MeasurementsState extends State<Measurements> {
     final numbers = {for (final (i, c) in p.ordered.indexed) c.id: i + 1};
     return LayoutBuilder(
       builder: (context, size) {
-        final visible = groups.where(shows).toList();
+        final visible = narrowed(groups.where(shows).toList());
         if (size.maxWidth < 900) {
           return CircuitList(
             p,
-            groups,
+            narrowed(groups),
             test,
             numbers: numbers,
             header: [
@@ -305,6 +341,7 @@ class _MeasurementsState extends State<Measurements> {
                 ),
               ),
               missing(),
+              hidden(),
             ],
             onEdit: widget.onEdit,
             onAdd: widget.onAdd,
@@ -343,6 +380,7 @@ class _MeasurementsState extends State<Measurements> {
                   toolbar(wide: true),
                   path(),
                   missing(),
+                  hidden(),
                   Expanded(
                     child: CircuitTable(
                       p,

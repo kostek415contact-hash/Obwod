@@ -33,17 +33,31 @@ class SurveysTab extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final group in {for (final s in left) s.group}) ...[
+              const Divider(height: 1),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
                 child: Text(
-                  group,
-                  style: Theme.of(context).textTheme.labelLarge,
+                  group.toUpperCase(),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1,
+                  ),
                 ),
               ),
               for (final s in left.where((s) => s.group == group))
-                ListTile(
-                  title: Text(s.title),
-                  onTap: () => Navigator.pop(context, s),
+                Card(
+                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: ListTile(
+                    leading: Icon(
+                      s.items.isEmpty
+                          ? Icons.description_outlined
+                          : Icons.checklist,
+                    ),
+                    title: Text(s.title),
+                    trailing: const Icon(Icons.add),
+                    onTap: () => Navigator.pop(context, s),
+                  ),
                 ),
             ],
           ],
