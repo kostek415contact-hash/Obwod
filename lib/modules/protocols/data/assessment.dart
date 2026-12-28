@@ -51,6 +51,8 @@ Assessment assess(
   double? zsMax;
   if (network == 'TT' && c.hasRcd) {
     zsMax = 50 / (c.rcdMa! / 1000); // napięcie dotykowe najwyżej 50 V
+  } else if (network == 'TT' && isFuse(c.type)) {
+    // w TT bez RCD czas to 0,2 s, a tablica go nie obejmuje
   } else if (c.tripCurrent != null && c.tripCurrent! > 0) {
     zsMax = u0 / c.tripCurrent! * (strict ? 2 / 3 : 1);
   }

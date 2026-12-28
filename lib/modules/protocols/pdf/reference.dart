@@ -39,6 +39,8 @@ List<pw.Widget> legendSection(PdfContext x) {
         'Typ: charakterystyka zabezpieczenia',
         'In [A]: prąd znamionowy zabezpieczenia',
         'Ia [A]: prąd powodujący wyzwolenie zabezpieczenia (B 5×In, C 10×In, D 20×In)',
+        if (x.all.any((r) => isFuse(r.c.type)))
+          'gG: Ia z tablicy dla czasu 0,4 s, a „gG 5s” dla czasu 5 s',
         net == 'TT'
             ? 'Rs [Ω]: zmierzona rezystancja pętli zwarcia; Ra [Ω]: wartość wymagana'
             : 'Zs [Ω]: zmierzona impedancja pętli zwarcia; Za [Ω]: wartość dopuszczalna',

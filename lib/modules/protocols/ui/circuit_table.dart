@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/modules/protocols/data/shared.dart';
 import 'package:obwod/core/util/input.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/ui/protocols_screen.dart';
@@ -42,8 +43,12 @@ class CircuitTable extends StatelessWidget {
     required this.onEdit,
     required this.onDuplicate,
     required this.onRemove,
+    this.own = const {},
     super.key,
   });
+
+  /// Własne zabezpieczenia do listy rodzajów.
+  final Map<String, double> own;
   final Protocol p;
   final List<CircuitGroup> groups;
   final Test test;
@@ -155,14 +160,13 @@ class CircuitTable extends StatelessWidget {
         Test.loop => <_Column>[
           (
             title: 'Char.',
-            width: 68,
+            width: 92,
             cell: (c) => _list(
               c.type,
-              {
-                for (final t in ['B', 'C', 'D', 'inne']) t: t,
-              },
+              {...protectionTypes, for (final name in own.keys) name: name},
               (v) {
                 c.type = v;
+                if (own[v] case final ia?) c.ia = ia;
                 protectionChanged(p.circuits, c);
               },
             ),
@@ -170,7 +174,7 @@ class CircuitTable extends StatelessWidget {
           (
             title: 'In / Ia [A]',
             width: 82,
-            cell: (c) => tripFactors.containsKey(c.type)
+            cell: (c) => hasRatedCurrent(c.type)
                 ? _number(c, 'amps', c.amps, (v) {
                     if (v != c.amps) protectionChanged(p.circuits, c);
                     c.amps = v;

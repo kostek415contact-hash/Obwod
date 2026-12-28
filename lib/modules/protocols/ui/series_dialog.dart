@@ -10,7 +10,12 @@ Future<List<Circuit>?> askSeries(
   Protocol p, {
   String floor = '',
   String room = '',
+  Map<String, double> own = const {},
 }) async {
+  final types = [
+    ...protectionTypes.keys.where((t) => t != 'inne'),
+    ...own.keys,
+  ];
   // domyślnie układ ostatniego punktu w tym miejscu
   final last =
       p.circuits.where((c) => c.floor == floor && c.room == room).lastOrNull ??
@@ -33,7 +38,7 @@ Future<List<Circuit>?> askSeries(
       'Układ sieci': last == null ? p.network : p.networkOf(last),
     },
     choices: {
-      4: ['B', 'C', 'D'],
+      4: types,
       6: ['brak', '10 mA', '30 mA', '100 mA', '300 mA'],
       7: ['AC', 'A', 'F', 'B', 'B+'],
       10: ['1-fazowy', '3-fazowy'],
@@ -51,7 +56,7 @@ Future<List<Circuit>?> askSeries(
         for (final c in p.circuits) c.room,
         'Kuchnia', 'Salon', 'Łazienka', 'Pokój', 'Korytarz', 'Garaż', //
       }.where((s) => s.isNotEmpty).toList(),
-      5: ['6', '10', '16', '20', '25', '32'],
+      5: ['6', '10', '16', '20', '25', '32', '40', '50', '63'],
       8: ['0', '1', '2'],
       9: ['1', '2', '3', '4'],
     },
@@ -78,6 +83,7 @@ Future<List<Circuit>?> askSeries(
     room: v[3],
     type: v[4],
     amps: parseNumber(v[5]),
+    ia: own[v[4]],
     rcdMa: int.tryParse(v[6].split(' ').first),
     rcdType: v[7],
     phases: v[10].startsWith('3') ? 3 : 1,

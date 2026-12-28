@@ -106,7 +106,7 @@ class _MeasurementsState extends State<Measurements> {
     final targets = below(c);
     final device = c.breaker.isNotEmpty
         ? c.breaker
-        : '${c.type}${formatNumber(c.amps ?? c.ia)}';
+        : protectionLabel(c.type, formatNumber(c.amps ?? c.ia));
     if (!await confirm(
           context,
           'Przenieść zabezpieczenie $device i ustawienia RCD do punktów '
@@ -424,6 +424,7 @@ class _MeasurementsState extends State<Measurements> {
                   Expanded(
                     child: CircuitTable(
                       p,
+                      own: ownProtections([...widget.app.protocols.all(), p]),
                       visible,
                       test,
                       numbers: numbers,

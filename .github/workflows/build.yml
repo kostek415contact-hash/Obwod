@@ -54,6 +54,8 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk "dist/obwod-$ver$suffix.apk"
           cp tools/install.sh assets/icon/obwod.svg build/linux/x64/release/bundle/
           tar -C build/linux/x64/release -czf "dist/obwod-$ver-linux.tar.gz" bundle
+          # aktualizacja różnicowa: spis i pliki spakowane osobno
+          dart run tools/pack.dart build/linux/x64/release/bundle "dist/obwod-$ver-linux"
       - uses: actions/upload-artifact@v4
         with:
           name: android-linux

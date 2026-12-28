@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.40.0
+
+- Zabezpieczenia: wkładki gG (0,4 s i 5 s) oraz własne z podanym Ia.
+- Linux: aktualizacja pobiera tylko zmienione pliki (od następnej wersji).
+
 ## 0.39.0
 
 - Uziemienia: stan gruntu wybiera się pod uziomami, przy pogodzie.

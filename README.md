@@ -43,7 +43,8 @@ Program przy starcie sprawdza, czy w Releases jest nowsza wersja, i pyta o insta
 - Wersje starsze niż 0.1.3 trzeba raz zaktualizować ręcznie.
 - Android: wymaga [klucza podpisu](#klucz-podpisu-androida). System poprosi o zgodę na
   instalowanie z aplikacji Obwód i o potwierdzenie.
-- Linux: działa po instalacji przez `install.sh`.
+- Linux: działa po instalacji przez `install.sh`. Od wersji 0.40.0 aktualizacja
+  pobiera tylko zmienione pliki, a gdy to się nie uda, całą paczkę.
 
 ## Pierwsze kroki
 Na telefonie na dole są: Dziś, Wyceny, Klienci, Zakupy i Więcej (zlecenia,

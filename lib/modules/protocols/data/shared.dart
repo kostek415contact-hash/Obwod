@@ -1,10 +1,12 @@
+import 'package:obwod/modules/protocols/data/protocol.dart';
 import 'package:obwod/modules/protocols/data/circuit.dart';
 
 /// Pomiary wspólne dla kilku punktów: izolacja obwodu i wyłącznik RCD.
 /// Oznaczenie obwodu (F1, F2…), a gdy go brak, samo zabezpieczenie.
 String _circuit(Circuit c) => c.symbol.isNotEmpty
     ? c.symbol
-    : '${c.type}${formatNumber(c.amps ?? c.ia)}${c.phases == 3 ? ' 3-fazowy' : ''}';
+    : '${protectionLabel(c.type, formatNumber(c.amps ?? c.ia))}'
+          '${c.phases == 3 ? ' 3-fazowy' : ''}';
 
 String _rcd(Circuit c) =>
     '${c.rcdMa} mA typ ${c.rcdType}${c.selective ? ' S' : ''}';
@@ -108,3 +110,11 @@ void protectionChanged(List<Circuit> all, Circuit c) {
     ..isoShared = false
     ..symbol = nextSymbol(all);
 }
+
+/// Własne zabezpieczenia (nazwa i Ia) użyte już w którymś punkcie. Nie mają
+/// osobnej listy, więc synchronizują się razem z protokołami.
+Map<String, double> ownProtections(Iterable<Protocol> all) => {
+  for (final p in all)
+    for (final c in p.circuits)
+      if (!protectionTypes.containsKey(c.type) && c.ia != null) c.type: c.ia!,
+};

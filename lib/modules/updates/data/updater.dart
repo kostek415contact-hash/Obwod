@@ -10,10 +10,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'package:obwod/core/version.dart';
+import 'package:obwod/modules/updates/data/delta.dart';
 
 class Update {
-  Update(this.version, this.fileName, this.url, this.sha256sum);
+  Update(this.version, this.fileName, this.url, this.sha256sum, {this.delta});
   final String version, fileName, url, sha256sum;
+
+  /// Spis plików i paczka do pobrania tylko zmian (Linux).
+  final ({String manifest, String sum, String pack})? delta;
 }
 
 /// Zwykłe adresy pobierania, nie API: API GitHuba bez logowania ma limit
@@ -45,11 +49,18 @@ Update? pickUpdate(String sums, String os, String current) {
     if (!assetPattern(os).hasMatch(name)) continue;
     final version = RegExp(r'\d+\.\d+\.\d+').firstMatch(name)!.group(0)!;
     if (compareVersions(version, current) <= 0) continue;
+    final base = '$_releases/download/v$version';
+    final manifest = 'obwod-$version-linux.manifest';
+    final pack = 'obwod-$version-linux.pack';
+    final sum = sumFor(sums, manifest);
     return Update(
       version,
       name,
-      '$_releases/download/v$version/$name',
+      '$base/$name',
       sumFor(sums, name)!,
+      delta: os == 'linux' && sum != null && sumFor(sums, pack) != null
+          ? (manifest: '$base/$manifest', sum: sum, pack: '$base/$pack')
+          : null,
     );
   }
   return null;
@@ -187,6 +198,16 @@ Future<void> installUpdate(Update u, [OnProgress? onProgress]) async {
     );
   }
   onProgress?.call(const Progress('Łączenie z GitHubem…'));
+  if (u.delta case final delta?) {
+    // gdy pobranie samych zmian się nie uda, pobiera się całość
+    Directory? bundle;
+    try {
+      bundle = await _changedOnly(delta, onProgress);
+    } catch (_) {
+      onProgress?.call(const Progress('Pobieram całą paczkę…'));
+    }
+    if (bundle != null) await _installLinux(bundle);
+  }
   // uśpiony telefon zrywa połączenie
   await _keepAwake(true);
   final List<int> bytes;
@@ -227,13 +248,41 @@ Future<void> installUpdate(Update u, [OnProgress? onProgress]) async {
     ], mode: ProcessStartMode.detached);
     exit(0);
   }
-  for (final cmd in [
-    ['tar', '-xzf', file.path, '-C', dir.path],
-    ['sh', p.join(dir.path, 'bundle', 'install.sh')],
-  ]) {
-    final r = await Process.run(cmd.first, cmd.sublist(1));
-    if (r.exitCode != 0) throw FileSystemException('${r.stderr}');
+  final r = await Process.run('tar', ['-xzf', file.path, '-C', dir.path]);
+  if (r.exitCode != 0) throw FileSystemException('${r.stderr}');
+  await _installLinux(Directory(p.join(dir.path, 'bundle')));
+}
+
+/// Składa nową wersję z zainstalowanych plików i pobranych zmian.
+Future<Directory> _changedOnly(
+  ({String manifest, String sum, String pack}) delta,
+  OnProgress? onProgress,
+) async {
+  final text = await _get(delta.manifest);
+  if (sha256.convert(text).toString() != delta.sum) {
+    throw const FileSystemException('Spis plików jest uszkodzony.');
   }
+  final entries = parseManifest(utf8.decode(text));
+  final installed = Directory(_linuxInstallDir);
+  final wanted = changed(entries, installed);
+  final total = wanted.fold(0, (sum, e) => sum + e.length);
+  var done = 0;
+  final temp = await (await getTemporaryDirectory()).createTemp('obwod-update');
+  final out = Directory(p.join(temp.path, 'bundle'));
+  final pack = Uri.parse(delta.pack);
+  if (pack.scheme != 'https') throw const HttpException('Wymagane HTTPS');
+  await assemble(entries, installed, out, (e) async {
+    final bytes = await fetchRange(pack, e.offset, e.length);
+    done += bytes.length;
+    onProgress?.call(downloadProgress(done, total));
+    return bytes;
+  });
+  return out;
+}
+
+Future<Never> _installLinux(Directory bundle) async {
+  final r = await Process.run('sh', [p.join(bundle.path, 'install.sh')]);
+  if (r.exitCode != 0) throw FileSystemException('${r.stderr}');
   await Process.start(
     p.join(_linuxInstallDir, 'obwod'),
     [],

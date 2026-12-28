@@ -161,7 +161,8 @@ class _QuickEntryState extends State<QuickEntry> {
           ),
           Text(switch (widget.test) {
             Test.loop =>
-              'Zabezpieczenie ${c.type}${formatNumber(c.amps ?? c.ia)}, '
+              'Zabezpieczenie '
+                  '${protectionLabel(c.type, formatNumber(c.amps ?? c.ia))}, '
                   'dopuszczalnie ${formatNumber(limit, 3)} Ω',
             Test.rcd => 'RCD ${c.rcdMa} mA typ ${c.rcdType}',
             Test.insulation => 'Próba ${c.testVoltage} V',

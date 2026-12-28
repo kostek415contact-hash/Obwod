@@ -1,4 +1,7 @@
 import 'package:obwod/core/data/database.dart';
+import 'package:obwod/modules/protocols/data/protections.dart';
+
+export 'package:obwod/modules/protocols/data/protections.dart';
 
 /// Wartość wpisana z klawiatury: przecinek lub kropka, puste = brak.
 double? parseNumber(String text) {
@@ -12,9 +15,6 @@ String formatNumber(double? v, [int digits = 2]) {
   if (s.contains('.')) s = s.replaceFirst(RegExp(r'\.?0+$'), '');
   return s.replaceAll('.', ',');
 }
-
-/// Krotność prądu znamionowego dająca zadziałanie wyzwalacza zwarciowego.
-const tripFactors = {'B': 5, 'C': 10, 'D': 20};
 
 const networks = ['TN-S', 'TN-C-S', 'TN-C', 'TT'];
 
@@ -117,6 +117,7 @@ class Circuit {
   double? shortCurrent(double u0) => zs == null || zs == 0 ? null : u0 / zs!;
 
   double? get tripCurrent {
+    if (isFuse(type)) return fuseCurrent(type, amps);
     final factor = tripFactors[type];
     if (factor == null) return ia;
     return amps == null ? null : amps! * factor;

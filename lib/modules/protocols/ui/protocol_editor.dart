@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:obwod/modules/protocols/data/shared.dart';
 import 'package:obwod/core/util/dates.dart';
 import 'package:obwod/core/ui/quick_picks.dart';
 import 'package:obwod/modules/protocols/data/advice.dart';
@@ -171,6 +172,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
           builder: (_) => CircuitEditor(
             p,
             circuit,
+            own: ownProtections(widget.app.protocols.all()),
             presence: presence,
             position: added ? order.length : at,
             count: order.length + (added ? 1 : 0),
@@ -227,7 +229,13 @@ class _ProtocolEditorState extends State<ProtocolEditor>
   }
 
   Future<void> series(String floor, String room) async {
-    final added = await askSeries(context, p, floor: floor, room: room);
+    final added = await askSeries(
+      context,
+      p,
+      floor: floor,
+      room: room,
+      own: ownProtections([...widget.app.protocols.all(), p]),
+    );
     if (added != null && mounted) change(() => p.circuits.addAll(added));
   }
 

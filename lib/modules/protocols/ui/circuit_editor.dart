@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:obwod/core/ui/quick_picks.dart';
+import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/core/util/input.dart';
 import 'package:obwod/modules/sync/data/presence.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
@@ -15,7 +16,11 @@ class CircuitEditor extends StatefulWidget {
     this.presence,
     this.position = 0,
     this.count = 1,
+    this.own = const {},
   });
+
+  /// Własne zabezpieczenia z innych protokołów.
+  final Map<String, double> own;
 
   /// Numer punktu (od zera) i liczba punktów, do przechodzenia po kolei.
   final int position, count;
@@ -105,6 +110,34 @@ class _CircuitEditorState extends State<CircuitEditor> {
       ],
     ),
   );
+
+  /// Własne: z innych protokołów, tego protokołu i właśnie dodane.
+  Map<String, double> get own => {
+    ...widget.own,
+    ...ownProtections([widget.protocol]),
+    if (!protectionTypes.containsKey(c.type) && c.ia != null) c.type: c.ia!,
+  };
+
+  Future<void> addOwn() async {
+    final v = await askFields(
+      context,
+      'Własne zabezpieczenie',
+      {'Nazwa, np. gG 80 A': '', 'Prąd wyłączający Ia [A]': ''},
+      validate: (v) => v[0].isEmpty || protectionTypes.containsKey(v[0])
+          ? 'Wpisz nazwę inną niż B, C, D, gG i inne.'
+          : (parseNumber(v[1]) ?? 0) <= 0
+          ? 'Wpisz Ia w amperach.'
+          : null,
+    );
+    if (v == null || !mounted) return;
+    setState(() {
+      c
+        ..type = v[0]
+        ..ia = parseNumber(v[1]);
+      filled++;
+      protectionChanged(widget.protocol.circuits, c);
+    });
+  }
 
   /// Zmienia klucze pól izolacji po wypełnieniu ich przyciskiem.
   int filled = 0;
@@ -306,27 +339,59 @@ class _CircuitEditorState extends State<CircuitEditor> {
                   ),
                   chips(
                     'Zabezpieczenie',
-                    {'B': 'B', 'C': 'C', 'D': 'D', 'inne': 'inne'},
+                    {
+                      ...protectionTypes,
+                      for (final name in own.keys) name: name,
+                    },
                     c.type,
                     (v) {
                       c.type = v;
+                      if (own[v] case final ia?) c.ia = ia;
+                      filled++;
                       protectionChanged(widget.protocol.circuits, c);
                     },
                   ),
-                  if (tripFactors.containsKey(c.type))
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: addOwn,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Własne zabezpieczenie'),
+                    ),
+                  ),
+                  if (hasRatedCurrent(c.type))
                     number('In [A]', c.amps, (v) {
                       if (v != c.amps) {
                         protectionChanged(widget.protocol.circuits, c);
                       }
                       c.amps = v;
                     }),
-                  if (tripFactors.containsKey(c.type))
-                    picks(const ['6', '10', '16', '20', '25', '32'], (v) {
-                      c.amps = parseNumber(v);
-                      protectionChanged(widget.protocol.circuits, c);
-                    })
+                  if (hasRatedCurrent(c.type))
+                    picks(
+                      isFuse(c.type)
+                          ? fuseRatings
+                          : const [
+                              '6',
+                              '10',
+                              '16',
+                              '20',
+                              '25',
+                              '32',
+                              '40',
+                              '63',
+                            ],
+                      (v) {
+                        c.amps = parseNumber(v);
+                        protectionChanged(widget.protocol.circuits, c);
+                      },
+                    )
                   else
                     number('Prąd wyłączający Ia [A]', c.ia, (v) => c.ia = v),
+                  if (isFuse(c.type) && c.amps != null && c.tripCurrent == null)
+                    const Text(
+                      'Tego prądu nie ma w tablicy gG. Dodaj własne '
+                      'zabezpieczenie z Ia od producenta.',
+                    ),
                   chips(
                     'Układ sieci',
                     {for (final n in networks) n: n},
