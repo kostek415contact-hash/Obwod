@@ -20,8 +20,11 @@ Object? _merge(Object? base, Object? local, Object? remote) {
     final result = <String, dynamic>{};
     for (final k in <String>{...remote.keys.cast(), ...local.keys.cast()}) {
       Object? at(Map<Object?, Object?> m) => m.containsKey(k) ? m[k] : _absent;
-      final v = k == 'lines' || k == 'circuits' || k == 'devices'
-          ? _list(base[k] as List, local[k] as List, remote[k] as List)
+      // zdjęć w starszych dokumentach nie ma wcale
+      List<Object?> of(Map<Object?, Object?> m) =>
+          (k == 'pictures' ? m[k] ?? const [] : m[k]) as List;
+      final v = const {'lines', 'circuits', 'devices', 'pictures'}.contains(k)
+          ? _list(of(base), of(local), of(remote))
           : _merge(at(base), at(local), at(remote));
       if (!identical(v, _absent)) result[k] = v;
     }

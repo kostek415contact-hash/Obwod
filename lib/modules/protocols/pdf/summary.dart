@@ -201,6 +201,7 @@ List<pw.Widget> contentsSection(PdfContext x) {
   final chapters = <(String, String)>[
     ('Wyniki pomiarowe', 'wyniki'),
     for (final t in titles) ('      $t', t),
+    if (x.pictures.isNotEmpty) ('Zdjęcia i rysunki', 'zdjecia'),
     ('Legenda', 'legenda'),
     ('Warunki prób i kryteria oceny', 'warunki'),
     ('Akty prawne', 'akty'),
@@ -251,6 +252,31 @@ List<pw.Widget> attachedSection(PdfContext x) {
         ),
       ),
       pw.Center(child: pw.Text(attachments[i].$1, style: small)),
+    ],
+  ];
+}
+
+/// Zdjęcia i rysunki, po dwa na stronie.
+List<pw.Widget> picturesSection(PdfContext x) {
+  final all = x.pictures;
+  return [
+    for (var i = 0; i < all.length; i += 2) ...[
+      if (i > 0) pw.NewPage(),
+      if (i == 0) x.mark('zdjecia'),
+      x.bar('Zdjęcia i rysunki', size: 12),
+      for (var j = i; j < all.length && j < i + 2; j++) ...[
+        pw.SizedBox(
+          height: 290,
+          width: double.infinity,
+          child: pw.Image(pw.MemoryImage(all[j].$2), fit: pw.BoxFit.contain),
+        ),
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(top: 3, bottom: 8),
+          child: pw.Center(
+            child: pw.Text('Fot. ${j + 1}. ${all[j].$1}', style: small),
+          ),
+        ),
+      ],
     ],
   ];
 }

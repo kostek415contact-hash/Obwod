@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:obwod/core/app.dart';
+import 'package:obwod/modules/photos/data/photos.dart';
 
 /// Aparat (seria zdjęć) albo wybór plików.
 Future<void> addPhotos(
@@ -12,10 +13,12 @@ Future<void> addPhotos(
   required bool camera,
   VoidCallback? onAdded,
   String? jobId,
+  ValueChanged<Photo>? kept,
 }) async {
   final picker = ImagePicker();
   Future<void> keep(XFile f) async {
-    await app.photos.add(clientId, room, f.path, jobId: jobId);
+    final photo = await app.photos.add(clientId, room, f.path, jobId: jobId);
+    kept?.call(photo);
     onAdded?.call();
   }
 

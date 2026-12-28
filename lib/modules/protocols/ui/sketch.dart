@@ -1,0 +1,215 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+
+import 'package:obwod/core/ui/widgets.dart';
+
+/// Wymiary kartki w pikselach; proporcje jak A4 poziomo.
+const sketchSize = Size(1600, 1130);
+
+enum SketchTool {
+  pen('Odręcznie', Icons.gesture),
+  line('Linia', Icons.horizontal_rule),
+  box('Prostokąt', Icons.crop_square),
+  circle('Okrąg', Icons.circle_outlined),
+  text('Tekst', Icons.title);
+
+  const SketchTool(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+class _Shape {
+  _Shape(this.tool, this.color, this.points, [this.text = '']);
+  final SketchTool tool;
+  final Color color;
+  final List<Offset> points;
+  final String text;
+}
+
+/// Prosty rysunek na białej kartce; zwraca obraz PNG.
+class SketchScreen extends StatefulWidget {
+  const SketchScreen({super.key});
+  @override
+  State<SketchScreen> createState() => _SketchScreenState();
+}
+
+class _SketchScreenState extends State<SketchScreen> {
+  final shapes = <_Shape>[];
+  SketchTool tool = SketchTool.pen;
+  Color color = Colors.black;
+  _Shape? drawing;
+
+  void start(Offset at) {
+    if (tool == SketchTool.text) return;
+    setState(() {
+      drawing = _Shape(tool, color, [at, at]);
+      shapes.add(drawing!);
+    });
+  }
+
+  void move(Offset at) {
+    final d = drawing;
+    if (d == null) return;
+    setState(() {
+      if (d.tool == SketchTool.pen) {
+        d.points.add(at);
+      } else {
+        d.points[1] = at;
+      }
+    });
+  }
+
+  Future<void> write(Offset at) async {
+    if (tool != SketchTool.text) return;
+    final v = await askFields(context, 'Napis na rysunku', {'Treść': ''});
+    if (v == null || v[0].trim().isEmpty || !mounted) return;
+    setState(
+      () => shapes.add(_Shape(SketchTool.text, color, [at], v[0].trim())),
+    );
+  }
+
+  Future<void> save() async {
+    final recorder = ui.PictureRecorder();
+    _Painter(shapes).paint(Canvas(recorder), sketchSize);
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(
+      sketchSize.width.round(),
+      sketchSize.height.round(),
+    );
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    picture.dispose();
+    if (data != null && mounted) {
+      Navigator.pop(context, data.buffer.asUint8List());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: shapes.isEmpty,
+    onPopInvokedWithResult: (popped, _) async {
+      if (popped) return;
+      if (await confirm(context, 'Porzucić rysunek?') && context.mounted) {
+        setState(shapes.clear);
+        Navigator.pop(context);
+      }
+    },
+    child: Scaffold(
+      appBar: AppBar(
+        title: const Text('Rysunek'),
+        actions: [
+          IconButton(
+            onPressed: shapes.isEmpty
+                ? null
+                : () => setState(shapes.removeLast),
+            icon: const Icon(Icons.undo),
+            tooltip: 'Cofnij',
+          ),
+          TextButton(
+            onPressed: shapes.isEmpty ? null : save,
+            child: const Text('Zapisz'),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final t in SketchTool.values)
+                  ChoiceChip(
+                    avatar: Icon(t.icon, size: 18),
+                    label: Text(t.label),
+                    showCheckmark: false,
+                    selected: tool == t,
+                    onSelected: (_) => setState(() => tool = t),
+                  ),
+                for (final (name, value) in [
+                  ('czarny', Colors.black),
+                  ('czerwony', Colors.red),
+                  ('niebieski', Colors.blue),
+                ])
+                  IconButton(
+                    tooltip: name,
+                    isSelected: color == value,
+                    onPressed: () => setState(() => color = value),
+                    icon: Icon(
+                      color == value ? Icons.check_circle : Icons.circle,
+                      color: value == Colors.black ? Colors.grey : value,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Center(
+              child: FittedBox(
+                child: GestureDetector(
+                  onPanStart: (d) => start(d.localPosition),
+                  onPanUpdate: (d) => move(d.localPosition),
+                  onPanEnd: (_) => drawing = null,
+                  onTapUp: (d) => write(d.localPosition),
+                  child: CustomPaint(
+                    size: sketchSize,
+                    painter: _Painter(shapes),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Painter extends CustomPainter {
+  _Painter(this.shapes);
+  final List<_Shape> shapes;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
+    for (final s in shapes) {
+      final paint = Paint()
+        ..color = s.color
+        ..strokeWidth = 4
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      switch (s.tool) {
+        case SketchTool.pen:
+          final path = Path()..moveTo(s.points.first.dx, s.points.first.dy);
+          for (final p in s.points.skip(1)) {
+            path.lineTo(p.dx, p.dy);
+          }
+          canvas.drawPath(path, paint);
+        case SketchTool.line:
+          canvas.drawLine(s.points[0], s.points[1], paint);
+        case SketchTool.box:
+          canvas.drawRect(Rect.fromPoints(s.points[0], s.points[1]), paint);
+        case SketchTool.circle:
+          canvas.drawOval(Rect.fromPoints(s.points[0], s.points[1]), paint);
+        case SketchTool.text:
+          TextPainter(
+              text: TextSpan(
+                text: s.text,
+                style: TextStyle(color: s.color, fontSize: 40),
+              ),
+              textDirection: TextDirection.ltr,
+            )
+            ..layout()
+            ..paint(canvas, s.points.first)
+            ..dispose();
+      }
+    }
+  }
+
+  // lista zmienia się w miejscu, więc rysujemy przy każdym odświeżeniu
+  @override
+  bool shouldRepaint(_Painter old) => true;
+}

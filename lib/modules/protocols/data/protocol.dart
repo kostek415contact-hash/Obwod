@@ -64,7 +64,9 @@ class Protocol {
     this.signature = '',
     Map<String, String>? extra,
     List<Circuit>? circuits,
+    List<String>? pictures,
   }) : id = id ?? newId(),
+       pictures = pictures ?? [],
        extra = extra ?? {},
        createdAt = createdAt ?? now(),
        circuits = circuits ?? [];
@@ -90,6 +92,8 @@ class Protocol {
     'notes': notes,
     'nextDate': nextDate,
     'circuits': [for (final c in circuits) c.toJson()],
+    // tylko gdy są: starsze podpisy zostają ważne
+    if (pictures.isNotEmpty) 'pictures': pictures,
   });
 
   /// Podpis, o ile protokół nie zmienił się od jego złożenia.
@@ -105,6 +109,9 @@ class Protocol {
   double u0;
   bool strict;
   final List<Circuit> circuits;
+
+  /// Zdjęcia i rysunki: identyfikatory z galerii zdjęć, gdzie jest też opis.
+  final List<String> pictures;
 
   /// Punkty w kolejności drzewa: tak są numerowane na ekranie i w PDF.
   List<Circuit> get ordered => [

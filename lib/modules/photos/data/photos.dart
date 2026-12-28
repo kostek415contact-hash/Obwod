@@ -89,6 +89,26 @@ class PhotoRepo {
     return photo;
   }
 
+  /// Zapisuje obraz powstały w programie, np. rysunek.
+  Future<Photo> addBytes(
+    String clientId,
+    String room,
+    List<int> bytes,
+    String ext,
+  ) async {
+    final photo = Photo(
+      id: newId(),
+      clientId: clientId,
+      ext: ext,
+      createdAt: now(),
+      room: room,
+    );
+    await file(photo).parent.create(recursive: true);
+    await file(photo).writeAsBytes(bytes);
+    save(photo);
+    return photo;
+  }
+
   void save(Photo ph) => db.execute(
     'INSERT OR REPLACE INTO photos(id,client_id,room,note,ext,created_at,job_id,updated_at,deleted) VALUES(?,?,?,?,?,?,?,?,0)',
     [

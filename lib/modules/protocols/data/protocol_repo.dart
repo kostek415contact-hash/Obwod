@@ -34,6 +34,10 @@ class ProtocolRepo {
       inspector: s('inspector'),
       meter: s('meter'),
       notes: s('notes'),
+      pictures: [
+        for (final e in d['pictures'] as List? ?? [])
+          (e as Map)['id'] as String,
+      ],
       circuits: [
         // starsze obwody bez znaku dostają numer: ten sam na każdym urządzeniu
         for (final (i, c) in (d['circuits'] as List? ?? []).indexed)
@@ -75,13 +79,29 @@ class ProtocolRepo {
         'meter': p.meter,
         'notes': p.notes,
         'circuits': [for (final c in p.circuits) c.toJson()],
+        // lista map z id: tak łączy je synchronizacja
+        if (p.pictures.isNotEmpty)
+          'pictures': [
+            for (final id in p.pictures) {'id': id},
+          ],
       }),
       now(),
     ],
   );
 
-  void delete(String id) => db.execute(
-    'UPDATE protocols SET deleted=1, updated_at=? WHERE id=?',
-    [now(), id],
-  );
+  void delete(String id) {
+    // zdjęć bez klienta nie widać nigdzie poza protokołem
+    for (final p in all().where((p) => p.id == id)) {
+      for (final picture in p.pictures) {
+        db.execute(
+          "UPDATE photos SET deleted=1, updated_at=? WHERE id=? AND client_id=''",
+          [now(), picture],
+        );
+      }
+    }
+    db.execute('UPDATE protocols SET deleted=1, updated_at=? WHERE id=?', [
+      now(),
+      id,
+    ]);
+  }
 }

@@ -35,6 +35,8 @@ class CircuitTable extends StatelessWidget {
     this.groups,
     this.test, {
     required this.numbers,
+    required this.selected,
+    required this.onSelect,
     required this.change,
     required this.onEdit,
     required this.onDuplicate,
@@ -47,6 +49,10 @@ class CircuitTable extends StatelessWidget {
 
   /// Numer punktu w całym protokole, według [Circuit.id].
   final Map<String, int> numbers;
+
+  /// Zaznaczony punkt: ten, w którym stoi kursor.
+  final String? selected;
+  final void Function(Circuit) onSelect;
   final void Function(VoidCallback) change;
   final void Function(Circuit) onEdit, onDuplicate, onRemove;
 
@@ -278,38 +284,59 @@ class CircuitTable extends StatelessWidget {
                   }
                   final c = row as Circuit;
                   final verdict = test.verdict(p, c);
-                  return Padding(
+                  return Focus(
                     key: ValueKey(c.id),
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Row(
-                      children: [
-                        SizedBox(width: 36, child: Text('${numbers[c.id]}')),
-                        for (final col in columns) cell(col.width, col.cell(c)),
-                        SizedBox(
-                          width: 30,
-                          child: verdict == null
-                              ? const Icon(Icons.remove, size: 20)
-                              : Tooltip(
-                                  message: verdict.label,
-                                  child: Icon(
-                                    verdictIcon(verdict),
-                                    color: verdictColor(verdict),
-                                    size: 20,
-                                  ),
-                                ),
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onFocusChange: (on) {
+                      if (on) onSelect(c);
+                    },
+                    child: GestureDetector(
+                      onTap: () => onSelect(c),
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        decoration: BoxDecoration(
+                          color: selected == c.id
+                              ? theme.colorScheme.secondaryContainer
+                              : null,
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                        for (final (icon, tip, action) in [
-                          (Icons.open_in_full, 'Wszystkie pola', onEdit),
-                          (Icons.copy, 'Powiel bez wyników', onDuplicate),
-                          (Icons.delete_outline, 'Usuń punkt', onRemove),
-                        ])
-                          IconButton(
-                            icon: Icon(icon, size: 18),
-                            tooltip: tip,
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => action(c),
-                          ),
-                      ],
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 36,
+                              child: Text('${numbers[c.id]}'),
+                            ),
+                            for (final col in columns)
+                              cell(col.width, col.cell(c)),
+                            SizedBox(
+                              width: 30,
+                              child: verdict == null
+                                  ? const Icon(Icons.remove, size: 20)
+                                  : Tooltip(
+                                      message: verdict.label,
+                                      child: Icon(
+                                        verdictIcon(verdict),
+                                        color: verdictColor(verdict),
+                                        size: 20,
+                                      ),
+                                    ),
+                            ),
+                            for (final (icon, tip, action) in [
+                              (Icons.open_in_full, 'Wszystkie pola', onEdit),
+                              (Icons.copy, 'Powiel bez wyników', onDuplicate),
+                              (Icons.delete_outline, 'Usuń punkt', onRemove),
+                            ])
+                              IconButton(
+                                icon: Icon(icon, size: 18),
+                                tooltip: tip,
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => action(c),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
                   );
                 },

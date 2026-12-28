@@ -16,6 +16,7 @@ import 'package:obwod/modules/protocols/ui/signature.dart';
 import 'package:obwod/modules/protocols/ui/protocol_imports.dart';
 import 'package:obwod/modules/protocols/ui/signature_tile.dart';
 import 'package:obwod/modules/protocols/ui/measurements.dart';
+import 'package:obwod/modules/protocols/ui/pictures.dart';
 import 'package:obwod/modules/protocols/ui/series_dialog.dart';
 import 'package:obwod/core/util/pdf_job.dart';
 import 'package:obwod/core/ui/progress_dialog.dart';
@@ -33,9 +34,9 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     with SingleTickerProviderStateMixin {
   /// Nowy protokół zaczyna od danych, wypełniany od pomiarów.
   late final tabs = TabController(
-    length: 2,
+    length: 3,
     vsync: this,
-    initialIndex: p.circuits.isEmpty ? 1 : 0,
+    initialIndex: p.circuits.isEmpty ? 2 : 0,
   )..addListener(() => setState(() {}));
 
   late final presence = EditPresence(widget.app, 'protocol', p.id);
@@ -165,6 +166,15 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     }
   }
 
+  Future<List<(String, Uint8List)>> pictures() async => [
+    for (final ph in protocolPhotos(widget.app, p))
+      if (widget.app.photos.file(ph).existsSync())
+        (
+          [ph.room, ph.note].where((s) => s.isNotEmpty).join(': '),
+          await widget.app.photos.file(ph).readAsBytes(),
+        ),
+  ];
+
   Future<void> pdf() async {
     widget.app.protocols.save(p);
     final bytes = await withProgress(context, 'Tworzę PDF…', (report) async {
@@ -177,6 +187,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         },
         logo: await files.logoBytes(),
         attachments: await files.read(),
+        pictures: await pictures(),
         regular: await rootBundle.load('assets/fonts/DejaVuSans.ttf'),
         bold: await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'),
       );
@@ -222,6 +233,10 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     );
     if (choice != null && mounted) {
       change(() => p.clientId = choice.client?.id);
+      // zdjęcia idą za protokołem do galerii nowego klienta
+      for (final ph in protocolPhotos(widget.app, p)) {
+        widget.app.photos.save(ph..clientId = p.clientId ?? '');
+      }
     }
   }
 
@@ -238,9 +253,14 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         title: const Text('Protokół'),
         bottom: TabBar(
           controller: tabs,
-          tabs: const [
-            Tab(text: 'Pomiary'),
-            Tab(text: 'Dane'),
+          tabs: [
+            const Tab(text: 'Pomiary'),
+            Tab(
+              text: p.pictures.isEmpty
+                  ? 'Zdjęcia'
+                  : 'Zdjęcia (${p.pictures.length})',
+            ),
+            const Tab(text: 'Dane'),
           ],
         ),
         actions: [
@@ -256,7 +276,9 @@ class _ProtocolEditorState extends State<ProtocolEditor>
           ),
         ],
       ),
-      floatingActionButton: tabs.index != 0
+      // na dużym ekranie „Punkt” jest w pasku nad tabelą
+      floatingActionButton:
+          tabs.index != 0 || MediaQuery.sizeOf(context).width >= 900
           ? null
           : FloatingActionButton.extended(
               onPressed: add,
@@ -268,14 +290,21 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         TabBarView(
           controller: tabs,
           physics: const NeverScrollableScrollPhysics(),
-          children: [measurements(), data()],
+          children: [
+            measurements(),
+            PicturesTab(widget.app, p, change: change),
+            data(),
+          ],
         ),
       ),
     );
   }
 
   Widget measurements() => Measurements(
+    widget.app,
     p,
+    onPictures: () => tabs.animateTo(1),
+    onData: () => tabs.animateTo(2),
     change: change,
     onEdit: edit,
     onSeries: series,

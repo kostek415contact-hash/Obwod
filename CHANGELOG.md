@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.31.0
+
+- pomiary na PC: drzewo badań z liczbą punktów i błędów, ścieżka, wyjaśnienie negatywnej oceny pod tabelą
+- przyciski „Powiel”, „Wypełnij w dół” (przenosi zabezpieczenie, nie odczyty) i „Uwaga” dla zaznaczonego punktu
+- zdjęcia i rysunki w protokole: nowa zakładka, prosty edytor rysunków, strony w PDF, synchronizacja
+
 ## 0.30.0
 
 - protokół: zakładki „Pomiary” i „Dane”

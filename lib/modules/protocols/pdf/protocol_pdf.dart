@@ -25,6 +25,7 @@ Future<Uint8List> buildProtocolPdf({
   required ByteData bold,
   Uint8List? logo,
   List<(String, Uint8List)> attachments = const [],
+  List<(String, Uint8List)> pictures = const [],
   Report? progress,
 }) async {
   final font = pw.Font.ttf(regular), heavy = pw.Font.ttf(bold);
@@ -37,6 +38,7 @@ Future<Uint8List> buildProtocolPdf({
     theme: pw.ThemeData.withFont(base: font, bold: heavy),
     logo: logo,
     attachments: attachments,
+    pictures: pictures,
     pages: pages,
     onPage: onPage,
   );
@@ -69,6 +71,7 @@ PdfJob protocolPdfJob({
   required ByteData bold,
   required Uint8List? logo,
   required List<(String, Uint8List)> attachments,
+  List<(String, Uint8List)> pictures = const [],
 }) =>
     (report) => buildProtocolPdf(
       protocol: protocol,
@@ -78,6 +81,7 @@ PdfJob protocolPdfJob({
       bold: bold,
       logo: logo,
       attachments: attachments,
+      pictures: pictures,
       progress: report,
     );
 
@@ -88,6 +92,7 @@ pw.Document _layout({
   required pw.ThemeData theme,
   required Uint8List? logo,
   required List<(String, Uint8List)> attachments,
+  required List<(String, Uint8List)> pictures,
   required Map<String, int> pages,
   required void Function() onPage,
 }) {
@@ -98,6 +103,7 @@ pw.Document _layout({
     theme: theme,
     logo: logo,
     attachments: attachments,
+    pictures: pictures,
     pages: pages,
   );
   addCoverPages(x);
@@ -114,6 +120,7 @@ pw.Document _layout({
       build: (_) => [
         ...resultsSection(x),
         pw.NewPage(),
+        if (pictures.isNotEmpty) ...[...picturesSection(x), pw.NewPage()],
         ...legendSection(x),
         pw.NewPage(),
         ...criteriaSection(x),

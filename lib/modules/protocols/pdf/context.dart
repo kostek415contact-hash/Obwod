@@ -27,6 +27,7 @@ class PdfContext {
     required this.setting,
     required this.logo,
     required this.attachments,
+    required this.pictures,
     required this.pages,
     required pw.ThemeData theme,
   }) : doc = pw.Document(theme: theme);
@@ -36,6 +37,9 @@ class PdfContext {
   final String Function(String) setting;
   final Uint8List? logo;
   final List<(String, Uint8List)> attachments;
+
+  /// Zdjęcia i rysunki z protokołu: (podpis, plik).
+  final List<(String, Uint8List)> pictures;
 
   /// Numery stron rozdziałów, do spisu treści.
   final Map<String, int> pages;

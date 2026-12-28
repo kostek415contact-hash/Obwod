@@ -1,14 +1,24 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/app.dart';
+import 'package:obwod/core/ui/widgets.dart';
+import 'package:obwod/modules/photos/ui/photo_thumbnail.dart';
+
+import 'package:obwod/modules/protocols/data/explain.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/ui/circuit_list.dart';
 import 'package:obwod/modules/protocols/ui/circuit_table.dart';
+import 'package:obwod/modules/protocols/ui/measurement_tree.dart';
+import 'package:obwod/modules/protocols/ui/pictures.dart';
 
 /// Zakładka pomiarów: na dużym ekranie drzewo i tabela, na telefonie lista
 /// punktów pogrupowana tak jak drzewo.
 class Measurements extends StatefulWidget {
   const Measurements(
+    this.app,
     this.p, {
+    required this.onPictures,
+    required this.onData,
     required this.change,
     required this.onEdit,
     required this.onSeries,
@@ -18,7 +28,9 @@ class Measurements extends StatefulWidget {
     required this.imports,
     super.key,
   });
+  final AppData app;
   final Protocol p;
+  final VoidCallback onPictures, onData;
   final void Function(VoidCallback) change;
   final void Function(Circuit) onEdit, onDuplicate, onRemove;
   final void Function(String floor, String room) onSeries, onAdd;
@@ -36,75 +48,179 @@ class _MeasurementsState extends State<Measurements> {
   /// Wybrana gałąź drzewa; null to wszystko.
   String? floor, room;
 
+  /// Punkt, w którym stoi kursor w tabeli.
+  String? selected;
+
   bool shows(CircuitGroup g) =>
       (floor == null || g.floor == floor) && (room == null || g.room == room);
 
-  Widget node(String label, int count, String? f, String? r, double indent) =>
-      ListTile(
-        dense: true,
-        visualDensity: VisualDensity.compact,
-        contentPadding: EdgeInsets.only(left: 12 + indent, right: 12),
-        selected: floor == f && room == r,
-        title: Text(label),
-        trailing: Text('$count'),
-        onTap: () => setState(() {
-          floor = f;
-          room = r;
-        }),
-      );
+  Circuit? get current =>
+      widget.p.circuits.where((c) => c.id == selected).firstOrNull;
 
-  Widget tree(List<CircuitGroup> groups) {
-    final floors = {for (final g in groups) g.floor};
-    return ListView(
-      children: [
-        node('Wszystkie punkty', widget.p.circuits.length, null, null, 0),
-        for (final f in floors) ...[
-          if (f.isNotEmpty)
-            node(
-              f,
-              groups
-                  .where((g) => g.floor == f)
-                  .fold(0, (s, g) => s + g.circuits.length),
-              f,
-              null,
-              8,
+  /// Punkty poniżej zaznaczonego w tym samym pomieszczeniu.
+  List<Circuit> below(Circuit c) => widget.p.circuits
+      .skip(widget.p.circuits.indexOf(c) + 1)
+      .where((o) => o.floor == c.floor && o.room == c.room)
+      .toList();
+
+  Future<void> fillDown(Circuit c) async {
+    final targets = below(c);
+    final device = c.breaker.isNotEmpty
+        ? c.breaker
+        : '${c.type}${formatNumber(c.amps ?? c.ia)}';
+    if (!await confirm(
+          context,
+          'Przenieść zabezpieczenie $device i ustawienia RCD do punktów '
+          'poniżej (${targets.length})? Odczyty się nie zmienią.',
+        ) ||
+        !mounted) {
+      return;
+    }
+    widget.change(() {
+      for (final t in targets) {
+        // nowy obiekt, żeby pola tabeli pokazały nowe wartości
+        final copy = Circuit.fromJson(t.toJson(), t.id);
+        copySettings(c, copy);
+        widget.p.circuits[widget.p.circuits.indexOf(t)] = copy;
+      }
+    });
+  }
+
+  Future<void> note(Circuit c) async {
+    final v = await askFields(context, 'Uwaga do punktu ${c.name}', {
+      'Uwaga': c.note,
+    });
+    if (v != null && mounted) widget.change(() => c.note = v[0]);
+  }
+
+  Widget chips() => Wrap(
+    spacing: 6,
+    runSpacing: 6,
+    children: [
+      for (final t in Test.values)
+        ChoiceChip(
+          label: Text(t.label),
+          selected: test == t,
+          onSelected: (_) => setState(() => test = t),
+        ),
+    ],
+  );
+
+  Widget toolbar({required bool wide}) {
+    final c = wide ? current : null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (!wide) chips(),
+          if (wide)
+            FilledButton.icon(
+              onPressed: () => widget.onAdd(floor ?? '', room ?? ''),
+              icon: const Icon(Icons.add),
+              label: const Text('Punkt'),
             ),
-          for (final g in groups.where((g) => g.floor == f))
-            node(
-              g.room.isEmpty ? 'Bez pomieszczenia' : g.room,
-              g.circuits.length,
-              g.floor,
-              g.room,
-              f.isEmpty ? 8 : 24,
+          OutlinedButton.icon(
+            onPressed: () => widget.onSeries(floor ?? '', room ?? ''),
+            icon: const Icon(Icons.playlist_add),
+            label: const Text('Seria'),
+          ),
+          if (wide) ...[
+            OutlinedButton.icon(
+              onPressed: c == null ? null : () => widget.onDuplicate(c),
+              icon: const Icon(Icons.copy),
+              label: const Text('Powiel'),
             ),
+            Tooltip(
+              message: 'Przenosi zabezpieczenie w dół, bez odczytów',
+              child: OutlinedButton.icon(
+                onPressed: c == null || below(c).isEmpty
+                    ? null
+                    : () => fillDown(c),
+                icon: const Icon(Icons.vertical_align_bottom),
+                label: const Text('Wypełnij w dół'),
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: c == null ? null : () => note(c),
+              icon: const Icon(Icons.sticky_note_2_outlined),
+              label: const Text('Uwaga'),
+            ),
+          ],
+          ...widget.imports,
         ],
-      ],
+      ),
     );
   }
 
-  Widget toolbar() => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-    child: Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        for (final t in Test.values)
-          ChoiceChip(
-            label: Text(t.label),
-            selected: test == t,
-            onSelected: (_) => setState(() => test = t),
-          ),
-        const SizedBox(width: 8),
-        OutlinedButton.icon(
-          onPressed: () => widget.onSeries(floor ?? '', room ?? ''),
-          icon: const Icon(Icons.playlist_add),
-          label: const Text('Seria'),
-        ),
-        ...widget.imports,
-      ],
+  /// Ścieżka wybranej gałęzi, np. „Pętla zwarcia › Parter › Kuchnia”.
+  Widget path() => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+    child: Text(
+      [
+            test.label,
+            if (floor?.isNotEmpty ?? false) floor!,
+            if (room?.isNotEmpty ?? false) room!,
+          ].join(' › ') +
+          '   ·   układ ${widget.p.network}   ·   ocena: ${widget.p.verdict.label}',
+      style: Theme.of(context).textTheme.bodySmall,
     ),
   );
+
+  /// Wyjaśnienie oceny zaznaczonego punktu albo pierwszego z błędem.
+  Widget? problem(List<CircuitGroup> visible, Map<String, int> numbers) {
+    final points = [?current, for (final g in visible) ...g.circuits];
+    for (final c in points) {
+      final why = explain(widget.p, c);
+      if (why.isEmpty) continue;
+      final error = Theme.of(context).colorScheme.error;
+      return Container(
+        margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          border: Border.all(color: error),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          'Punkt ${numbers[c.id]} ${c.name}: ${why.join('; ')}',
+          style: TextStyle(color: error),
+        ),
+      );
+    }
+    return null;
+  }
+
+  Widget pictures() {
+    final place = placeName(floor ?? '', room ?? '');
+    final photos = protocolPhotos(
+      widget.app,
+      widget.p,
+    ).where((ph) => place.isEmpty || ph.room.startsWith(place)).take(6);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            'Zdjęcia i rysunki${place.isEmpty ? '' : ' · $place'}',
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+          for (final ph in photos)
+            PhotoThumbnail(widget.app, ph, onClosed: () => setState(() {})),
+          PictureButtons(
+            widget.app,
+            widget.p,
+            change: widget.change,
+            place: place,
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -113,13 +229,6 @@ class _MeasurementsState extends State<Measurements> {
     // wybrana gałąź mogła zniknąć po zmianie nazwy albo usunięciu
     if (floor != null && !groups.any(shows)) floor = room = null;
     final numbers = {for (final (i, c) in p.ordered.indexed) c.id: i + 1};
-    final summary = Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-      child: Text(
-        'Punkty: ${p.circuits.length}. Ocena: ${p.verdict.label}',
-        style: Theme.of(context).textTheme.titleSmall,
-      ),
-    );
     return LayoutBuilder(
       builder: (context, size) {
         final visible = groups.where(shows).toList();
@@ -129,36 +238,71 @@ class _MeasurementsState extends State<Measurements> {
             groups,
             test,
             numbers: numbers,
-            header: [toolbar(), summary],
+            header: [
+              toolbar(wide: false),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                child: Text(
+                  'Punkty: ${p.circuits.length}. Ocena: ${p.verdict.label}',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+            ],
             onEdit: widget.onEdit,
             onAdd: widget.onAdd,
             onDuplicate: widget.onDuplicate,
             onRemove: widget.onRemove,
           );
         }
+        final why = problem(visible, numbers);
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(width: 240, child: tree(groups)),
+            SizedBox(
+              width: 250,
+              child: MeasurementTree(
+                p,
+                groups,
+                test: test,
+                floor: floor,
+                room: room,
+                pictures: p.pictures.length,
+                onSelect: (t, f, r) => setState(() {
+                  test = t;
+                  floor = f;
+                  room = r;
+                  selected = null;
+                }),
+                onPictures: widget.onPictures,
+                onData: widget.onData,
+              ),
+            ),
             const VerticalDivider(width: 1),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  toolbar(),
-                  summary,
+                  toolbar(wide: true),
+                  path(),
                   Expanded(
                     child: CircuitTable(
                       p,
                       visible,
                       test,
                       numbers: numbers,
+                      selected: selected,
+                      onSelect: (c) {
+                        if (selected != c.id) setState(() => selected = c.id);
+                      },
                       change: widget.change,
                       onEdit: widget.onEdit,
                       onDuplicate: widget.onDuplicate,
                       onRemove: widget.onRemove,
                     ),
                   ),
+                  ?why,
+                  // na niskim oknie miejsce zostaje dla tabeli
+                  if (size.maxHeight > 520) pictures(),
                 ],
               ),
             ),
