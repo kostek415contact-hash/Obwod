@@ -1,0 +1,51 @@
+import 'package:obwod/modules/protocols/data/circuit.dart';
+
+/// Pomiary wspólne dla kilku punktów: izolacja obwodu i wyłącznik RCD.
+String _circuit(Circuit c) =>
+    '${c.type}${formatNumber(c.amps ?? c.ia)}${c.phases == 3 ? ' 3-fazowy' : ''}';
+
+String _rcd(Circuit c) =>
+    '${c.rcdMa} mA typ ${c.rcdType}${c.selective ? ' S' : ''}';
+
+/// Punkty odsyłają do pomiaru, którego nigdzie nie ma.
+List<String> missingShared(List<Circuit> all) {
+  final iso = {
+    for (final c in all)
+      if (!c.isoShared) _circuit(c),
+  };
+  final rcd = {
+    for (final c in all)
+      if (c.testsRcd) _rcd(c),
+  };
+  return [
+    for (final name in {
+      for (final c in all)
+        if (c.isoShared && !iso.contains(_circuit(c))) _circuit(c),
+    })
+      'Brak pomiaru izolacji obwodu $name',
+    for (final name in {
+      for (final c in all)
+        if (c.hasRcd && c.rcdShared && !rcd.contains(_rcd(c))) _rcd(c),
+    })
+      'Brak badania RCD $name',
+  ];
+}
+
+/// Przed usunięciem punktu jego badania przejmuje następny z tej grupy.
+void handOver(List<Circuit> all, Circuit removed) {
+  final others = all.where((c) => c.id != removed.id);
+  if (!removed.isoShared) {
+    others
+            .where((c) => c.isoShared && _circuit(c) == _circuit(removed))
+            .firstOrNull
+            ?.isoShared =
+        false;
+  }
+  if (removed.testsRcd) {
+    others
+            .where((c) => c.hasRcd && c.rcdShared && _rcd(c) == _rcd(removed))
+            .firstOrNull
+            ?.rcdShared =
+        false;
+  }
+}

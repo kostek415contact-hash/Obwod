@@ -2,14 +2,17 @@ import 'package:obwod/modules/protocols/data/circuit.dart';
 
 class Assessment {
   Assessment(this.loop, this.insulation, this.rcd, this.problems, {this.zsMax});
-  final Verdict loop, insulation;
+  final Verdict loop;
 
-  /// null, gdy obwód nie ma RCD.
+  /// null, gdy izolację obwodu mierzy się w innym punkcie.
+  final Verdict? insulation;
+
+  /// null, gdy w punkcie nie bada się RCD.
   final Verdict? rcd;
   final List<String> problems;
   final double? zsMax;
 
-  Verdict get verdict => combine([loop, insulation, ?rcd]);
+  Verdict get verdict => combine([loop, ?insulation, ?rcd]);
 }
 
 Verdict combine(Iterable<Verdict> all) {
@@ -51,8 +54,10 @@ Assessment assess(
   final pairs = isolationPairs(c.phases, network, pen: c.pen);
   final values = [for (final p in pairs) parseInsulation(c.iso[p] ?? '')];
   final entered = [...values.nonNulls, if (c.iso.isEmpty) ?c.riso];
-  var insulation = Verdict.ok;
-  if (entered.any((v) => v < minInsulation(c))) {
+  Verdict? insulation = Verdict.ok;
+  if (c.isoShared) {
+    insulation = null;
+  } else if (entered.any((v) => v < minInsulation(c))) {
     insulation = Verdict.fail;
     problems.add('izolacja za słaba');
   } else if (entered.isEmpty || (c.iso.isNotEmpty && values.contains(null))) {
@@ -60,7 +65,7 @@ Assessment assess(
   }
 
   Verdict? rcd;
-  if (c.hasRcd) {
+  if (c.testsRcd) {
     final found = problems.length;
     final time = c.rcdTime;
     if (time != null &&

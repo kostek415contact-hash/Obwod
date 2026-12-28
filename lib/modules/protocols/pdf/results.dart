@@ -9,6 +9,7 @@ List<pw.Widget> resultsSection(PdfContext x) {
   final protocol = x.protocol;
   final all = x.all;
   final rcds = x.rcds;
+  final insulated = x.insulated;
   final continuity = x.continuity;
   final net = x.net;
   final loopTitle = x.loopTitle;
@@ -43,6 +44,7 @@ List<pw.Widget> resultsSection(PdfContext x) {
           'Ia [A]',
           net == 'TT' ? 'Rs [Ω]' : 'Zs [Ω]',
           net == 'TT' ? 'Ra [Ω]' : 'Za [Ω]',
+          'Ik [A]',
           'Ocena',
         ],
         [
@@ -57,6 +59,7 @@ List<pw.Widget> resultsSection(PdfContext x) {
               formatNumber(r.c.tripCurrent),
               formatNumber(r.c.zs),
               formatNumber(r.a.zsMax),
+              formatNumber(r.c.shortCurrent(protocol.u0), 0),
               rating(r.a.loop),
             ],
         ],
@@ -110,9 +113,9 @@ List<pw.Widget> resultsSection(PdfContext x) {
     bar(isoTitle, size: 9),
     // obwody z PEN mają inne pary żył, więc osobną tabelę
     for (final (phases, pen) in [(1, false), (1, true), (3, false), (3, true)])
-      if (all.any((r) => r.c.phases == phases && r.c.pen == pen))
+      if (insulated.any((r) => r.c.phases == phases && r.c.pen == pen))
         ...() {
-          final group = all
+          final group = insulated
               .where((r) => r.c.phases == phases && r.c.pen == pen)
               .toList();
           final pairs = isolationPairs(phases, net, pen: pen);
@@ -141,7 +144,7 @@ List<pw.Widget> resultsSection(PdfContext x) {
                     for (final p in pairs) r.c.iso[p] ?? '',
                     if (single) r.c.iso.isEmpty ? formatNumber(r.c.riso) : '',
                     formatNumber(minInsulation(r.c)),
-                    rating(r.a.insulation),
+                    rating(r.a.insulation!),
                   ],
               ],
               widths: nameWidths,

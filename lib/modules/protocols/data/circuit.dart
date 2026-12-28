@@ -51,6 +51,8 @@ class Circuit {
     this.room = '',
     this.floor = '',
     this.selv = false,
+    this.rcdShared = false,
+    this.isoShared = false,
     this.type = 'B',
     this.amps,
     this.ia,
@@ -96,6 +98,19 @@ class Circuit {
 
   bool get hasRcd => rcdMa != null;
 
+  /// Za wyłącznikiem, który bada się w innym punkcie: jedno RCD chroni zwykle
+  /// kilka punktów, a mierzy się je raz.
+  bool rcdShared;
+
+  /// Izolację mierzy się raz na obwód, nie w każdym jego gnieździe.
+  bool isoShared;
+
+  /// Czy w tym punkcie wpisuje się badanie RCD.
+  bool get testsRcd => hasRcd && !rcdShared;
+
+  /// Spodziewany prąd zwarciowy z pomiaru pętli.
+  double? shortCurrent(double u0) => zs == null || zs == 0 ? null : u0 / zs!;
+
   double? get tripCurrent {
     final factor = tripFactors[type];
     if (factor == null) return ia;
@@ -119,6 +134,9 @@ class Circuit {
     testVoltage: testVoltage,
     rcdMa: rcdMa,
     selective: selective,
+    // nowy punkt za tym samym wyłącznikiem nie dostaje drugiego badania
+    rcdShared: hasRcd,
+    isoShared: true,
   );
 
   Map<String, dynamic> toJson() => {
@@ -147,6 +165,8 @@ class Circuit {
     'note': note,
     if (floor.isNotEmpty) 'floor': floor,
     if (selv) 'selv': true,
+    if (rcdShared) 'rcdShared': true,
+    if (isoShared) 'isoShared': true,
   };
 
   static Circuit fromJson(Map<String, dynamic> j, [String? oldId]) {
@@ -160,6 +180,8 @@ class Circuit {
       room: s('room'),
       floor: s('floor'),
       selv: j['selv'] as bool? ?? false,
+      rcdShared: j['rcdShared'] as bool? ?? false,
+      isoShared: j['isoShared'] as bool? ?? false,
       type: s('type', 'B'),
       amps: n('amps'),
       ia: n('ia'),

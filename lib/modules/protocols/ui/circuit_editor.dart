@@ -250,10 +250,16 @@ class _CircuitEditorState extends State<CircuitEditor> {
                     'Zabezpieczenie',
                     {'B': 'B', 'C': 'C', 'D': 'D', 'inne': 'inne'},
                     c.type,
-                    (v) => c.type = v,
+                    (v) {
+                      c.type = v;
+                      c.isoShared = false;
+                    },
                   ),
                   if (tripFactors.containsKey(c.type))
-                    number('In [A]', c.amps, (v) => c.amps = v)
+                    number('In [A]', c.amps, (v) {
+                      if (v != c.amps) c.isoShared = false;
+                      c.amps = v;
+                    })
                   else
                     number('Prąd wyłączający Ia [A]', c.ia, (v) => c.ia = v),
                   number('Pętla zwarcia Zs [Ω]', c.zs, (v) => c.zs = v),
@@ -280,7 +286,14 @@ class _CircuitEditorState extends State<CircuitEditor> {
                       value: c.pen,
                       onChanged: (v) => setState(() => c.pen = v),
                     ),
-                  insulation(),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Izolacja zmierzona w innym punkcie'),
+                    subtitle: const Text('Obwód mierzy się raz'),
+                    value: c.isoShared,
+                    onChanged: (v) => setState(() => c.isoShared = v),
+                  ),
+                  if (!c.isoShared) insulation(),
                   number('Ciągłość PE [Ω]', c.pe, (v) => c.pe = v),
                   chips<int?>(
                     'RCD',
@@ -301,6 +314,15 @@ class _CircuitEditorState extends State<CircuitEditor> {
                       c.rcdType,
                       (v) => c.rcdType = v,
                     ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Ten RCD badany w innym punkcie'),
+                      subtitle: const Text('Jeden wyłącznik bada się raz'),
+                      value: c.rcdShared,
+                      onChanged: (v) => setState(() => c.rcdShared = v),
+                    ),
+                  ],
+                  if (c.testsRcd) ...[
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Przycisk TEST działa'),

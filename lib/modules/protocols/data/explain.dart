@@ -10,7 +10,7 @@ List<String> explain(Protocol p, Circuit c) {
       'Zs ${n(c.zs)} Ω > Za ${n(a.zsMax)} Ω ${p.network == 'TT' && c.hasRcd ? '(Za = 50 V / IΔn)' : '(Za = U0 / Ia = ${n(p.u0)} V / ${n(c.tripCurrent)} A${p.strict ? ', z poprawką 2/3' : ''})'}',
     if (a.insulation == Verdict.fail)
       'Izolacja poniżej ${n(minInsulation(c))} MΩ',
-    if (c.hasRcd) ...[
+    if (c.testsRcd) ...[
       if (time != null && c.selective && (time > 500 || time < 130))
         'Czas RCD ${n(time)} ms poza zakresem 130–500 ms (wyłącznik selektywny)',
       if (time != null && !c.selective && time > 300)
@@ -35,5 +35,7 @@ void copySettings(Circuit from, Circuit to) {
     ..rcdType = from.rcdType
     ..selective = from.selective
     ..testVoltage = from.testVoltage
-    ..selv = from.selv;
+    ..selv = from.selv
+    // punkt z własnym wynikiem RCD zostaje badany
+    ..rcdShared = from.hasRcd && to.rcdTime == null && to.rcdTrip == null;
 }

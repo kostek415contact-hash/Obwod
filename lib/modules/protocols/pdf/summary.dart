@@ -138,7 +138,7 @@ List<pw.Widget> statisticsSection(PdfContext x) {
   final tests = <(String, List<Verdict>)>[
     (loopTitle, [for (final r in all) r.a.loop]),
     if (rcds.isNotEmpty) (rcdTitle, [for (final r in rcds) r.a.rcd!]),
-    (isoTitle, [for (final r in all) r.a.insulation]),
+    (isoTitle, [for (final r in x.insulated) r.a.insulation!]),
   ];
   final verdicts = [for (final r in all) r.a.verdict];
   int count(List<Verdict> list, Verdict v) => list.where((e) => e == v).length;

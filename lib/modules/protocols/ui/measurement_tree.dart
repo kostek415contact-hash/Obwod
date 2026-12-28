@@ -40,8 +40,9 @@ class MeasurementTree extends StatelessWidget {
       // liczymy punkty, których dane badanie dotyczy
       final relevant = switch (of) {
         null => const <Circuit>[],
-        Test.rcd => points.where((c) => c.hasRcd).toList(),
+        Test.rcd => points.where((c) => c.testsRcd).toList(),
         Test.continuity => points.where((c) => c.pe != null).toList(),
+        Test.insulation => points.where((c) => !c.isoShared).toList(),
         _ => points.toList(),
       };
       final failed = of == null

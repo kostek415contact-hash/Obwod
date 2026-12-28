@@ -30,3 +30,10 @@ int nextNumber(List<Circuit> circuits, String name) {
   }
   return last + 1;
 }
+
+/// Nazwa następnego punktu: po „Gniazdo 4” jest „Gniazdo 5”. Pusta, gdy
+/// poprzednia nie kończy się numerem.
+String followingName(List<Circuit> circuits, String name) {
+  final m = RegExp(r'^(.*\S) \d+$').firstMatch(name);
+  return m == null ? '' : '${m[1]} ${nextNumber(circuits, m[1]!)}';
+}

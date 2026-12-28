@@ -22,17 +22,29 @@ Future<List<Circuit>?> askSeries(
       'Charakterystyka': 'B',
       'In [A]': '16',
       'RCD': '30 mA',
+      'Typ RCD': 'AC',
+      'Ilość RCD do zbadania': '1',
+      'Ilość obwodów (pomiary izolacji)': '1',
       'Obwód': '1-fazowy',
     },
     choices: {
       4: ['B', 'C', 'D'],
       6: ['brak', '10 mA', '30 mA', '100 mA', '300 mA'],
-      7: ['1-fazowy', '3-fazowy'],
+      7: ['AC', 'A', 'F', 'B', 'B+'],
+      10: ['1-fazowy', '3-fazowy'],
     },
     validate: (v) {
       final n = int.tryParse(v[0]);
       if (n == null || n < 1 || n > 100) return 'Ilość: od 1 do 100.';
       if (v[5].isNotEmpty && parseNumber(v[5]) == null) return 'Sprawdź In.';
+      final rcds = int.tryParse(v[8]);
+      if (v[6] != 'brak' && (rcds == null || rcds < 0 || rcds > n)) {
+        return 'Ilość RCD: od 0 do $n.';
+      }
+      final circuits = int.tryParse(v[9]);
+      if (circuits == null || circuits < 0 || circuits > n) {
+        return 'Ilość obwodów: od 0 do $n.';
+      }
       return null;
     },
   );
@@ -45,10 +57,20 @@ Future<List<Circuit>?> askSeries(
     type: v[4],
     amps: parseNumber(v[5]),
     rcdMa: int.tryParse(v[6].split(' ').first),
-    phases: v[7].startsWith('3') ? 3 : 1,
+    rcdType: v[7],
+    phases: v[10].startsWith('3') ? 3 : 1,
   );
+  final count = int.parse(v[0]);
+  final rcds = base.hasRcd ? int.parse(v[8]) : 0;
+  // punkty dzielą się po równo, pomiar przy pierwszym z każdej części
+  Set<int> starts(int parts) => {
+    for (var r = 0; r < parts; r++) r * count ~/ parts,
+  };
+  final tested = starts(rcds), measured = starts(int.parse(v[9]));
   return [
-    for (var i = 0; i < int.parse(v[0]); i++)
-      base.blankCopy(name: name.isEmpty ? '' : '$name ${first + i}'),
+    for (var i = 0; i < count; i++)
+      base.blankCopy(name: name.isEmpty ? '' : '$name ${first + i}')
+        ..rcdShared = base.hasRcd && !tested.contains(i)
+        ..isoShared = !measured.contains(i),
   ];
 }

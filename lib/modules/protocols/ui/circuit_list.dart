@@ -30,14 +30,19 @@ class CircuitList extends StatelessWidget {
     Test.loop =>
       c.zs == null
           ? 'Zs: brak'
-          : 'Zs ${formatNumber(c.zs)} / ${formatNumber(a.zsMax, 3)} Ω',
+          : 'Zs ${formatNumber(c.zs)} / ${formatNumber(a.zsMax, 3)} Ω'
+                '${c.zs == 0 ? '' : ', Ik ${formatNumber(c.shortCurrent(p.u0), 0)} A'}',
     Test.rcd =>
       !c.hasRcd
           ? 'bez RCD'
+          : c.rcdShared
+          ? 'RCD ${c.rcdMa} mA ${c.rcdType}, badany w innym punkcie'
           : 'RCD ${c.rcdMa} mA ${c.rcdType}, '
                 '${c.rcdTime == null ? 'brak czasu' : '${formatNumber(c.rcdTime, 0)} ms'}',
     Test.insulation =>
-      c.iso.isEmpty
+      c.isoShared
+          ? 'izolacja mierzona w innym punkcie'
+          : c.iso.isEmpty
           ? (c.riso == null ? 'izolacja: brak' : '${formatNumber(c.riso)} MΩ')
           : [for (final e in c.iso.entries) '${e.key} ${e.value}'].join('  '),
     Test.continuity =>

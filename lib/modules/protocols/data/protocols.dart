@@ -6,3 +6,4 @@ export 'package:obwod/modules/protocols/data/assessment.dart';
 export 'package:obwod/modules/protocols/data/protocol.dart';
 export 'package:obwod/modules/protocols/data/protocol_repo.dart';
 export 'package:obwod/modules/protocols/data/tree.dart';
+export 'package:obwod/modules/protocols/data/shared.dart';

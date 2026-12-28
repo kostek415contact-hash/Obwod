@@ -192,6 +192,19 @@ class _MeasurementsState extends State<Measurements> {
     return null;
   }
 
+  /// Czego brakuje, choć punkty na to liczą.
+  Widget missing() {
+    final all = missingShared(widget.p.circuits);
+    if (all.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      child: Text(
+        all.join('. '),
+        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      ),
+    );
+  }
+
   Widget pictures() {
     final place = placeName(floor ?? '', room ?? '');
     final photos = protocolPhotos(
@@ -247,6 +260,7 @@ class _MeasurementsState extends State<Measurements> {
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
+              missing(),
             ],
             onEdit: widget.onEdit,
             onAdd: widget.onAdd,
@@ -284,6 +298,7 @@ class _MeasurementsState extends State<Measurements> {
                 children: [
                   toolbar(wide: true),
                   path(),
+                  missing(),
                   Expanded(
                     child: CircuitTable(
                       p,

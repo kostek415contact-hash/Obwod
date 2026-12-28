@@ -113,6 +113,10 @@ class CircuitTable extends StatelessWidget {
         onChanged: (v) => change(() => set(v as T)),
       );
 
+  /// Odczyty RCD tylko tam, gdzie ten wyłącznik się bada.
+  Widget _tested(Circuit c, Widget Function() field) =>
+      c.testsRcd ? field() : const Center(child: Text('—'));
+
   List<_Column> _columns() {
     final pairs = <String>{
       for (final g in groups)
@@ -135,15 +139,25 @@ class CircuitTable extends StatelessWidget {
           (
             title: 'Char.',
             width: 68,
-            cell: (c) => _list(c.type, {
-              for (final t in ['B', 'C', 'D', 'inne']) t: t,
-            }, (v) => c.type = v),
+            cell: (c) => _list(
+              c.type,
+              {
+                for (final t in ['B', 'C', 'D', 'inne']) t: t,
+              },
+              (v) {
+                c.type = v;
+                c.isoShared = false;
+              },
+            ),
           ),
           (
             title: 'In / Ia [A]',
             width: 82,
             cell: (c) => tripFactors.containsKey(c.type)
-                ? _number(c, 'amps', c.amps, (v) => c.amps = v)
+                ? _number(c, 'amps', c.amps, (v) {
+                    if (v != c.amps) c.isoShared = false;
+                    c.amps = v;
+                  })
                 : _number(c, 'ia', c.ia, (v) => c.ia = v),
           ),
           (
@@ -155,6 +169,11 @@ class CircuitTable extends StatelessWidget {
             title: 'Za [Ω]',
             width: 72,
             cell: (c) => Text(formatNumber(p.assessCircuit(c).zsMax, 3)),
+          ),
+          (
+            title: 'Ik [A]',
+            width: 64,
+            cell: (c) => Text(formatNumber(c.shortCurrent(p.u0), 0)),
           ),
         ],
         Test.rcd => <_Column>[
@@ -174,26 +193,48 @@ class CircuitTable extends StatelessWidget {
             }, (v) => c.rcdType = v),
           ),
           (
+            title: 'Badać',
+            width: 52,
+            cell: (c) => c.hasRcd
+                ? Checkbox(
+                    value: !c.rcdShared,
+                    onChanged: (v) => change(() => c.rcdShared = !(v ?? true)),
+                  )
+                : const Center(child: Text('—')),
+          ),
+          (
             title: 't [ms]',
             width: 76,
-            cell: (c) => _number(c, 'time', c.rcdTime, (v) => c.rcdTime = v),
+            cell: (c) => _tested(
+              c,
+              () => _number(c, 'time', c.rcdTime, (v) => c.rcdTime = v),
+            ),
           ),
           (
             title: 'Ia [mA]',
             width: 76,
-            cell: (c) => _number(c, 'trip', c.rcdTrip, (v) => c.rcdTrip = v),
+            cell: (c) => _tested(
+              c,
+              () => _number(c, 'trip', c.rcdTrip, (v) => c.rcdTrip = v),
+            ),
           ),
           (
             title: 'UB [V]',
             width: 72,
-            cell: (c) => _number(c, 'touch', c.touch, (v) => c.touch = v),
+            cell: (c) => _tested(
+              c,
+              () => _number(c, 'touch', c.touch, (v) => c.touch = v),
+            ),
           ),
           (
             title: 'TEST',
             width: 52,
-            cell: (c) => Checkbox(
-              value: c.rcdButton,
-              onChanged: (v) => change(() => c.rcdButton = v ?? true),
+            cell: (c) => _tested(
+              c,
+              () => Checkbox(
+                value: c.rcdButton,
+                onChanged: (v) => change(() => c.rcdButton = v ?? true),
+              ),
             ),
           ),
         ],
@@ -205,12 +246,25 @@ class CircuitTable extends StatelessWidget {
               for (final v in [250, 500, 1000]) v: '$v',
             }, (v) => c.testVoltage = v),
           ),
+          (
+            title: 'Mierzyć',
+            width: 60,
+            cell: (c) => Checkbox(
+              value: !c.isoShared,
+              onChanged: (v) => change(() => c.isoShared = !(v ?? true)),
+            ),
+          ),
           for (final pair in pairs)
             (
               title: pair,
               width: 76,
               cell: (c) =>
-                  isolationPairs(c.phases, p.network, pen: c.pen).contains(pair)
+                  !c.isoShared &&
+                      isolationPairs(
+                        c.phases,
+                        p.network,
+                        pen: c.pen,
+                      ).contains(pair)
                   ? _input(
                       c,
                       pair,

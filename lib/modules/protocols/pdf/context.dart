@@ -73,7 +73,8 @@ class PdfContext {
     for (final (i, c) in protocol.ordered.indexed)
       (lp: '${i + 1}', c: c, a: protocol.assessCircuit(c)),
   ];
-  late final rcds = all.where((r) => r.c.hasRcd).toList();
+  late final rcds = all.where((r) => r.c.testsRcd).toList();
+  late final insulated = all.where((r) => !r.c.isoShared).toList();
   late final continuity = all.where((r) => r.c.pe != null).toList();
   late final rooms = {for (final r in all) placeName(r.c.floor, r.c.room)};
   late final net = protocol.network;

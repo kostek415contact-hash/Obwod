@@ -2,6 +2,7 @@ import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/protocols/ui/signature.dart';
 import 'package:obwod/modules/protocols/data/circuit.dart';
 import 'package:obwod/modules/protocols/data/tree.dart';
+import 'package:obwod/modules/protocols/data/shared.dart';
 import 'package:obwod/modules/protocols/data/assessment.dart';
 
 const testKinds = ['okresowe', 'odbiorcze'];
@@ -121,5 +122,8 @@ class Protocol {
   Assessment assessCircuit(Circuit c) =>
       assess(c, network: network, u0: u0, strict: strict);
 
-  Verdict get verdict => combine(circuits.map((c) => assessCircuit(c).verdict));
+  Verdict get verdict => combine([
+    ...circuits.map((c) => assessCircuit(c).verdict),
+    if (missingShared(circuits).isNotEmpty) Verdict.incomplete,
+  ]);
 }

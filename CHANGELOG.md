@@ -1,5 +1,14 @@
 # Zmiany
 
+## 0.31.1
+
+- seria: wybór, ile RCD zbadać i ile obwodów zmierzyć (izolacja), oraz typ RCD
+- jeden wyłącznik i jeden obwód nie dają już osobnych pomiarów w każdym punkcie; kolumny „Badać” i „Mierzyć” oraz przełączniki w edytorze
+- zmiana zabezpieczenia włącza pomiar izolacji, usunięcie punktu przenosi pomiar na następny
+- ostrzeżenie o brakującym pomiarze izolacji lub badaniu RCD (ocena: niepełne dane)
+- kolejne punkty same dostają następny numer w nazwie
+- prąd zwarciowy Ik liczony z Zs (tabela, telefon, PDF)
+
 ## 0.31.0
 
 - pomiary na PC: drzewo badań z liczbą punktów i błędów, ścieżka, wyjaśnienie negatywnej oceny pod tabelą

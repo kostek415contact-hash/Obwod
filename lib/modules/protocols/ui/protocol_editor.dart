@@ -131,7 +131,9 @@ class _ProtocolEditorState extends State<ProtocolEditor>
       final after = p.ordered;
       final next = after.indexWhere((c) => c.id == saved.id) + step;
       added = next >= after.length;
-      circuit = added ? saved.blankCopy() : after[next];
+      circuit = added
+          ? saved.blankCopy(name: followingName(p.circuits, saved.name))
+          : after[next];
     }
   }
 
@@ -141,7 +143,13 @@ class _ProtocolEditorState extends State<ProtocolEditor>
       (c) => floor == null || (c.floor == floor && c.room == room),
     );
     final last = here.lastOrNull ?? p.circuits.lastOrNull;
-    final c = last?.blankCopy() ?? Circuit(amps: 16);
+    final c =
+        last?.blankCopy(
+          name: here.isEmpty ? '' : followingName(p.circuits, last.name),
+        ) ??
+        Circuit(amps: 16);
+    // w nowym miejscu to zwykle inny obwód
+    if (here.isEmpty) c.isoShared = false;
     if (floor != null) {
       c.floor = floor;
       c.room = room ?? '';
@@ -156,13 +164,17 @@ class _ProtocolEditorState extends State<ProtocolEditor>
 
   void duplicate(Circuit c) => change(() {
     final at = p.circuits.indexOf(c);
-    p.circuits.insert(at + 1, c.blankCopy(name: c.name));
+    final next = followingName(p.circuits, c.name);
+    p.circuits.insert(at + 1, c.blankCopy(name: next.isEmpty ? c.name : next));
   });
 
   Future<void> removePoint(Circuit c) async {
     final name = c.name.isEmpty ? 'ten punkt' : c.name;
     if (await confirm(context, 'Usunąć $name?') && mounted) {
-      change(() => p.circuits.remove(c));
+      change(() {
+        handOver(p.circuits, c);
+        p.circuits.remove(c);
+      });
     }
   }
 

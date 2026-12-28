@@ -101,6 +101,8 @@ class Board {
   /// Obwody do protokołu, bez tych, które już w nim są.
   List<Circuit> circuits(Set<String> present) {
     final marks = labels;
+    // wyłącznik różnicowy bada się w pierwszym obwodzie za nim
+    final tested = <String>{};
     return [
       for (final d in ordered)
         if (d.isCircuit && !present.contains(d.id))
@@ -119,6 +121,7 @@ class Board {
               rcdMa: rcd?.rcdMa,
               rcdType: rcd == null ? 'AC' : rcd.rcdType,
               selective: rcd?.selective ?? false,
+              rcdShared: rcd?.rcdMa != null && !tested.add(rcd!.id),
             );
           }(),
     ];
