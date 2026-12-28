@@ -64,4 +64,28 @@ void main() {
     copy.lines.first.qty = 2000;
     expect(copy.signed, isNull);
   });
+
+  test('dopisany koszt dolicza się klientowi, bez rabatu', () {
+    final q = Quote(
+      discountPercent: 10,
+      lines: [
+        QuoteLine(
+          kind: ItemKind.labor,
+          name: 'Punkt',
+          unit: 'szt.',
+          price: 10000,
+        ),
+        QuoteLine.cost('', 12200),
+      ],
+    );
+    expect(q.labor, 10000);
+    expect(q.discount, 1000);
+    expect(q.extra, 12200);
+    expect(q.net, 21200);
+    expect(q.costs.single.name, 'Koszt');
+    expect(q.linesOf(ItemKind.labor).single.name, 'Punkt');
+    // koszt przechodzi przez: nie zwiększa zysku
+    expect(profitOf(q, const [], 0).profit, 9000);
+    expect(Quote(lines: [QuoteLine.cost('Dojazd', 12200)]).gross, 15006);
+  });
 }

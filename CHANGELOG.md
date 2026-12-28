@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.25.1
+- „Dodaj koszt” w wycenie dolicza koszt klientowi: osobna pozycja „Koszty dodatkowe”, widoczna na PDF, bez rabatu
+- koszty wpisane wcześniej zostają jako własny wydatek (nie są doliczane)
+
 ## 0.25.0
 - tworzenie PDF (protokół i wycena) pokazuje postęp w procentach, a program nie staje w tym czasie
 - PDF protokołu powstaje szybciej (jedno rysowanie zamiast dwóch)

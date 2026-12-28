@@ -56,7 +56,7 @@ Future<Uint8List> buildQuotePdf({
   pw.Widget table(ItemKind kind) => pw.TableHelper.fromTextArray(
     headers: [kind.label, 'Ilość', 'Cena netto', 'Wartość netto'],
     data: [
-      for (final l in quote.lines.where((l) => l.kind == kind))
+      for (final l in quote.linesOf(kind))
         [
           l.name,
           '${formatQty(l.qty)} ${l.unit}',
@@ -119,16 +119,34 @@ Future<Uint8List> buildQuotePdf({
             ].where((s) => s.isNotEmpty).join(', '),
           ),
         for (final k in ItemKind.values)
-          if (quote.lines.any((l) => l.kind == k)) ...[
+          if (quote.linesOf(k).isNotEmpty) ...[
             pw.SizedBox(height: 12),
             table(k),
           ],
+        if (quote.costs.isNotEmpty) ...[
+          pw.SizedBox(height: 12),
+          pw.TableHelper.fromTextArray(
+            headers: ['Koszty dodatkowe', 'Wartość netto'],
+            data: [
+              for (final l in quote.costs) [l.name, formatMoney(l.value)],
+            ],
+            headerStyle: boldStyle,
+            headerDecoration: const pw.BoxDecoration(color: PdfColors.grey200),
+            columnWidths: const {
+              0: pw.FlexColumnWidth(7),
+              1: pw.FlexColumnWidth(1.8),
+            },
+            cellAlignments: const {1: pw.Alignment.centerRight},
+          ),
+        ],
         pw.SizedBox(height: 14),
         if (quote.labor > 0) row('Robocizna netto', formatMoney(quote.labor)),
         if (quote.discount > 0)
           row('Rabat na robociznę', formatMoney(-quote.discount)),
         if (quote.material > 0)
           row('Materiały netto', formatMoney(quote.material)),
+        if (quote.extra > 0)
+          row('Koszty dodatkowe netto', formatMoney(quote.extra)),
         row('Razem netto', formatMoney(quote.net)),
         row('VAT ${quote.vat}%', formatMoney(quote.vatValue)),
         row('Razem brutto', formatMoney(quote.gross), strong: true),

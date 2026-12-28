@@ -6,6 +6,10 @@ import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/pricelist/data/pricelist.dart';
 import 'package:obwod/modules/protocols/ui/signature.dart';
 
+/// Jednostka, po której poznać dopisany koszt (dojazd, pomocnik). To zwykły
+/// wiersz robocizny, więc starsze wersje programu też go pokażą i nie zgubią.
+const costUnit = 'koszt';
+
 /// Pozycja wyceny jest KOPIĄ pozycji cennika: późniejsza zmiana
 /// cennika nie zmienia zapisanych wycen.
 class QuoteLine {
@@ -18,6 +22,15 @@ class QuoteLine {
     this.qty = 1000,
     this.buyPrice,
   }) : id = id ?? newId();
+
+  /// Koszt doliczany klientowi: jedna sztuka za [amount] netto.
+  QuoteLine.cost(String name, int amount)
+    : this(
+        kind: ItemKind.labor,
+        name: name.isEmpty ? 'Koszt' : name,
+        unit: costUnit,
+        price: amount,
+      );
   QuoteLine.fromItem(PriceItem i)
     : this(
         kind: i.kind,
@@ -34,6 +47,7 @@ class QuoteLine {
   /// Cena zakupu z chwili dodania, do liczenia zysku. Nie trafia na PDF.
   int? buyPrice;
   int get value => (price * qty / 1000).round();
+  bool get isCost => unit == costUnit;
 }
 
 class Quote {
@@ -86,8 +100,13 @@ class Quote {
     return s?.print == fingerprint ? s : null;
   }
 
-  int sum(ItemKind k) =>
-      lines.where((l) => l.kind == k).fold(0, (s, l) => s + l.value);
+  Iterable<QuoteLine> linesOf(ItemKind k) =>
+      lines.where((l) => l.kind == k && !l.isCost);
+  Iterable<QuoteLine> get costs => lines.where((l) => l.isCost);
+  int sum(ItemKind k) => linesOf(k).fold(0, (s, l) => s + l.value);
+
+  /// Dopisane koszty, bez rabatu.
+  int get extra => costs.fold(0, (s, l) => s + l.value);
   int get labor => sum(ItemKind.labor);
   int get material => sum(ItemKind.material);
   int get discount {
@@ -97,7 +116,7 @@ class Quote {
     return d.clamp(0, labor);
   }
 
-  int get net => labor + material - discount;
+  int get net => labor + material + extra - discount;
   int get vatValue => (net * vat / 100).round();
   int get gross => net + vatValue;
 }

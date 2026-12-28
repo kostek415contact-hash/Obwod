@@ -30,10 +30,12 @@ Profit profitOf(Quote q, Iterable<PriceItem> prices, int otherCosts) {
       material += (buy * l.qty / 1000).round();
     }
   }
+  // koszt doliczony klientowi to nadal wydatek
+  final other = otherCosts + q.extra;
   return (
     material: material,
-    other: otherCosts,
-    profit: q.net - material - otherCosts,
+    other: other,
+    profit: q.net - material - other,
     estimated: estimated,
     unknown: unknown,
   );

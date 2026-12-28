@@ -237,9 +237,9 @@ class _QuoteEditorState extends State<QuoteEditor> {
         onChanged: (v) => change(() => q.title = v),
       ),
       for (final k in ItemKind.values)
-        if (q.lines.any((l) => l.kind == k)) ...[
+        if (q.linesOf(k).isNotEmpty) ...[
           SectionLabel(k.label, value: formatMoney(q.sum(k))),
-          for (final l in q.lines.where((l) => l.kind == k))
+          for (final l in q.linesOf(k))
             QuoteLineCard(
               l,
               onRemove: () => change(() => q.lines.remove(l)),
@@ -247,6 +247,33 @@ class _QuoteEditorState extends State<QuoteEditor> {
               onQty: () => editQty(l),
             ),
         ],
+      if (q.costs.isNotEmpty) ...[
+        SectionLabel('Koszty dodatkowe', value: formatMoney(q.extra)),
+        for (final l in q.costs)
+          Card(
+            child: ListTile(
+              title: Text(l.name),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    formatMoney(l.value),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  if (!isWorker)
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 18),
+                      tooltip: 'Usuń pozycję',
+                      onPressed: () => change(() => q.lines.remove(l)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
       const SizedBox(height: 8),
       OutlinedButton.icon(
         onPressed: addItems,
@@ -311,7 +338,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
       const SizedBox(height: 16),
       PaymentsSection(widget.app, q),
       const SizedBox(height: 16),
-      ProfitSection(widget.app, q),
+      ProfitSection(widget.app, q, change: change),
     ],
   ];
 
