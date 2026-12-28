@@ -21,7 +21,9 @@ Verdict combine(Iterable<Verdict> all) {
 }
 
 /// Najmniejsza dopuszczalna rezystancja izolacji (PN-HD 60364-6).
-double minInsulation(int testVoltage) => testVoltage <= 250 ? 0.5 : 1.0;
+/// 0,5 MΩ dotyczy tylko SELV i PELV. Obwód 230 V mierzony napięciem 250 V
+/// (np. przy ogranicznikach przepięć) nadal wymaga 1 MΩ.
+double minInsulation(Circuit c) => c.selv && c.testVoltage <= 250 ? 0.5 : 1.0;
 
 /// Ocena obwodu. [strict] to poprawka 2/3 na nagrzanie przewodów.
 Assessment assess(
@@ -50,7 +52,7 @@ Assessment assess(
   final values = [for (final p in pairs) parseInsulation(c.iso[p] ?? '')];
   final entered = [...values.nonNulls, if (c.iso.isEmpty) ?c.riso];
   var insulation = Verdict.ok;
-  if (entered.any((v) => v < minInsulation(c.testVoltage))) {
+  if (entered.any((v) => v < minInsulation(c))) {
     insulation = Verdict.fail;
     problems.add('izolacja za słaba');
   } else if (entered.isEmpty || (c.iso.isNotEmpty && values.contains(null))) {

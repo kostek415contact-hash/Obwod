@@ -1001,7 +1001,10 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Nowy protokół'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Obwód'));
+      // nowy protokół otwiera się na danych, punkty są w drugiej zakładce
+      await t.tap(find.text('Pomiary'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Punkt'));
       await t.pumpAndSettle();
       for (final (key, value) in [
         ('Pętla zwarcia Zs [Ω]', '1,2'),
@@ -1012,6 +1015,8 @@ void main() {
         await t.enterText(field, value);
       }
       final fill = find.text('Uzupełnij puste pierwszą wartością');
+      // najpierw koniec przewijania do pola z kursorem, potem do przycisku
+      await t.pumpAndSettle();
       await t.ensureVisible(fill);
       await t.pumpAndSettle();
       await t.tap(fill);

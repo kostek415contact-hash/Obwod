@@ -49,6 +49,8 @@ class Circuit {
     this.breaker = '',
     this.symbol = '',
     this.room = '',
+    this.floor = '',
+    this.selv = false,
     this.type = 'B',
     this.amps,
     this.ia,
@@ -75,6 +77,12 @@ class Circuit {
 
   String name, breaker, symbol, room, type, rcdType, note;
 
+  /// Piętro albo część budynku: wyższy poziom drzewa niż [room].
+  String floor;
+
+  /// Obwód SELV lub PELV: inny próg rezystancji izolacji.
+  bool selv;
+
   /// Prąd znamionowy zabezpieczenia i ręcznie podany prąd wyłączający (inne).
   /// [riso] to jedna wartość izolacji z protokołów sprzed wersji 0.6.
   double? amps, ia, zs, riso, rcdTime, rcdTrip, touch, pe;
@@ -93,6 +101,25 @@ class Circuit {
     if (factor == null) return ia;
     return amps == null ? null : amps! * factor;
   }
+
+  /// Ten sam obwód bez wyników pomiarów: do nowego punktu, powielania i serii.
+  Circuit blankCopy({String name = '', String symbol = ''}) => Circuit(
+    name: name,
+    symbol: symbol,
+    floor: floor,
+    room: room,
+    breaker: breaker,
+    pen: pen,
+    selv: selv,
+    phases: phases,
+    rcdType: rcdType,
+    type: type,
+    amps: amps,
+    ia: ia,
+    testVoltage: testVoltage,
+    rcdMa: rcdMa,
+    selective: selective,
+  );
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -118,6 +145,8 @@ class Circuit {
     'touch': touch,
     'pe': pe,
     'note': note,
+    if (floor.isNotEmpty) 'floor': floor,
+    if (selv) 'selv': true,
   };
 
   static Circuit fromJson(Map<String, dynamic> j, [String? oldId]) {
@@ -129,6 +158,8 @@ class Circuit {
       breaker: s('breaker'),
       symbol: s('symbol'),
       room: s('room'),
+      floor: s('floor'),
+      selv: j['selv'] as bool? ?? false,
       type: s('type', 'B'),
       amps: n('amps'),
       ia: n('ia'),

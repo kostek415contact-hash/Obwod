@@ -1,59 +1,107 @@
 import 'package:flutter/material.dart';
-import 'package:obwod/core/ui/widgets.dart';
+
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/protocols_screen.dart';
 
-/// Obwody protokołu z oceną każdego z nich.
+/// Punkty na telefonie, pod nagłówkami pięter i pomieszczeń.
 class CircuitList extends StatelessWidget {
   const CircuitList(
-    this.p, {
+    this.p,
+    this.groups,
+    this.test, {
+    required this.numbers,
+    required this.header,
     required this.onEdit,
+    required this.onAdd,
+    required this.onDuplicate,
     required this.onRemove,
     super.key,
   });
   final Protocol p;
-  final void Function(Circuit, int) onEdit;
-  final void Function(int) onRemove;
+  final List<CircuitGroup> groups;
+  final Test test;
+  final Map<String, int> numbers;
+  final List<Widget> header;
+  final void Function(Circuit) onEdit, onDuplicate, onRemove;
+  final void Function(String floor, String room) onAdd;
+
+  String _reading(Circuit c, Assessment a) => switch (test) {
+    Test.loop =>
+      c.zs == null
+          ? 'Zs: brak'
+          : 'Zs ${formatNumber(c.zs)} / ${formatNumber(a.zsMax, 3)} Ω',
+    Test.rcd =>
+      !c.hasRcd
+          ? 'bez RCD'
+          : 'RCD ${c.rcdMa} mA ${c.rcdType}, '
+                '${c.rcdTime == null ? 'brak czasu' : '${formatNumber(c.rcdTime, 0)} ms'}',
+    Test.insulation =>
+      c.iso.isEmpty
+          ? (c.riso == null ? 'izolacja: brak' : '${formatNumber(c.riso)} MΩ')
+          : [for (final e in c.iso.entries) '${e.key} ${e.value}'].join('  '),
+    Test.continuity =>
+      c.pe == null ? 'ciągłość: brak' : 'R PE ${formatNumber(c.pe)} Ω',
+  };
+
+  Widget _card(Circuit c) {
+    final a = p.assessCircuit(c);
+    final verdict = test.verdict(p, c);
+    return Card(
+      child: ListTile(
+        leading: verdict == null
+            ? const Icon(Icons.remove)
+            : Icon(verdictIcon(verdict), color: verdictColor(verdict)),
+        title: Text('${numbers[c.id]}. ${c.name.isEmpty ? 'Punkt' : c.name}'),
+        subtitle: Text([_reading(c, a), ...a.problems].join(', ')),
+        onTap: () => onEdit(c),
+        trailing: PopupMenuButton<void Function(Circuit)>(
+          onSelected: (action) => action(c),
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              value: onDuplicate,
+              child: const Text('Powiel bez wyników'),
+            ),
+            PopupMenuItem(value: onRemove, child: const Text('Usuń punkt')),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final (i, c) in p.circuits.indexed)
-        Builder(
-          builder: (context) {
-            final a = p.assessCircuit(c);
-            return Card(
-              child: ListTile(
-                leading: Icon(
-                  verdictIcon(a.verdict),
-                  color: verdictColor(a.verdict),
-                ),
-                title: Text('${i + 1}. ${c.name.isEmpty ? 'Obwód' : c.name}'),
-                subtitle: Text(
-                  [
-                    if (c.zs != null)
-                      'Zs ${formatNumber(c.zs)} / ${formatNumber(a.zsMax, 3)} Ω',
-                    if (c.room.isNotEmpty) c.room,
-                    if (c.rcdTime != null)
-                      'RCD ${formatNumber(c.rcdTime, 0)} ms',
-                    ...a.problems,
-                  ].join(', '),
-                ),
-                onTap: () => onEdit(c, i),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Usuń obwód',
-                  onPressed: () async {
-                    if (await confirm(context, 'Usunąć obwód ${i + 1}?')) {
-                      onRemove(i);
-                    }
-                  },
+  Widget build(BuildContext context) {
+    final rows = <Object>[
+      for (final g in groups) ...[g, ...g.circuits],
+    ];
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 88),
+      itemCount: header.length + rows.length,
+      itemBuilder: (context, i) {
+        if (i < header.length) return header[i];
+        final row = rows[i - header.length];
+        if (row is Circuit) return _card(row);
+        final g = row as CircuitGroup;
+        final name = placeName(g.floor, g.room);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(8, 10, 0, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  name.isEmpty ? 'Obiekt' : name,
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
-            );
-          },
-        ),
-    ],
-  );
+              IconButton(
+                icon: const Icon(Icons.add),
+                tooltip: 'Dodaj punkt tutaj',
+                onPressed: () => onAdd(g.floor, g.room),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }

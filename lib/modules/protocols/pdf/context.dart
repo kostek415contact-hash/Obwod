@@ -66,16 +66,12 @@ class PdfContext {
   ].join('; ');
 
   late final all = <PdfRow>[
-    for (var i = 0; i < protocol.circuits.length; i++)
-      (
-        lp: '${i + 1}',
-        c: protocol.circuits[i],
-        a: protocol.assessCircuit(protocol.circuits[i]),
-      ),
+    for (final (i, c) in protocol.ordered.indexed)
+      (lp: '${i + 1}', c: c, a: protocol.assessCircuit(c)),
   ];
   late final rcds = all.where((r) => r.c.hasRcd).toList();
   late final continuity = all.where((r) => r.c.pe != null).toList();
-  late final rooms = {for (final r in all) r.c.room};
+  late final rooms = {for (final r in all) placeName(r.c.floor, r.c.room)};
   late final net = protocol.network;
   late final loopTitle =
       '($net) Badanie ochrony przed porażeniem przez samoczynne wyłączenie';
@@ -184,7 +180,9 @@ class PdfContext {
     pw.Widget Function(List<PdfRow>) table,
   ) sync* {
     for (final room in rooms) {
-      final part = rows.where((r) => r.c.room == room).toList();
+      final part = rows
+          .where((r) => placeName(r.c.floor, r.c.room) == room)
+          .toList();
       if (part.isEmpty) continue;
       // nazwa pomieszczenia nie może zostać sama na dole strony
       yield pw.NewPage(freeSpace: 70);

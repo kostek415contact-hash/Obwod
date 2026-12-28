@@ -5,6 +5,7 @@ import 'package:obwod/core/util/dates.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/util/files.dart';
 import 'package:obwod/core/ui/widgets.dart';
+import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/modules/clients/ui/client_picker.dart';
 import 'package:obwod/modules/sync/data/presence.dart';
 import 'package:obwod/modules/protocols/ui/circuit_editor.dart';
@@ -14,7 +15,8 @@ import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/ui/signature.dart';
 import 'package:obwod/modules/protocols/ui/protocol_imports.dart';
 import 'package:obwod/modules/protocols/ui/signature_tile.dart';
-import 'package:obwod/modules/protocols/ui/circuit_list.dart';
+import 'package:obwod/modules/protocols/ui/measurements.dart';
+import 'package:obwod/modules/protocols/ui/series_dialog.dart';
 import 'package:obwod/core/util/pdf_job.dart';
 import 'package:obwod/core/ui/progress_dialog.dart';
 
@@ -27,7 +29,15 @@ class ProtocolEditor extends StatefulWidget {
   State<ProtocolEditor> createState() => _ProtocolEditorState();
 }
 
-class _ProtocolEditorState extends State<ProtocolEditor> {
+class _ProtocolEditorState extends State<ProtocolEditor>
+    with SingleTickerProviderStateMixin {
+  /// Nowy protokół zaczyna od danych, wypełniany od pomiarów.
+  late final tabs = TabController(
+    length: 2,
+    vsync: this,
+    initialIndex: p.circuits.isEmpty ? 1 : 0,
+  )..addListener(() => setState(() {}));
+
   late final presence = EditPresence(widget.app, 'protocol', p.id);
 
   @override
@@ -38,6 +48,7 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
 
   @override
   void dispose() {
+    tabs.dispose();
     presence.stop();
     super.dispose();
   }
@@ -86,41 +97,72 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
   Widget extra(String label, String key) =>
       field(label, p.text(key), (v) => p.extra[key] = v, lines: 4);
 
-  Future<void> edit(Circuit circuit, {int? index}) async {
-    final result = await Navigator.push<Circuit>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => CircuitEditor(p, circuit, presence: presence),
-      ),
-    );
-    if (result == null || !mounted) return;
-    change(() {
-      if (index == null) {
-        p.circuits.add(result);
-      } else {
-        p.circuits[index] = result;
-      }
-    });
+  /// Otwiera punkt i przechodzi po kolejnych, póki użytkownik o to prosi.
+  /// [added] to punkt, którego jeszcze nie ma w protokole.
+  Future<void> edit(Circuit circuit, {bool added = false}) async {
+    while (true) {
+      final order = p.ordered;
+      final at = order.indexWhere((c) => c.id == circuit.id);
+      final result = await Navigator.push<(Circuit, int)>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CircuitEditor(
+            p,
+            circuit,
+            presence: presence,
+            position: added ? order.length : at,
+            count: order.length + (added ? 1 : 0),
+          ),
+        ),
+      );
+      if (result == null || !mounted) return;
+      final (saved, step) = result;
+      change(() {
+        final i = p.circuits.indexWhere((c) => c.id == saved.id);
+        if (i < 0) {
+          p.circuits.add(saved);
+        } else {
+          p.circuits[i] = saved;
+        }
+      });
+      if (step == 0) return;
+      // po zapisie punkt mógł zmienić pomieszczenie, więc liczymy od nowa
+      final after = p.ordered;
+      final next = after.indexWhere((c) => c.id == saved.id) + step;
+      added = next >= after.length;
+      circuit = added ? saved.blankCopy() : after[next];
+    }
   }
 
-  /// Nowy obwód dziedziczy zabezpieczenia poprzedniego, bez wyników.
-  Circuit next() {
-    final last = p.circuits.lastOrNull;
-    return last == null
-        ? Circuit(amps: 16)
-        : Circuit(
-            room: last.room,
-            breaker: last.breaker,
-            pen: last.pen,
-            phases: last.phases,
-            rcdType: last.rcdType,
-            type: last.type,
-            amps: last.amps,
-            ia: last.ia,
-            testVoltage: last.testVoltage,
-            rcdMa: last.rcdMa,
-            selective: last.selective,
-          );
+  /// Nowy punkt dziedziczy zabezpieczenia ostatniego w tym miejscu.
+  void add([String? floor, String? room]) {
+    final here = p.circuits.where(
+      (c) => floor == null || (c.floor == floor && c.room == room),
+    );
+    final last = here.lastOrNull ?? p.circuits.lastOrNull;
+    final c = last?.blankCopy() ?? Circuit(amps: 16);
+    if (floor != null) {
+      c.floor = floor;
+      c.room = room ?? '';
+    }
+    edit(c, added: true);
+  }
+
+  Future<void> series(String floor, String room) async {
+    final added = await askSeries(context, p, floor: floor, room: room);
+    if (added != null && mounted) change(() => p.circuits.addAll(added));
+  }
+
+  void duplicate(Circuit c) => change(() {
+    final at = p.circuits.indexOf(c);
+    p.circuits.insert(at + 1, c.blankCopy(name: c.name));
+  });
+
+  Future<void> removePoint(Circuit c) async {
+    final name = c.name.isEmpty ? 'ten punkt' : c.name;
+    if (await confirm(context, 'Usunąć $name?') && mounted) {
+      change(() => p.circuits.remove(c));
+    }
   }
 
   Future<void> pdf() async {
@@ -194,6 +236,13 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Protokół'),
+        bottom: TabBar(
+          controller: tabs,
+          tabs: const [
+            Tab(text: 'Pomiary'),
+            Tab(text: 'Dane'),
+          ],
+        ),
         actions: [
           IconButton(
             onPressed: pdf,
@@ -207,157 +256,156 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => edit(next()),
-        icon: const Icon(Icons.add),
-        label: const Text('Obwód'),
-      ),
+      floatingActionButton: tabs.index != 0
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: add,
+              icon: const Icon(Icons.add),
+              label: const Text('Punkt'),
+            ),
       body: EditArea(
         presence,
-        ListView(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 88),
-          children: [
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.person_outline),
-              title: Text(
-                widget.app.clients.byId(p.clientId)?.name ?? 'Wybierz klienta',
-              ),
-              onTap: chooseClient,
-            ),
-            field('Numer protokołu', p.number, (v) => p.number = v),
-            field('Nazwa', p.title, (v) => p.title = v),
-            field('Adres obiektu', p.place, (v) => p.place = v),
-            field('Kto mierzył', p.inspector, (v) => p.inspector = v),
-            extra('Numery uprawnień wykonującego', 'inspectorCert'),
-            field(
-              'Kto sprawdził (dozór)',
-              p.supervisor,
-              (v) => p.supervisor = v,
-            ),
-            extra('Numery uprawnień sprawdzającego', 'supervisorCert'),
-            field('Przyrząd (producent i model)', p.meter, (v) => p.meter = v),
-            extra('Numer seryjny przyrządu', 'meterSerial'),
-            field('Pogoda', p.conditions, (v) => p.conditions = v),
-            field(
-              'Data następnego badania (dd.mm.rrrr)',
-              p.nextDate,
-              (v) => p.nextDate = v,
-              key: ValueKey(nextDatePicked),
-            ),
-            Wrap(
-              spacing: 6,
-              children: [
-                for (final (label, years) in [('za rok', 1), ('za 5 lat', 5)])
-                  ActionChip(
-                    label: Text(label),
-                    onPressed: () => change(() {
-                      final d = DateTime.fromMillisecondsSinceEpoch(
-                        p.createdAt,
-                      );
-                      p.nextDate = formatDay(
-                        DateTime(
-                          d.year + years,
-                          d.month,
-                          d.day,
-                        ).millisecondsSinceEpoch,
-                      );
-                      nextDatePicked++;
-                    }),
-                  ),
-              ],
-            ),
-            field('Uwagi do orzeczenia', p.notes, (v) => p.notes = v, lines: 6),
-            extra('Opis prac instalacyjnych', 'works'),
-            extra('Ograniczenia przy pomiarach', 'limitations'),
-            extra('Niezgodności z normami', 'deviations'),
-            field(
-              'Akty prawne i normy (po jednej w wierszu)',
-              p.norms,
-              (v) => p.norms = v,
-              lines: 12,
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              children: [
-                for (final k in testKinds)
-                  ChoiceChip(
-                    label: Text('badanie $k'),
-                    selected: p.testKind == k,
-                    onSelected: (_) => change(() => p.testKind = k),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                const Text('Instalacja'),
-                for (final k in installations)
-                  ChoiceChip(
-                    label: Text(k),
-                    selected: p.installation == k,
-                    onSelected: (_) => change(() => p.installation = k),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              children: [
-                for (final n in networks)
-                  ChoiceChip(
-                    label: Text(n),
-                    selected: p.network == n,
-                    onSelected: (_) => change(() => p.network = n),
-                  ),
-              ],
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Poprawka 2/3 dla pętli zwarcia'),
-              subtitle: const Text('Surowsza ocena: przewody nagrzewają się'),
-              value: p.strict,
-              onChanged: (v) => change(() => p.strict = v),
-            ),
-            Text(
-              'Obwody: ${p.circuits.length}. Ocena: ${p.verdict.label}',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () =>
-                    importFromBoard(context, widget.app, p, change),
-                icon: const Icon(Icons.electrical_services),
-                label: const Text('Wczytaj z rozdzielnicy'),
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () =>
-                    importFromMeter(context, widget.app, p, change),
-                icon: const Icon(Icons.upload_file_outlined),
-                label: const Text('Import z MPI-520 (.val6)'),
-              ),
-            ),
-            CircuitList(
-              p,
-              onEdit: (c, i) => edit(c, index: i),
-              onRemove: (i) => change(() => p.circuits.removeAt(i)),
-            ),
-            const Divider(),
-            SignatureTile(
-              p,
-              onSign: sign,
-              onRemove: () => change(() => p.signature = ''),
-            ),
-          ],
+        TabBarView(
+          controller: tabs,
+          physics: const NeverScrollableScrollPhysics(),
+          children: [measurements(), data()],
         ),
       ),
     );
   }
+
+  Widget measurements() => Measurements(
+    p,
+    change: change,
+    onEdit: edit,
+    onSeries: series,
+    onAdd: add,
+    onDuplicate: duplicate,
+    onRemove: removePoint,
+    imports: [
+      OutlinedButton.icon(
+        onPressed: () => importFromBoard(context, widget.app, p, change),
+        icon: const Icon(Icons.electrical_services),
+        label: const Text('Z rozdzielnicy'),
+      ),
+      OutlinedButton.icon(
+        onPressed: () => importFromMeter(context, widget.app, p, change),
+        icon: const Icon(Icons.upload_file_outlined),
+        label: const Text('Z MPI-520 (.val6)'),
+      ),
+    ],
+  );
+
+  Widget data() => Narrow(
+    child: ListView(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.person_outline),
+          title: Text(
+            widget.app.clients.byId(p.clientId)?.name ?? 'Wybierz klienta',
+          ),
+          onTap: chooseClient,
+        ),
+        field('Numer protokołu', p.number, (v) => p.number = v),
+        field('Nazwa', p.title, (v) => p.title = v),
+        field('Adres obiektu', p.place, (v) => p.place = v),
+        field('Kto mierzył', p.inspector, (v) => p.inspector = v),
+        extra('Numery uprawnień wykonującego', 'inspectorCert'),
+        field('Kto sprawdził (dozór)', p.supervisor, (v) => p.supervisor = v),
+        extra('Numery uprawnień sprawdzającego', 'supervisorCert'),
+        field('Przyrząd (producent i model)', p.meter, (v) => p.meter = v),
+        extra('Numer seryjny przyrządu', 'meterSerial'),
+        field('Pogoda', p.conditions, (v) => p.conditions = v),
+        field(
+          'Data następnego badania (dd.mm.rrrr)',
+          p.nextDate,
+          (v) => p.nextDate = v,
+          key: ValueKey(nextDatePicked),
+        ),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (final (label, years) in [('za rok', 1), ('za 5 lat', 5)])
+              ActionChip(
+                label: Text(label),
+                onPressed: () => change(() {
+                  final d = DateTime.fromMillisecondsSinceEpoch(p.createdAt);
+                  p.nextDate = formatDay(
+                    DateTime(
+                      d.year + years,
+                      d.month,
+                      d.day,
+                    ).millisecondsSinceEpoch,
+                  );
+                  nextDatePicked++;
+                }),
+              ),
+          ],
+        ),
+        field('Uwagi do orzeczenia', p.notes, (v) => p.notes = v, lines: 6),
+        extra('Opis prac instalacyjnych', 'works'),
+        extra('Ograniczenia przy pomiarach', 'limitations'),
+        extra('Niezgodności z normami', 'deviations'),
+        field(
+          'Akty prawne i normy (po jednej w wierszu)',
+          p.norms,
+          (v) => p.norms = v,
+          lines: 12,
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (final k in testKinds)
+              ChoiceChip(
+                label: Text('badanie $k'),
+                selected: p.testKind == k,
+                onSelected: (_) => change(() => p.testKind = k),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Text('Instalacja'),
+            for (final k in installations)
+              ChoiceChip(
+                label: Text(k),
+                selected: p.installation == k,
+                onSelected: (_) => change(() => p.installation = k),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (final n in networks)
+              ChoiceChip(
+                label: Text(n),
+                selected: p.network == n,
+                onSelected: (_) => change(() => p.network = n),
+              ),
+          ],
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Poprawka 2/3 dla pętli zwarcia'),
+          subtitle: const Text('Surowsza ocena: przewody nagrzewają się'),
+          value: p.strict,
+          onChanged: (v) => change(() => p.strict = v),
+        ),
+        const Divider(),
+        SignatureTile(
+          p,
+          onSign: sign,
+          onRemove: () => change(() => p.signature = ''),
+        ),
+      ],
+    ),
+  );
 }

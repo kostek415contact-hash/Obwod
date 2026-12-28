@@ -1,6 +1,7 @@
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/protocols/ui/signature.dart';
 import 'package:obwod/modules/protocols/data/circuit.dart';
+import 'package:obwod/modules/protocols/data/tree.dart';
 import 'package:obwod/modules/protocols/data/assessment.dart';
 
 const testKinds = ['okresowe', 'odbiorcze'];
@@ -104,6 +105,11 @@ class Protocol {
   double u0;
   bool strict;
   final List<Circuit> circuits;
+
+  /// Punkty w kolejności drzewa: tak są numerowane na ekranie i w PDF.
+  List<Circuit> get ordered => [
+    for (final g in groupCircuits(circuits)) ...g.circuits,
+  ];
 
   Assessment assessCircuit(Circuit c) =>
       assess(c, network: network, u0: u0, strict: strict);

@@ -7,7 +7,17 @@ import 'package:obwod/modules/protocols/ui/protocols_screen.dart';
 
 /// Pomiary jednego obwodu z oceną na bieżąco.
 class CircuitEditor extends StatefulWidget {
-  const CircuitEditor(this.protocol, this.circuit, {super.key, this.presence});
+  const CircuitEditor(
+    this.protocol,
+    this.circuit, {
+    super.key,
+    this.presence,
+    this.position = 0,
+    this.count = 1,
+  });
+
+  /// Numer punktu (od zera) i liczba punktów, do przechodzenia po kolei.
+  final int position, count;
   final EditPresence? presence;
   final Protocol protocol;
   final Circuit circuit;
@@ -83,6 +93,9 @@ class _CircuitEditorState extends State<CircuitEditor> {
   /// Zmienia klucze pól izolacji po wypełnieniu ich przyciskiem.
   int filled = 0;
 
+  /// Zapisuje i przechodzi o [step] punktów; 0 wraca do listy.
+  void save(int step) => Navigator.pop(context, (c, step));
+
   Widget insulation() {
     final pairs = isolationPairs(c.phases, widget.protocol.network, pen: c.pen);
     return Padding(
@@ -152,13 +165,38 @@ class _CircuitEditorState extends State<CircuitEditor> {
     final a = widget.protocol.assessCircuit(c);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Obwód'),
+        title: Text('Punkt ${widget.position + 1} z ${widget.count}'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, c),
-            child: const Text('Zapisz'),
-          ),
+          TextButton(onPressed: () => save(0), child: const Text('Zapisz')),
         ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: widget.position > 0 ? () => save(-1) : null,
+                  icon: const Icon(Icons.chevron_left),
+                  label: const Text('Poprzedni'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => save(1),
+                  icon: const Icon(Icons.chevron_right),
+                  label: Text(
+                    widget.position + 1 < widget.count
+                        ? 'Następny'
+                        : 'Nowy punkt',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
       body: Column(
         children: [
@@ -196,6 +234,7 @@ class _CircuitEditorState extends State<CircuitEditor> {
                     (v) => c.breaker = v,
                     capitals: TextCapitalization.characters,
                   ),
+                  text('Piętro / część budynku', c.floor, (v) => c.floor = v),
                   text(
                     'Pomieszczenie / rozdzielnica',
                     c.room,
@@ -218,6 +257,16 @@ class _CircuitEditorState extends State<CircuitEditor> {
                   else
                     number('Prąd wyłączający Ia [A]', c.ia, (v) => c.ia = v),
                   number('Pętla zwarcia Zs [Ω]', c.zs, (v) => c.zs = v),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Obwód SELV / PELV'),
+                    subtitle: const Text('Izolacja: minimum 0,5 MΩ przy 250 V'),
+                    value: c.selv,
+                    onChanged: (v) => setState(() {
+                      c.selv = v;
+                      c.testVoltage = v ? 250 : 500;
+                    }),
+                  ),
                   chips(
                     'Napięcie próby izolacji',
                     {250: '250 V', 500: '500 V', 1000: '1000 V'},

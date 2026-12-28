@@ -1,5 +1,14 @@
 # Zmiany
 
+## 0.30.0
+
+- protokół: zakładki „Pomiary” i „Dane”
+- pomiary: drzewo pięter i pomieszczeń oraz tabela do wpisywania (szeroki ekran)
+- pomiary na telefonie: punkt po punkcie, przyciski „Poprzedni” i „Następny”
+- seria punktów (odczyty zostają puste) i powielanie punktu bez wyników
+- PDF numeruje punkty w kolejności drzewa
+- poprawka: przy napięciu próby 250 V minimum 0,5 MΩ tylko dla obwodów SELV/PELV (nowy przełącznik), pozostałe 1 MΩ
+
 ## 0.29.2
 
 - paragony: przekręcone słowa w nazwach są poprawiane ze słownika i z nazw z cennika (pod nazwą widać, co odczytał skaner)

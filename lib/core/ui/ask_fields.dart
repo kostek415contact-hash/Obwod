@@ -75,6 +75,7 @@ class _FieldsDialogState extends State<_FieldsDialog> {
         money(i) ||
         l == 'procent' ||
         l.contains('(%') ||
+        l.contains('[a]') ||
         ['ilość', 'ile sztuk', 'minimum'].any(l.startsWith);
     return number ? decimalInput : null;
   }

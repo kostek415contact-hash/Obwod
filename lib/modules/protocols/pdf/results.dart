@@ -140,7 +140,7 @@ List<pw.Widget> resultsSection(PdfContext x) {
                     '${r.c.testVoltage}',
                     for (final p in pairs) r.c.iso[p] ?? '',
                     if (single) r.c.iso.isEmpty ? formatNumber(r.c.riso) : '',
-                    formatNumber(minInsulation(r.c.testVoltage)),
+                    formatNumber(minInsulation(r.c)),
                     rating(r.a.insulation),
                   ],
               ],
