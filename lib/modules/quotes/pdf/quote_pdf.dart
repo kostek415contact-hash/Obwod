@@ -114,8 +114,8 @@ Future<Uint8List> buildQuotePdf({
         if (client != null)
           pw.Text(
             [
-              'Klient: ${client.name}',
-              client.address,
+              if (client.name.isNotEmpty) 'Klient: ${client.name}',
+              client.fullAddress,
               client.phone,
             ].where((s) => s.isNotEmpty).join(', '),
           ),

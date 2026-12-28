@@ -49,7 +49,7 @@ class PdfContext {
   late final next = protocol.nextDate.isEmpty ? '-' : protocol.nextDate;
   late final place = [
     protocol.title,
-    protocol.place.isEmpty ? client?.address ?? '' : protocol.place,
+    protocol.place.isEmpty ? client?.fullAddress ?? '' : protocol.place,
   ].where((s) => s.isNotEmpty).join('\n');
   late final company = setting('company').isEmpty
       ? protocol.inspector

@@ -219,7 +219,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
         children: [
           ActionChip(
             avatar: const Icon(Icons.person_outline),
-            label: Text(client?.name ?? 'Wybierz klienta'),
+            label: Text(client?.title ?? 'Wybierz klienta'),
             onPressed: chooseClient,
           ),
           if (client != null)

@@ -105,7 +105,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
       byRoom.putIfAbsent(ph.room, () => []).add(ph);
     }
     return Scaffold(
-      appBar: AppBar(title: Text('Zdjęcia: ${widget.client.name}')),
+      appBar: AppBar(title: Text('Zdjęcia: ${widget.client.title}')),
       floatingActionButton: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,

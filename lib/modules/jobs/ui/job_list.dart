@@ -33,7 +33,7 @@ class JobTile extends StatelessWidget {
     final details = [
       if (showDay) formatDay(job.day),
       job.time,
-      client?.name ?? '',
+      client?.title ?? '',
       // sam początek adresu mieści się w wierszu
       if (!app.sync.isWorker) job.worker.split('@').first,
     ].where((s) => s.isNotEmpty).join(' · ');
@@ -80,7 +80,7 @@ Future<void> openJob(BuildContext context, AppData app, Job job) async {
     job.title,
     [
       '${formatDay(job.day)} ${job.time}'.trim(),
-      if (client != null) ...[client.name, client.address, client.phone],
+      if (client != null) ...[client.title, client.fullAddress, client.phone],
       job.note,
     ].where((s) => s.isNotEmpty).join('\n'),
   );

@@ -71,9 +71,9 @@ class ContactButtons extends StatelessWidget {
   Widget build(BuildContext context) {
     final mobile = Platform.isAndroid || Platform.isIOS;
     final phone = mobile ? phoneUri(client.phone) : null;
-    final map = client.address.trim().isEmpty
+    final map = client.fullAddress.trim().isEmpty
         ? null
-        : mapUri(client.address, mobile: mobile);
+        : mapUri(client.fullAddress, mobile: mobile);
     Widget button(IconData icon, String label, Uri uri) => compact
         ? IconButton(
             icon: Icon(icon),

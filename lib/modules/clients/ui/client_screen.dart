@@ -21,7 +21,7 @@ import 'package:obwod/modules/shopping/data/shopping.dart';
 import 'package:obwod/modules/shopping/ui/shopping_screen.dart';
 import 'package:obwod/modules/stock/data/reservations.dart';
 import 'package:obwod/modules/clients/data/clients.dart';
-import 'package:obwod/modules/clients/ui/clients_screen.dart';
+import 'package:obwod/modules/clients/ui/client_dialog.dart';
 import 'package:obwod/modules/clients/ui/contact.dart';
 import 'package:obwod/modules/clients/ui/visit_dialog.dart';
 import 'package:obwod/modules/clients/data/visits.dart';
@@ -131,7 +131,9 @@ class _ClientScreenState extends State<ClientScreen> {
     ].fold(0, (a, b) => a + b);
     final next = reminders(protocols, ahead: 3650).firstOrNull;
     final head = <Widget>[
-      if (client.address.isNotEmpty) Text(client.address),
+      if (client.fullAddress.isNotEmpty) Text(client.fullAddress),
+      if (client.email.isNotEmpty) SelectableText(client.email),
+      if (client.notes.isNotEmpty) Text('Uwagi: ${client.notes}'),
       if (client.phone.isNotEmpty) SelectableText(client.phone),
       ContactButtons(client),
       const SizedBox(height: 8),
@@ -208,7 +210,7 @@ class _ClientScreenState extends State<ClientScreen> {
                 app,
                 blankProtocol(app)
                   ..clientId = client.id
-                  ..place = client.address,
+                  ..place = client.fullAddress,
               ),
             ),
           ),
@@ -300,7 +302,7 @@ class _ClientScreenState extends State<ClientScreen> {
         ListView(padding: const EdgeInsets.all(12), children: children);
     return Scaffold(
       appBar: AppBar(
-        title: Text(client.name),
+        title: Text(client.title),
         actions: [
           IconButton(
             icon: const Icon(Icons.edit_outlined),

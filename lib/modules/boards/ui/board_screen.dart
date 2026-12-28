@@ -126,7 +126,7 @@ class _BoardScreenState extends State<BoardScreen> {
   Future<void> protocol() async {
     final p = blankProtocol(widget.app)
       ..clientId = board.clientId
-      ..place = widget.client.address;
+      ..place = widget.client.fullAddress;
     p.circuits.addAll(board.circuits({}));
     widget.app.protocols.save(p);
     await Navigator.push(
@@ -304,7 +304,7 @@ class _BoardScreenState extends State<BoardScreen> {
             ListView(
               padding: const EdgeInsets.all(12),
               children: [
-                Text(widget.client.name),
+                Text(widget.client.title),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 6,

@@ -91,7 +91,7 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
               () {
                 final client = widget.app.clients.byId(r.protocol.clientId);
                 return ListTile(
-                  title: Text(client?.name ?? r.protocol.title),
+                  title: Text(client?.title ?? r.protocol.title),
                   subtitle: Text(
                     '${formatDay(r.due.millisecondsSinceEpoch)}, ${r.label}',
                   ),

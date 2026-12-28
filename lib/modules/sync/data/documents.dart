@@ -47,7 +47,10 @@ const kinds = [
 ];
 
 const _columns = {
-  'client': ('clients', ['name', 'phone', 'address']),
+  'client': (
+    'clients',
+    ['name', 'phone', 'address', 'email', 'zip', 'city', 'notes', 'company'],
+  ),
   'item': (
     'items',
     ['kind', 'name', 'unit', 'price', 'buy_price', 'code', 'min_qty'],
@@ -94,6 +97,11 @@ const _optional = {
   'signature',
   'cost',
   'job_id',
+  'email',
+  'zip',
+  'city',
+  'notes',
+  'company',
 };
 const _line = ['id', 'kind', 'name', 'unit', 'price', 'qty', 'buy_price'];
 
@@ -156,6 +164,11 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
     throw const FormatException('photo');
   }
   if (kind == 'photo') (d['job_id'] as String?,);
+  if (kind == 'client') {
+    (d['name'] as String, d['phone'] as String, d['address'] as String);
+    (d['email'] as String?, d['zip'] as String?, d['city'] as String?);
+    (d['notes'] as String?, d['company'] as int?);
+  }
   if (kind == 'item') {
     (d['name'] as String, d['price'] as int, d['min_qty'] as int?);
     if (!['labor', 'material'].contains(d['kind'])) {

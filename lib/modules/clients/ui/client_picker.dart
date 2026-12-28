@@ -4,7 +4,7 @@ import 'package:obwod/core/app.dart';
 import 'package:obwod/core/util/money.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/clients/data/clients.dart';
-import 'package:obwod/modules/clients/ui/clients_screen.dart';
+import 'package:obwod/modules/clients/ui/client_dialog.dart';
 
 /// Wynik wyboru: [client] równy null to świadome odpięcie klienta.
 class ClientChoice {
@@ -50,11 +50,13 @@ Future<ClientChoice?> pickClient(
                 onTap: () => Navigator.pop(c, const ClientChoice._none()),
               ),
             for (final k in app.clients.all())
-              if (matches('${k.name} ${k.address} ${k.phone}', query))
+              if (matches(k.searchText, query))
                 Card(
                   child: ListTile(
-                    title: Text(k.name),
-                    subtitle: k.address.isEmpty ? null : Text(k.address),
+                    title: Text(k.title),
+                    subtitle: k.fullAddress.isEmpty
+                        ? null
+                        : Text(k.fullAddress),
                     onTap: () => Navigator.pop(c, ClientChoice(k)),
                   ),
                 ),

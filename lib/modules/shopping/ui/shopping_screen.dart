@@ -29,7 +29,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
 
   ShoppingRepo get repo => widget.app.shopping;
   String name(String? id) =>
-      id == null ? 'Ogólna' : widget.app.clients.byId(id)?.name ?? 'Klient';
+      id == null ? 'Ogólna' : widget.app.clients.byId(id)?.title ?? 'Klient';
   void change(VoidCallback f) => setState(f);
 
   Future<void> chooseClient() async {

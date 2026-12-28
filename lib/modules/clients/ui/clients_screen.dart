@@ -7,22 +7,7 @@ import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/clients/ui/client_screen.dart';
 import 'package:obwod/modules/clients/data/clients.dart';
-import 'package:obwod/modules/clients/ui/contact.dart';
-
-Future<Client?> editClient(BuildContext context, AppData app, Client c) async {
-  final v = await askFields(context, 'Klient', {
-    'Imię i nazwisko / firma': c.name,
-    'Telefon': c.phone,
-    'Adres': c.address,
-  }, validate: (v) => v[0].isEmpty ? 'Podaj nazwę klienta.' : phoneError(v[1]));
-  if (v == null) return null;
-  c
-    ..name = v[0]
-    ..phone = v[1]
-    ..address = v[2];
-  app.clients.save(c);
-  return c;
-}
+import 'package:obwod/modules/clients/ui/client_dialog.dart';
 
 class ClientsScreen extends StatefulWidget {
   const ClientsScreen(this.app, {super.key});
@@ -34,21 +19,34 @@ class ClientsScreen extends StatefulWidget {
 class _ClientsScreenState extends State<ClientsScreen> {
   String query = '';
 
-  Future<void> edit(Client c) async {
-    await editClient(context, widget.app, c);
+  Future<void> open(Client c) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => ClientScreen(widget.app, c)),
+    );
     if (mounted) setState(() {});
+  }
+
+  Future<void> add() async {
+    final c = Client();
+    final saved = await showClientDialog(context, c, offerOpen: true);
+    if (saved == null) return;
+    widget.app.clients.save(c);
+    if (!mounted) return;
+    setState(() {});
+    if (saved == ClientSaved.open) await open(c);
   }
 
   @override
   Widget build(BuildContext context) {
     final list = widget.app.clients
         .all()
-        .where((c) => matches('${c.name} ${c.address} ${c.phone}', query))
+        .where((c) => matches(c.searchText, query))
         .toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Klienci')),
       bottomNavigationBar: ActionBar([
-        BarAction('Dodaj klienta', () => edit(Client()), accent: true),
+        BarAction('Dodaj klienta', add, accent: true),
       ]),
       body: Column(
         children: [
@@ -64,22 +62,14 @@ class _ClientsScreenState extends State<ClientsScreen> {
                 final c = list[n];
                 return Card(
                   child: ListTile(
-                    title: Text(c.name),
+                    title: Text(c.title),
                     subtitle: Text(
                       [
-                        c.address,
+                        c.fullAddress,
                         c.phone,
                       ].where((s) => s.isNotEmpty).join(' · '),
                     ),
-                    onTap: () async {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => ClientScreen(widget.app, c),
-                        ),
-                      );
-                      if (mounted) setState(() {});
-                    },
+                    onTap: () => open(c),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -89,7 +79,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
                           onPressed: () async {
                             if (!await confirm(
                               context,
-                              'Usunąć klienta ${c.name}? Wyceny i protokoły '
+                              'Usunąć klienta ${c.title}? Wyceny i protokoły '
                               'zostaną jako „Bez klienta”, a zdjęć i opisów '
                               'prac nie będzie już widać.',
                             )) {

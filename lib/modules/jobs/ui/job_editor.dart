@@ -233,7 +233,7 @@ class _JobEditorState extends State<JobEditor> {
               ),
               ListTile(
                 leading: const Icon(Icons.person_outline),
-                title: Text(client?.name ?? 'Wybierz klienta'),
+                title: Text(client?.title ?? 'Wybierz klienta'),
                 onTap: () async {
                   final choice = await pickClient(
                     context,

@@ -150,6 +150,14 @@ const _migrations = <List<String>>[
     "DELETE FROM settings WHERE key='sync.cursor'",
   ],
   ['ALTER TABLE photos ADD COLUMN job_id TEXT'],
+  [
+    'ALTER TABLE clients ADD COLUMN email TEXT',
+    'ALTER TABLE clients ADD COLUMN zip TEXT',
+    'ALTER TABLE clients ADD COLUMN city TEXT',
+    'ALTER TABLE clients ADD COLUMN notes TEXT',
+    'ALTER TABLE clients ADD COLUMN company INTEGER',
+    "DELETE FROM settings WHERE key='sync.cursor'",
+  ],
 ];
 
 /// Indeksy nie zmieniają danych, więc nie podnoszą wersji bazy: starszy

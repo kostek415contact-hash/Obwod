@@ -209,8 +209,8 @@ class _TodayScreenState extends State<TodayScreen> {
               if (client != null) ...[
                 Text(
                   [
-                    client.name,
-                    client.address,
+                    client.title,
+                    client.fullAddress,
                   ].where((s) => s.isNotEmpty).join(', '),
                 ),
                 const SizedBox(height: 8),

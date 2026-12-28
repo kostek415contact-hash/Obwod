@@ -1,3 +1,5 @@
+import 'package:obwod/modules/sync/data/documents.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -102,10 +104,11 @@ void main() {
         }
         await t.tap(find.text('Dodaj klienta'));
         await t.pumpAndSettle();
-        await t.enterText(find.byType(TextField).at(1), 'Jan');
+        final name = find.widgetWithText(TextField, 'Imię i nazwisko');
+        await t.enterText(name, 'Jan');
         await t.tap(find.text('Zapisz'));
         await t.pumpAndSettle();
-        expect(find.text('Podaj nazwę klienta.'), findsNothing);
+        expect(name, findsNothing);
       },
     );
   }
@@ -159,6 +162,61 @@ void main() {
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
     }
+  });
+
+  testWidgets('klient: żadne pole nie jest wymagane, zapis otwiera kartę', (
+    t,
+  ) async {
+    for (final width in [360.0, 1280.0]) {
+      t.view.physicalSize = Size(width, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final app = AppData(openDatabase(null), '.');
+      await t.pumpWidget(ObwodApp(app, key: UniqueKey()));
+      await openModule(t, 'Klienci');
+      await t.pumpAndSettle();
+      await t.tap(find.text('Dodaj klienta'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Zapisz'));
+      await t.pumpAndSettle();
+      expect(app.clients.all(), isEmpty);
+      await t.enterText(
+        find.widgetWithText(TextField, 'Miejscowość'),
+        'Miasto',
+      );
+      await t.tap(find.text('Zapisz i otwórz kartę'));
+      await t.pumpAndSettle();
+      expect(app.clients.all().single.fullAddress, 'Miasto');
+      expect(find.text(Client.noName), findsOneWidget);
+      expect(t.takeException(), isNull);
+    }
+  });
+
+  test('klient: nowe pola przechodzą przez dokument synchronizacji', () {
+    final a = openDatabase(null), b = openDatabase(null);
+    final client = Client(
+      name: 'Firma Testowa',
+      email: 'jan@example.com',
+      zip: '00-000',
+      city: 'Miasto',
+      notes: 'kod do bramy',
+      company: true,
+    );
+    ClientRepo(a).save(client);
+    writeDoc(b, 'client', client.id, readDocs(a, 'client')[client.id]!);
+    final got = ClientRepo(b).all().single;
+    expect(
+      (got.email, got.zip, got.city, got.notes, got.company),
+      ('jan@example.com', '00-000', 'Miasto', 'kod do bramy', true),
+    );
+    // stary wpis bez nowych pól wygląda tak jak dawniej
+    final old = Client(name: 'Adam');
+    ClientRepo(a).save(old);
+    expect(readDocs(a, 'client')[old.id]!.data.keys, [
+      'name',
+      'phone',
+      'address',
+    ]);
   });
 
   testWidgets('zlecenie: opis trafia do karty klienta; pole bez liter', (

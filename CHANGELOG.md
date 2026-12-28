@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.27.0
+- nowe okno klienta: osoba lub firma, e-mail, ulica, kod pocztowy, miejscowość i uwagi; żadne pole nie jest wymagane
+- „Zapisz i otwórz kartę” przy dodawaniu klienta z listy
+- po aktualizacji warto zaktualizować wszystkie urządzenia: starsza wersja nie zna nowych pól i przy zapisie klienta je czyści
+
 ## 0.26.0
 - „Dodaj koszt”: można wybrać robociznę, od której liczy się rabat; ostrzeżenie, gdy rabat nie ma od czego się liczyć
 - zaliczki i płatności odejmują się od kwoty na dole wyceny i są na PDF („Pozostaje do zapłaty”)
