@@ -33,6 +33,22 @@ Future<List<Circuit>?> askSeries(
       7: ['AC', 'A', 'F', 'B', 'B+'],
       10: ['1-fazowy', '3-fazowy'],
     },
+    picks: {
+      0: ['2', '4', '6', '8', '10'],
+      1: ['Gniazdo', 'Oświetlenie', 'Płyta', 'Piekarnik', 'Pralka'],
+      2: {
+        for (final c in p.circuits) c.floor,
+        'Parter',
+        '1 piętro',
+      }.where((s) => s.isNotEmpty).toList(),
+      3: {
+        for (final c in p.circuits) c.room,
+        'Kuchnia', 'Salon', 'Łazienka', 'Pokój', 'Korytarz', 'Garaż', //
+      }.where((s) => s.isNotEmpty).toList(),
+      5: ['6', '10', '16', '20', '25', '32'],
+      8: ['0', '1', '2'],
+      9: ['1', '2', '3', '4'],
+    },
     validate: (v) {
       final n = int.tryParse(v[0]);
       if (n == null || n < 1 || n > 100) return 'Ilość: od 1 do 100.';

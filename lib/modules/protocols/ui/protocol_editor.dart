@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:obwod/core/util/dates.dart';
+import 'package:obwod/core/ui/quick_picks.dart';
 import 'package:obwod/modules/protocols/data/advice.dart';
 import 'package:obwod/modules/protocols/data/describe.dart';
 import 'package:obwod/modules/protocols/ui/describe_screen.dart';
@@ -63,7 +64,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
   Protocol get p => widget.protocol;
 
   /// Odświeża pole daty po wybraniu jej przyciskiem.
-  int nextDatePicked = 0;
+  int nextDatePicked = 0, weatherPicked = 0;
 
   void change([VoidCallback? update]) {
     setState(() => update?.call());
@@ -175,7 +176,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
   Future<void> fromText() async {
     final groups = await Navigator.push<List<PointGroup>>(
       context,
-      MaterialPageRoute(builder: (_) => const DescribeScreen()),
+      MaterialPageRoute(builder: (_) => DescribeScreen(widget.app)),
     );
     if (groups != null && mounted) {
       change(() => p.circuits.addAll(buildPoints(groups, p)));
@@ -480,7 +481,19 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         extra('Numery uprawnień sprawdzającego', 'supervisorCert'),
         field('Przyrząd (producent i model)', p.meter, (v) => p.meter = v),
         extra('Numer seryjny przyrządu', 'meterSerial'),
-        field('Pogoda', p.conditions, (v) => p.conditions = v),
+        field(
+          'Pogoda',
+          p.conditions,
+          (v) => p.conditions = v,
+          key: ValueKey('weather$weatherPicked'),
+        ),
+        QuickPicks(
+          const ['słonecznie, sucho', 'pochmurno', 'deszcz', 'mróz'],
+          (v) => change(() {
+            p.conditions = v;
+            weatherPicked++;
+          }),
+        ),
         field(
           'Data następnego badania (dd.mm.rrrr)',
           p.nextDate,

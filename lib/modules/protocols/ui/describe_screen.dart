@@ -1,21 +1,34 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/app.dart';
+import 'package:obwod/core/ui/quick_picks.dart';
+import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/protocols/data/describe.dart';
+import 'package:obwod/modules/protocols/data/presets.dart';
 
 /// Opis słowami; lista powstaje w trakcie pisania. Zwraca wybrane obwody.
 class DescribeScreen extends StatefulWidget {
-  const DescribeScreen({super.key});
+  const DescribeScreen(this.app, {super.key});
+  final AppData app;
 
   @override
   State<DescribeScreen> createState() => _DescribeScreenState();
 }
 
-/// Podpowiedzi dopisywane dotknięciem, żeby mniej pisać na telefonie.
-const _hints = [
-  'Parter', '1 piętro', 'kuchnia', 'salon', 'łazienka', 'pokój', 'korytarz', //
-  'garaż', 'gniazda', 'oświetlenie', 'płyta 3 fazy', 'B10', 'B16', 'C16',
-  'rcd 30 mA typ A', 'bez rcd',
-];
+/// Gotowe słowa dopisywane dotknięciem, żeby prawie nie pisać.
+const _picks = <String, List<String>>{
+  'Miejsce': [
+    'kuchnia', 'salon', 'łazienka', 'pokój', 'sypialnia', 'korytarz', //
+    'garaż', 'kotłownia', 'parter', '1 piętro', 'piwnica', 'poddasze',
+  ],
+  'Ile': ['1', '2', '3', '4', '5', '6', '8', '10'],
+  'Co': [
+    'gniazda', 'oświetlenie', 'płyta 3 fazy', 'piekarnik', 'pralka', //
+    'zmywarka', 'lodówka', 'bojler', 'gniazdo siłowe',
+  ],
+  'Zab.': ['B10', 'B16', 'B20', 'C16', 'C20', 'B25'],
+  'RCD': ['rcd 30 mA typ A', 'rcd 30 mA typ AC', 'bez rcd'],
+};
 
 class _DescribeScreenState extends State<DescribeScreen> {
   final text = TextEditingController();
@@ -36,10 +49,33 @@ class _DescribeScreenState extends State<DescribeScreen> {
     super.dispose();
   }
 
+  /// Teksty sprzed kolejnych dotknięć, do cofania.
+  final undo = <String>[];
+
+  late final presets = readPresets(widget.app.settings.get('presets'));
+
+  void store() => widget.app.settings.set('presets', writePresets(presets));
+
+  Future<void> savePreset() async {
+    final v = await askFields(context, 'Zapisz jako zestaw', {
+      'Nazwa zestawu': '',
+    }, validate: (v) => v[0].isEmpty ? 'Podaj nazwę.' : null);
+    if (v == null || !mounted) return;
+    setState(() => presets[v[0]] = text.text.trim());
+    store();
+  }
+
+  Future<void> dropPreset(String name) async {
+    if (!await confirm(context, 'Usunąć zestaw $name?') || !mounted) return;
+    setState(() => presets.remove(name));
+    store();
+  }
+
   String key(int i) => '$i ${found.groups[i].summary}';
 
   void append(String word) {
     final t = text.text;
+    undo.add(t);
     final value = t.isEmpty || t.endsWith(' ') || t.endsWith('\n')
         ? '$t$word '
         : '$t $word ';
@@ -82,13 +118,31 @@ class _DescribeScreenState extends State<DescribeScreen> {
                   border: OutlineInputBorder(),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
+              for (final row in _picks.entries)
+                QuickPicks(row.value, append, label: row.key),
               Wrap(
                 spacing: 6,
-                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  for (final h in _hints)
-                    ActionChip(label: Text(h), onPressed: () => append(h)),
+                  TextButton.icon(
+                    onPressed: undo.isEmpty
+                        ? null
+                        : () => text.text = undo.removeLast(),
+                    icon: const Icon(Icons.undo),
+                    label: const Text('Cofnij'),
+                  ),
+                  TextButton.icon(
+                    onPressed: text.text.trim().isEmpty ? null : savePreset,
+                    icon: const Icon(Icons.bookmark_add_outlined),
+                    label: const Text('Zapisz jako zestaw'),
+                  ),
+                  for (final e in presets.entries)
+                    InputChip(
+                      label: Text(e.key),
+                      onPressed: () => append(e.value),
+                      onDeleted: () => dropPreset(e.key),
+                    ),
                 ],
               ),
               if (found.unknown.isNotEmpty)

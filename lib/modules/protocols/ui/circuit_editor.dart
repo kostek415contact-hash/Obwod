@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/ui/quick_picks.dart';
 import 'package:obwod/core/util/input.dart';
 import 'package:obwod/modules/sync/data/presence.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
@@ -34,9 +35,12 @@ class _CircuitEditorState extends State<CircuitEditor> {
     String value,
     ValueChanged<String> set, {
     TextCapitalization capitals = TextCapitalization.sentences,
+    bool picked = false,
   }) => Padding(
     padding: const EdgeInsets.only(top: 10),
     child: TextFormField(
+      // po wyborze z podpowiedzi pole ma pokazać nową wartość
+      key: picked ? ValueKey('$label $filled') : null,
       initialValue: value,
       textCapitalization: capitals,
       decoration: InputDecoration(
@@ -47,11 +51,23 @@ class _CircuitEditorState extends State<CircuitEditor> {
     ),
   );
 
+  Widget picks(Iterable<String> values, ValueChanged<String> set) => Padding(
+    padding: const EdgeInsets.only(top: 4),
+    child: QuickPicks(
+      values.where((s) => s.isNotEmpty).toSet(),
+      (v) => setState(() {
+        set(v);
+        filled++;
+      }),
+    ),
+  );
+
   Widget number(String label, double? value, ValueChanged<double?> set) =>
       Padding(
         padding: const EdgeInsets.only(top: 10),
         child: TextFormField(
-          key: ValueKey(label),
+          // pole In wypełniają też przyciski, więc musi się odświeżyć
+          key: ValueKey(label == 'In [A]' ? '$label $filled' : label),
           initialValue: formatNumber(value, 3),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: decimalInput,
@@ -221,7 +237,26 @@ class _CircuitEditorState extends State<CircuitEditor> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  text('Nazwa obwodu / punkt', c.name, (v) => c.name = v),
+                  text(
+                    'Nazwa obwodu / punkt',
+                    c.name,
+                    (v) => c.name = v,
+                    picked: true,
+                  ),
+                  picks(
+                    const [
+                      'Gniazdo',
+                      'Oświetlenie',
+                      'Płyta',
+                      'Piekarnik',
+                      'Pralka', //
+                      'Zmywarka', 'Bojler',
+                    ],
+                    (v) {
+                      final next = nextNumber(widget.protocol.circuits, v);
+                      c.name = next > 1 ? '$v $next' : v;
+                    },
+                  ),
                   text(
                     'Symbol (np. F1)',
                     c.symbol,
@@ -234,12 +269,33 @@ class _CircuitEditorState extends State<CircuitEditor> {
                     (v) => c.breaker = v,
                     capitals: TextCapitalization.characters,
                   ),
-                  text('Piętro / część budynku', c.floor, (v) => c.floor = v),
+                  text(
+                    'Piętro / część budynku',
+                    c.floor,
+                    (v) => c.floor = v,
+                    picked: true,
+                  ),
+                  picks([
+                    for (final o in widget.protocol.circuits) o.floor,
+                    'Parter',
+                    '1 piętro',
+                    'Piwnica',
+                  ], (v) => c.floor = v),
                   text(
                     'Pomieszczenie / rozdzielnica',
                     c.room,
                     (v) => c.room = v,
+                    picked: true,
                   ),
+                  picks([
+                    for (final o in widget.protocol.circuits) o.room,
+                    'Kuchnia',
+                    'Salon',
+                    'Łazienka',
+                    'Pokój',
+                    'Korytarz',
+                    'Garaż',
+                  ], (v) => c.room = v),
                   chips(
                     'Obwód',
                     {1: '1-fazowy', 3: '3-fazowy'},
@@ -261,6 +317,11 @@ class _CircuitEditorState extends State<CircuitEditor> {
                         protectionChanged(widget.protocol.circuits, c);
                       }
                       c.amps = v;
+                    }),
+                  if (tripFactors.containsKey(c.type))
+                    picks(const ['6', '10', '16', '20', '25', '32'], (v) {
+                      c.amps = parseNumber(v);
+                      protectionChanged(widget.protocol.circuits, c);
                     })
                   else
                     number('Prąd wyłączający Ia [A]', c.ia, (v) => c.ia = v),

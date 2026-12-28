@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.35.0
+
+- szybkie wybory w protokole: „Z opisu” (miejsce, ile, co, zabezpieczenie, RCD), seria, edycja punktu, pogoda i odczyt izolacji
+- „Z opisu”: cofanie i własne zestawy („Zapisz jako zestaw”)
+
 ## 0.34.0
 
 - protokół → „Z opisu”: piszesz lub dyktujesz, np. „kuchnia 4 gniazda B16, rcd 30 mA”, lista powstaje od razu; działa bez internetu i bez AI

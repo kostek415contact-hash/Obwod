@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:obwod/core/app.dart';
+import 'package:obwod/core/ui/quick_picks.dart';
 import 'package:obwod/core/util/input.dart';
 import 'package:obwod/modules/protocols/data/explain.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
@@ -173,6 +174,11 @@ class _QuickEntryState extends State<QuickEntry> {
             Test.insulation => 'Wszystkie pary [MΩ], np. >999',
             Test.continuity => 'R PE [Ω]',
           }, first: true),
+          // wstawia tylko do pola; zapis dopiero po „Dalej”
+          if (widget.test == Test.insulation)
+            QuickPicks(const ['>999', '>500', '>200'], (v) {
+              setState(() => value.text = v);
+            }, label: 'Odczyt'),
           if (widget.test == Test.rcd) ...[
             const SizedBox(height: 10),
             field(second, 'Prąd zadziałania [mA]'),

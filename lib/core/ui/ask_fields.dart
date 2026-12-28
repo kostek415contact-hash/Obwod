@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'package:obwod/core/util/input.dart';
 import 'package:obwod/core/ui/sheets.dart';
+import 'package:obwod/core/ui/quick_picks.dart';
 
 /// Okno z polami tekstowymi; zwraca wartości albo null po anulowaniu.
 /// [validate] zwraca komunikat błędu lub null.
@@ -13,9 +14,10 @@ Future<List<String>?> askFields(
   String? Function(List<String>)? validate,
   int lines = 1,
   Map<int, List<String>> choices = const {},
+  Map<int, List<String>> picks = const {},
 }) => showSheet<List<String>>(
   context,
-  (_) => _FieldsDialog(title, fields, validate, lines, choices),
+  (_) => _FieldsDialog(title, fields, validate, lines, choices, picks),
   width: 620,
 );
 
@@ -26,6 +28,7 @@ class _FieldsDialog extends StatefulWidget {
     this.validate,
     this.lines,
     this.choices,
+    this.picks,
   );
   final String title;
   final Map<String, String> fields;
@@ -34,6 +37,9 @@ class _FieldsDialog extends StatefulWidget {
 
   /// Pola o tych numerach to lista wyboru zamiast tekstu.
   final Map<int, List<String>> choices;
+
+  /// Gotowe wartości pod polami o tych numerach.
+  final Map<int, List<String>> picks;
   @override
   State<_FieldsDialog> createState() => _FieldsDialogState();
 }
@@ -149,7 +155,20 @@ class _FieldsDialogState extends State<_FieldsDialog> {
         for (var i = 0; i < controllers.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: widget.choices.containsKey(i) ? choice(i) : field(i),
+            child: widget.choices.containsKey(i)
+                ? choice(i)
+                : widget.picks[i]?.isNotEmpty != true
+                ? field(i)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      field(i),
+                      QuickPicks(
+                        widget.picks[i]!,
+                        (v) => controllers[i].text = v,
+                      ),
+                    ],
+                  ),
           ),
         if (error != null)
           Text(
