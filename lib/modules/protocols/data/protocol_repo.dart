@@ -38,6 +38,10 @@ class ProtocolRepo {
         for (final e in d['pictures'] as List? ?? [])
           (e as Map)['id'] as String,
       ],
+      forms: {
+        for (final e in (d['forms'] as Map? ?? {}).entries)
+          e.key as String: e.value as String,
+      },
       circuits: [
         // starsze obwody bez znaku dostają numer: ten sam na każdym urządzeniu
         for (final (i, c) in (d['circuits'] as List? ?? []).indexed)
@@ -79,6 +83,7 @@ class ProtocolRepo {
         'meter': p.meter,
         'notes': p.notes,
         'circuits': [for (final c in p.circuits) c.toJson()],
+        if (p.forms.isNotEmpty) 'forms': p.forms,
         // lista map z id: tak łączy je synchronizacja
         if (p.pictures.isNotEmpty)
           'pictures': [

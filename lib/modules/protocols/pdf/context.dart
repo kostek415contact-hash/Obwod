@@ -84,10 +84,12 @@ class PdfContext {
   late final isoTitle = 'Badanie rezystancji izolacji';
   late final peTitle = 'Badanie ciągłości przewodów ochronnych';
   late final titles = [
-    loopTitle,
-    if (rcds.isNotEmpty) rcdTitle,
-    isoTitle,
-    if (continuity.isNotEmpty) peTitle,
+    if (all.isNotEmpty) ...[
+      loopTitle,
+      if (rcds.isNotEmpty) rcdTitle,
+      isoTitle,
+      if (continuity.isNotEmpty) peTitle,
+    ],
   ];
 
   /// Zapamiętuje stronę, na której zaczyna się rozdział.

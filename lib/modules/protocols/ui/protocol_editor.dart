@@ -25,6 +25,7 @@ import 'package:obwod/modules/protocols/ui/quick_entry.dart';
 import 'package:obwod/modules/protocols/ui/instructions_screen.dart';
 import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/series_dialog.dart';
+import 'package:obwod/modules/protocols/ui/surveys.dart';
 import 'package:obwod/core/util/pdf_job.dart';
 import 'package:obwod/core/ui/progress_dialog.dart';
 
@@ -41,9 +42,9 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     with SingleTickerProviderStateMixin {
   /// Nowy protokół zaczyna od danych, wypełniany od pomiarów.
   late final tabs = TabController(
-    length: 3,
+    length: 4,
     vsync: this,
-    initialIndex: p.circuits.isEmpty ? 2 : 0,
+    initialIndex: p.circuits.isEmpty && p.forms.isEmpty ? 3 : 0,
   )..addListener(() => setState(() {}));
 
   late final presence = EditPresence(widget.app, 'protocol', p.id);
@@ -84,7 +85,9 @@ class _ProtocolEditorState extends State<ProtocolEditor>
       initialValue: value,
       minLines: 1,
       maxLines: lines,
-      keyboardType: label.startsWith('Data') ? TextInputType.datetime : null,
+      keyboardType: label.startsWith('Data') || label.endsWith('(dd.mm.rrrr)')
+          ? TextInputType.datetime
+          : null,
       // nazwiska i adres od wielkich liter
       textCapitalization: ['Kto', 'Adres', 'Sprawd'].any(label.startsWith)
           ? TextCapitalization.words
@@ -104,6 +107,31 @@ class _ProtocolEditorState extends State<ProtocolEditor>
 
   Widget extra(String label, String key) =>
       field(label, p.text(key), (v) => p.extra[key] = v, lines: 4);
+
+  /// Termin „ważne do”: dd.mm.rrrr.
+  Widget until(String label, String key) =>
+      field('$label (dd.mm.rrrr)', p.text(key), (v) => p.extra[key] = v);
+
+  /// Odświeża pola po wstawieniu gotowego tekstu.
+  int textPicked = 0;
+
+  /// Pole tekstowe z gotowymi zdaniami do dopisania.
+  List<Widget> ready(String label, String key, List<String> texts) => [
+    field(
+      label,
+      p.text(key),
+      (v) => p.extra[key] = v,
+      lines: 6,
+      key: ValueKey('$key$textPicked'),
+    ),
+    QuickPicks(texts, (v) {
+      if (p.text(key).contains(v)) return;
+      change(() {
+        p.extra[key] = [p.text(key), v].where((s) => s.isNotEmpty).join('\n');
+        textPicked++;
+      });
+    }),
+  ];
 
   /// Otwiera punkt i przechodzi po kolejnych, póki użytkownik o to prosi.
   /// [added] to punkt, którego jeszcze nie ma w protokole.
@@ -295,7 +323,9 @@ class _ProtocolEditorState extends State<ProtocolEditor>
           choice.text.startsWith('Brak pomiaru') ||
                   choice.text.startsWith('Brak badania')
               ? 0
-              : 2,
+              : choice.text.contains('nieocenione')
+              ? 1
+              : 3,
         );
       }
     }
@@ -383,6 +413,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
           controller: tabs,
           tabs: [
             const Tab(text: 'Pomiary'),
+            const Tab(text: 'Badania'),
             Tab(
               text: p.pictures.isEmpty
                   ? 'Zdjęcia'
@@ -425,6 +456,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
           physics: const NeverScrollableScrollPhysics(),
           children: [
             measurements(),
+            SurveysTab(p, change: change),
             PicturesTab(widget.app, p, change: change),
             data(),
           ],
@@ -438,8 +470,8 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     p,
     onQuick: quick,
     onDescribe: fromText,
-    onPictures: () => tabs.animateTo(1),
-    onData: () => tabs.animateTo(2),
+    onPictures: () => tabs.animateTo(2),
+    onData: () => tabs.animateTo(3),
     change: change,
     onEdit: edit,
     onSeries: series,
@@ -477,10 +509,13 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         field('Adres obiektu', p.place, (v) => p.place = v),
         field('Kto mierzył', p.inspector, (v) => p.inspector = v),
         extra('Numery uprawnień wykonującego', 'inspectorCert'),
+        until('Uprawnienia wykonującego ważne do', 'inspectorValid'),
         field('Kto sprawdził (dozór)', p.supervisor, (v) => p.supervisor = v),
         extra('Numery uprawnień sprawdzającego', 'supervisorCert'),
+        until('Uprawnienia sprawdzającego ważne do', 'supervisorValid'),
         field('Przyrząd (producent i model)', p.meter, (v) => p.meter = v),
         extra('Numer seryjny przyrządu', 'meterSerial'),
+        until('Następne wzorcowanie przyrządu', 'meterCalibration'),
         field(
           'Pogoda',
           p.conditions,
@@ -535,8 +570,16 @@ class _ProtocolEditorState extends State<ProtocolEditor>
             label: const Text('Dopisz zalecenia z usterek'),
           ),
         ),
+        ...ready('Dopisek do orzeczenia', 'verdictNote', const [
+          'Usterki należy usunąć i powtórzyć pomiary.',
+          'Sprawdzać przyciskiem TEST wyłączniki różnicowoprądowe.',
+          'Zaleca się modernizację instalacji z przewodem PEN.',
+        ]),
         extra('Opis prac instalacyjnych', 'works'),
-        extra('Ograniczenia przy pomiarach', 'limitations'),
+        ...ready('Ograniczenia przy pomiarach', 'limitations', const [
+          'Brak dostępu do części pomieszczeń.',
+          'Nie odłączano urządzeń wrażliwych.',
+        ]),
         extra('Niezgodności z normami', 'deviations'),
         field(
           'Akty prawne i normy (po jednej w wierszu)',

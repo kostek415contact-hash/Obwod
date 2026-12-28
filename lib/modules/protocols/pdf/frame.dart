@@ -259,6 +259,10 @@ void addCoverPages(PdfContext x) {
                 Verdict.incomplete =>
                   'Brak orzeczenia: dane pomiarowe są niepełne',
               }, style: normal),
+              if (protocol.text('verdictNote').isNotEmpty) ...[
+                pw.SizedBox(height: 6),
+                pw.Text(protocol.text('verdictNote'), style: normal),
+              ],
             ],
           ),
         ),

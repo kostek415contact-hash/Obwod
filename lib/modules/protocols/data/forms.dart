@@ -1,0 +1,266 @@
+import 'package:obwod/modules/protocols/data/circuit.dart';
+import 'package:obwod/modules/protocols/data/protocol.dart';
+
+/// Badania dokładane do protokołu obok pomiarów punktów. Treść trzyma płaska
+/// mapa [Protocol.forms]: „visual” = dodane, „visual.ochrona” = ocena,
+/// „visual.ochrona.n” = uwaga. Płaska mapa łączy się przy synchronizacji
+/// pole po polu.
+class Survey {
+  const Survey(
+    this.id,
+    this.group,
+    this.title, {
+    this.items = const [],
+    this.fields = const [],
+  });
+  final String id, group, title;
+
+  /// Lista do oceny: (stały klucz, treść).
+  final List<(String, String)> items;
+  final List<SurveyField> fields;
+
+  bool get isChecklist => items.isNotEmpty;
+}
+
+class SurveyField {
+  const SurveyField(
+    this.key,
+    this.label, {
+    this.picks = const [],
+    this.head = '',
+    this.lines = 1,
+  });
+  final String key, label;
+  final List<String> picks;
+
+  /// Nagłówek przed polem.
+  final String head;
+  final int lines;
+}
+
+/// Oceny: zgodne, niezgodne, nie dotyczy.
+const ratings = {'C': 'zgodne', 'NC': 'niezgodne', 'ND': 'nie dotyczy'};
+
+const surveys = <Survey>[
+  Survey(
+    'visual',
+    'Oględziny',
+    'Oględziny instalacji (PN-HD 60364-6:2016-07)',
+    items: [
+      ('ochrona', 'Środki ochrony przed porażeniem prądem'),
+      ('pozar', 'Przegrody ogniowe i ochrona przed skutkami cieplnymi'),
+      ('przewody', 'Przekroje przewodów: obciążalność i spadek napięcia'),
+      ('aparaty', 'Dobór i nastawy zabezpieczeń oraz sygnalizacji'),
+      ('spd', 'Ochrona przeciwprzepięciowa'),
+      (
+        'odlaczanie',
+        'Aparaty do odłączania i łączenia we właściwych miejscach',
+      ),
+      ('wplywy', 'Osprzęt odpowiedni do warunków otoczenia'),
+      ('barwy', 'Oznaczenie przewodów neutralnych i ochronnych'),
+      ('schematy', 'Schematy, tablice ostrzegawcze i informacje'),
+      ('opisy', 'Opisy obwodów, zabezpieczeń, łączników i zacisków'),
+      ('polaczenia', 'Połączenia i zakończenia przewodów'),
+      ('pe', 'Przewody ochronne i połączenia wyrównawcze: obecność, ciągłość'),
+      ('dostep', 'Dostęp do urządzeń przy obsłudze i konserwacji'),
+      ('emc', 'Ochrona przed zakłóceniami elektromagnetycznymi'),
+      ('uziemienie', 'Uziemienie części przewodzących dostępnych'),
+      ('trasy', 'Dobór i montaż przewodów oraz tras kablowych'),
+    ],
+  ),
+  Survey(
+    'lightningVisual',
+    'Oględziny',
+    'Oględziny instalacji odgromowej i uziomów',
+    items: [
+      ('zwody', 'Zwody: kompletne, bez uszkodzeń i korozji'),
+      ('odprowadzajace', 'Przewody odprowadzające: ciągłe i bez uszkodzeń'),
+      ('mocowania', 'Mocowania i uchwyty w dobrym stanie'),
+      ('zaciski', 'Zaciski probiercze dostępne i sprawne'),
+      ('korozja', 'Połączenia zabezpieczone przed korozją'),
+      ('strefa', 'Brak elementów dachu poza strefą ochronną'),
+      ('odstepy', 'Zachowane odstępy izolacyjne'),
+      ('uziomy', 'Przewody uziemiające i widoczne części uziomów'),
+      ('przepiecia', 'Połączenia wyrównawcze i ograniczniki przepięć'),
+    ],
+  ),
+  Survey(
+    'condition',
+    'Ocena stanu technicznego',
+    'Ocena stanu technicznego instalacji po badaniach',
+    items: [
+      ('projekt', 'Instalacja zgodna z przeznaczeniem i projektem'),
+      ('zlacze', 'Złącze dostępne dla obsługi i zabezpieczone przed obcymi'),
+      ('pen', 'Osobne przewody N i PE w obwodach rozdzielczych i odbiorczych'),
+      ('rcd', 'Wyłączniki różnicowoprądowe lub inna ochrona dodatkowa'),
+      ('nadpradowe', 'Zabezpieczenia nadprądowe w obwodach odbiorczych'),
+      ('selektywnosc', 'Selektywność zabezpieczeń'),
+      ('wyrownawcze', 'Główne i miejscowe połączenia wyrównawcze'),
+      ('spd', 'Ochrona przeciwprzepięciowa'),
+      ('licznik', 'Licznik dostępny i zabezpieczony przed ingerencją'),
+      ('obwody', 'Wydzielone obwody: oświetlenie, gniazda, łazienka, kuchnia'),
+      ('trasy', 'Przewody prowadzone prosto, równolegle do ścian i stropów'),
+      ('kolizje', 'Brak kolizji z innymi instalacjami'),
+      ('pwp', 'Przeciwpożarowy wyłącznik prądu tam, gdzie jest wymagany'),
+      ('pwpMiejsce', 'Wyłącznik ppoż. przy wejściu lub złączu i oznakowany'),
+      ('pv', 'Wyłącznik awaryjny fotowoltaiki lub magazynu energii'),
+      ('awaryjne', 'Oświetlenie awaryjne i ewakuacyjne tam, gdzie wymagane'),
+      ('odgromowa', 'Ochrona odgromowa obiektu'),
+    ],
+  ),
+  Survey(
+    'supply',
+    'Informacje',
+    'Charakterystyka zasilania i układ uziemienia',
+    fields: [
+      SurveyField(
+        'uziom',
+        'Uziemienie',
+        picks: ['dostawca energii', 'uziom odbiorcy', 'dostawca i odbiorca'],
+      ),
+      SurveyField(
+        'zyly',
+        'Przewody czynne',
+        picks: [
+          'AC 1-faz. 2-przew. (LN)',
+          'AC 3-faz. 4-przew. (LLLN)',
+          'AC 3-faz. 3-przew. (LLL)',
+          'DC',
+        ],
+      ),
+      SurveyField('u', 'Napięcie U/U0 [V]', picks: ['230', '400/230']),
+      SurveyField('f', 'Częstotliwość [Hz]', picks: ['50']),
+      SurveyField('icc', 'Największy spodziewany prąd zwarciowy Icc [kA]'),
+      SurveyField('ze', 'Impedancja pętli przed instalacją Ze [Ω]'),
+      SurveyField(
+        'typ',
+        'Zabezpieczenie przedlicznikowe: typ',
+        head: 'Zasilanie przychodzące',
+        picks: ['wkładka gG', 'wyłącznik B', 'wyłącznik C'],
+      ),
+      SurveyField('in', 'Prąd znamionowy [A]', picks: ['16', '20', '25', '32']),
+      SurveyField('rcd', 'Czułość RCD [mA]', picks: ['brak', '30', '300']),
+      SurveyField(
+        'drugie',
+        'Alternatywne źródło zasilania',
+        picks: ['brak', 'fotowoltaika', 'agregat', 'magazyn energii'],
+      ),
+    ],
+  ),
+  Survey(
+    'card',
+    'Informacje',
+    'Metryka urządzenia piorunochronnego',
+    fields: [
+      SurveyField('obiekt', 'Obiekt budowlany (adres, nazwa)', lines: 3),
+      SurveyField('dnia', 'Wykonany dnia'),
+      SurveyField('wykonawca', 'Nazwa i adres wykonawcy', lines: 3),
+      SurveyField('projektant', 'Jednostka projektowa', lines: 3),
+      SurveyField(
+        'rodzaj',
+        'Rodzaj obiektu',
+        head: '1. Opis obiektu budowlanego',
+        picks: [
+          'mieszkalny',
+          'gospodarczy',
+          'przemysłowy',
+          'użyteczności publ.',
+        ],
+      ),
+      SurveyField(
+        'pokrycie',
+        'Pokrycie dachu',
+        picks: ['blacha', 'blachodachówka', 'dachówka', 'papa', 'eternit'],
+      ),
+      SurveyField(
+        'konstrukcja',
+        'Konstrukcja dachu',
+        picks: ['drewniana', 'stalowa', 'żelbetowa'],
+      ),
+      SurveyField(
+        'sciany',
+        'Ściany',
+        picks: ['murowane', 'żelbetowe', 'drewniane', 'płyta warstwowa'],
+      ),
+      SurveyField(
+        'zwody',
+        'Zwody',
+        head: '2. Opis urządzenia piorunochronnego',
+        picks: ['poziome, drut FeZn 8 mm', 'pionowe (maszty)', 'naturalne'],
+        lines: 3,
+      ),
+      SurveyField(
+        'odprowadzajace',
+        'Przewody odprowadzające',
+        picks: ['drut FeZn 8 mm', 'naturalne (konstrukcja)'],
+        lines: 3,
+      ),
+      SurveyField(
+        'zaciski',
+        'Zaciski zbiorcze (probiercze)',
+        picks: ['w skrzynkach w gruncie', 'na elewacji'],
+        lines: 3,
+      ),
+      SurveyField(
+        'uziemiajace',
+        'Przewody uziemiające',
+        picks: ['bednarka FeZn 25×4 mm', 'bednarka FeZn 30×4 mm'],
+        lines: 3,
+      ),
+      SurveyField(
+        'uziomy',
+        'Uziomy',
+        picks: ['otokowy', 'fundamentowy', 'pionowe (szpilki)', 'poziomy'],
+        lines: 3,
+      ),
+      SurveyField(
+        'autor',
+        'Opis i schemat wykonał (imię, nazwisko, adres)',
+        head: '3. Schemat (narysuj w zakładce Zdjęcia)',
+        lines: 2,
+      ),
+    ],
+  ),
+];
+
+/// Badania dodane do protokołu, w stałej kolejności.
+List<Survey> surveysOf(Protocol p) => [
+  for (final s in surveys)
+    if (p.forms[s.id] != null) s,
+];
+
+/// Punkty listy razem z dopisanymi przez użytkownika („condition.own.<id>”).
+List<(String, String)> surveyItems(Protocol p, Survey s) {
+  final prefix = '${s.id}.own.';
+  final own = [
+    for (final e in p.forms.entries)
+      if (e.key.startsWith(prefix) &&
+          !e.key.substring(prefix.length).contains('.'))
+        ('own.${e.key.substring(prefix.length)}', e.value),
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
+  return [...s.items, ...own];
+}
+
+int unrated(Protocol p, Survey s) => surveyItems(
+  p,
+  s,
+).where((i) => !ratings.containsKey(p.forms['${s.id}.${i.$1}'])).length;
+
+/// Ocena listy; pola opisowe nie mają oceny.
+Verdict? surveyVerdict(Protocol p, Survey s) {
+  if (!s.isChecklist) return null;
+  final values = [
+    for (final i in surveyItems(p, s)) p.forms['${s.id}.${i.$1}'],
+  ];
+  if (values.contains('NC')) return Verdict.fail;
+  return unrated(p, s) > 0 ? Verdict.incomplete : Verdict.ok;
+}
+
+/// Niezgodności z list, do usterek w PDF.
+List<String> surveyFaults(Protocol p) => [
+  for (final s in surveysOf(p))
+    for (final (key, text) in surveyItems(p, s))
+      if (p.forms['${s.id}.$key'] == 'NC')
+        '${s.group == 'Oględziny' ? 'Oględziny' : 'Ocena stanu'}: $text'
+            '${p.forms['${s.id}.$key.n'] == null ? '' : ' (${p.forms['${s.id}.$key.n']})'}',
+];

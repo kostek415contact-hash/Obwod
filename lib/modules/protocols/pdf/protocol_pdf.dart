@@ -12,6 +12,7 @@ import 'package:obwod/modules/protocols/pdf/frame.dart';
 import 'package:obwod/modules/protocols/pdf/reference.dart';
 import 'package:obwod/modules/protocols/pdf/results.dart';
 import 'package:obwod/modules/protocols/pdf/summary.dart';
+import 'package:obwod/modules/protocols/pdf/surveys.dart';
 import 'package:obwod/core/util/pdf_job.dart';
 
 /// Układ znany z programów do protokołów z pomiarów: strona tytułowa,
@@ -117,25 +118,29 @@ pw.Document _layout({
         onPage();
         return pageFooter(x, c);
       },
-      build: (_) => [
-        ...resultsSection(x),
-        pw.NewPage(),
-        if (pictures.isNotEmpty) ...[...picturesSection(x), pw.NewPage()],
-        ...legendSection(x),
-        pw.NewPage(),
-        ...criteriaSection(x),
-        pw.NewPage(),
-        ...actsSection(x),
-        if (attachments.isNotEmpty) ...[pw.NewPage(), ...attachedSection(x)],
-        pw.NewPage(),
-        ...informationSection(x),
-        pw.NewPage(),
-        ...statisticsSection(x),
-        pw.NewPage(),
-        ...deadlinesSection(x),
-        pw.NewPage(),
-        ...contentsSection(x),
-      ],
+      build: (_) {
+        // bez punktów nie ma tabel, legendy ani statystyk
+        final measured = protocol.circuits.isNotEmpty;
+        final chapters = [
+          if (measured) resultsSection(x),
+          if (surveysOf(protocol).isNotEmpty) surveysSection(x),
+          if (pictures.isNotEmpty) picturesSection(x),
+          if (measured) legendSection(x),
+          if (measured) criteriaSection(x),
+          actsSection(x),
+          if (attachments.isNotEmpty) attachedSection(x),
+          informationSection(x),
+          if (measured) statisticsSection(x),
+          deadlinesSection(x),
+          contentsSection(x),
+        ];
+        return [
+          for (final (i, chapter) in chapters.indexed) ...[
+            if (i > 0) pw.NewPage(),
+            ...chapter,
+          ],
+        ];
+      },
     ),
   );
   return x.doc;

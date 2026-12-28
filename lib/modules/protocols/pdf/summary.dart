@@ -31,6 +31,11 @@ List<pw.Widget> informationSection(PdfContext x) {
         ),
     ],
   );
+  String cert(String role) => [
+    protocol.text('${role}Cert'),
+    if (protocol.text('${role}Valid') case final until when until.isNotEmpty)
+      'ważne do $until',
+  ].where((s) => s.isNotEmpty).join('\n');
   return [
     mark('informacje'),
     bar('Informacje o instalacji', size: 12),
@@ -64,16 +69,8 @@ List<pw.Widget> informationSection(PdfContext x) {
               ),
           ],
         ),
-        signed(
-          protocol.inspector,
-          protocol.text('inspectorCert'),
-          'Wykonujący',
-        ),
-        signed(
-          protocol.supervisor,
-          protocol.text('supervisorCert'),
-          'Sprawdzający',
-        ),
+        signed(protocol.inspector, cert('inspector'), 'Wykonujący'),
+        signed(protocol.supervisor, cert('supervisor'), 'Sprawdzający'),
         if (protocol.signed case final sign?)
           pw.TableRow(
             children: [
@@ -110,9 +107,13 @@ List<pw.Widget> informationSection(PdfContext x) {
     pw.SizedBox(height: 8),
     bar('Identyfikacja użytych przyrządów', size: 10),
     grid(
-      ['Producent i model', 'Numer seryjny'],
+      ['Producent i model', 'Numer seryjny', 'Następne wzorcowanie'],
       [
-        [protocol.meter, protocol.text('meterSerial')],
+        [
+          protocol.meter,
+          protocol.text('meterSerial'),
+          protocol.text('meterCalibration'),
+        ],
       ],
       left: null,
       size: 8,
@@ -181,6 +182,8 @@ List<pw.Widget> deadlinesSection(PdfContext x) {
     for (final (name, indent) in [
       ('1. Obiekt', 0.0),
       for (final t in titles) ('- $t', 14.0),
+      for (final s in surveysOf(x.protocol))
+        if (s.isChecklist) ('- ${s.title}', 14.0),
     ])
       pw.Padding(
         padding: pw.EdgeInsets.only(left: indent, bottom: 2),
@@ -200,15 +203,18 @@ List<pw.Widget> contentsSection(PdfContext x) {
   final attachments = x.attachments;
   final bar = x.bar;
   final chapters = <(String, String)>[
-    ('Wyniki pomiarowe', 'wyniki'),
+    if (titles.isNotEmpty) ('Wyniki pomiarowe', 'wyniki'),
     for (final t in titles) ('      $t', t),
+    for (final s in surveysOf(x.protocol)) (s.title, 'survey:${s.id}'),
     if (x.pictures.isNotEmpty) ('Zdjęcia i rysunki', 'zdjecia'),
-    ('Legenda', 'legenda'),
-    ('Warunki prób i kryteria oceny', 'warunki'),
+    if (titles.isNotEmpty) ...[
+      ('Legenda', 'legenda'),
+      ('Warunki prób i kryteria oceny', 'warunki'),
+    ],
     ('Akty prawne', 'akty'),
     if (attachments.isNotEmpty) ('Załączniki', 'zalaczniki'),
     ('Informacje o instalacji', 'informacje'),
-    ('Statystyki', 'statystyki'),
+    if (titles.isNotEmpty) ('Statystyki', 'statystyki'),
     ('Zalecane terminy kolejnych badań', 'terminy'),
   ];
   return [

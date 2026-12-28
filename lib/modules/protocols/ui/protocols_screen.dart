@@ -39,8 +39,14 @@ Protocol blankProtocol(AppData app) {
 
   return Protocol(
     extra: {
-      for (final k in ['inspectorCert', 'supervisorCert'])
+      for (final k in [
+        'inspectorCert',
+        'supervisorCert',
+        'inspectorValid',
+        'supervisorValid',
+      ])
         k: person(k, last?.text(k)),
+      'meterCalibration': last?.text('meterCalibration') ?? '',
       'meterSerial': last?.text('meterSerial') ?? '',
     },
     number:

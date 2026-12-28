@@ -9,3 +9,4 @@ export 'package:obwod/modules/protocols/data/tree.dart';
 export 'package:obwod/modules/protocols/data/shared.dart';
 export 'package:obwod/modules/protocols/data/explain.dart';
 export 'package:obwod/modules/protocols/data/gaps.dart';
+export 'package:obwod/modules/protocols/data/forms.dart';

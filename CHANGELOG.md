@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.36.0
+
+- protokół → nowa zakładka „Badania” z przyciskiem „Dodaj badanie”: oględziny instalacji i odgromówki, ocena stanu technicznego, charakterystyka zasilania, metryka piorunochronu
+- „Pozostałe: zgodne”, uwagi do punktów i własne punkty; niezgodności trafiają do orzeczenia i usterek w PDF
+- terminy wzorcowania i uprawnień z ostrzeżeniem, rodzaj „po remoncie”, gotowe dopiski do orzeczenia i ograniczeń
+- przed otwarciem protokołu na drugim urządzeniu zaktualizuj aplikację: starsza wersja gubi nowe badania przy zapisie
+
 ## 0.35.0
 
 - szybkie wybory w protokole: „Z opisu” (miejsce, ile, co, zabezpieczenie, RCD), seria, edycja punktu, pogoda i odczyt izolacji

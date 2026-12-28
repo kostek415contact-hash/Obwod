@@ -81,6 +81,7 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
     return card(title, [
       setting('proto.$role', 'Imię i nazwisko ($letter)'),
       setting('proto.${role}Cert', 'Numer świadectwa $letter'),
+      setting('proto.${role}Valid', 'Ważne do (dd.mm.rrrr)'),
       Row(
         children: [
           Expanded(

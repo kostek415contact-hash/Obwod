@@ -1,11 +1,12 @@
 import 'package:obwod/core/data/database.dart';
+import 'package:obwod/modules/protocols/data/forms.dart';
 import 'package:obwod/modules/protocols/ui/signature.dart';
 import 'package:obwod/modules/protocols/data/circuit.dart';
 import 'package:obwod/modules/protocols/data/tree.dart';
 import 'package:obwod/modules/protocols/data/shared.dart';
 import 'package:obwod/modules/protocols/data/assessment.dart';
 
-const testKinds = ['okresowe', 'odbiorcze'];
+const testKinds = ['okresowe', 'odbiorcze', 'po remoncie'];
 
 const installations = ['nowa', 'rozbudowa', 'modyfikacja', 'istniejąca'];
 
@@ -40,6 +41,10 @@ const protocolTexts = [
   'works',
   'limitations',
   'deviations',
+  'verdictNote',
+  'meterCalibration',
+  'inspectorValid',
+  'supervisorValid',
 ];
 
 class Protocol {
@@ -64,11 +69,13 @@ class Protocol {
     this.installation = 'istniejąca',
     this.signature = '',
     Map<String, String>? extra,
+    Map<String, String>? forms,
     List<Circuit>? circuits,
     List<String>? pictures,
   }) : id = id ?? newId(),
        pictures = pictures ?? [],
        extra = extra ?? {},
+       forms = forms ?? {},
        createdAt = createdAt ?? now(),
        circuits = circuits ?? [];
 
@@ -95,6 +102,8 @@ class Protocol {
     'circuits': [for (final c in circuits) c.toJson()],
     // tylko gdy są: starsze podpisy zostają ważne
     if (pictures.isNotEmpty) 'pictures': pictures,
+    if (forms.isNotEmpty) 'forms': forms,
+    if (text('verdictNote').isNotEmpty) 'verdictNote': text('verdictNote'),
   });
 
   /// Podpis, o ile protokół nie zmienił się od jego złożenia.
@@ -106,6 +115,9 @@ class Protocol {
   /// Wartości pól z [protocolTexts].
   final Map<String, String> extra;
   String text(String key) => extra[key] ?? '';
+
+  /// Dodatkowe badania, patrz [Survey].
+  final Map<String, String> forms;
   int createdAt;
   double u0;
   bool strict;
@@ -122,8 +134,15 @@ class Protocol {
   Assessment assessCircuit(Circuit c) =>
       assess(c, network: network, u0: u0, strict: strict);
 
-  Verdict get verdict => combine([
-    ...circuits.map((c) => assessCircuit(c).verdict),
-    if (missingShared(circuits).isNotEmpty) Verdict.incomplete,
-  ]);
+  Verdict get verdict {
+    final result = combine([
+      ...circuits.map((c) => assessCircuit(c).verdict),
+      for (final s in surveysOf(this)) ?surveyVerdict(this, s),
+      if (missingShared(circuits).isNotEmpty) Verdict.incomplete,
+    ]);
+    // same oględziny bez pomiarów nie dają orzeczenia
+    return result == Verdict.ok && circuits.isEmpty
+        ? Verdict.incomplete
+        : result;
+  }
 }

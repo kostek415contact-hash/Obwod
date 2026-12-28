@@ -16,6 +16,10 @@ Object? _merge(Object? base, Object? local, Object? remote) {
   if (_equal(local, remote)) return local;
   if (_equal(local, base)) return remote;
   if (_equal(remote, base)) return local;
+  // mapy dodanej po obu stronach (np. „forms”) nie ma w bazie: łączymy od zera
+  if (identical(base, _absent) && local is Map && remote is Map) {
+    base = <String, dynamic>{};
+  }
   if (base is Map && local is Map && remote is Map) {
     final result = <String, dynamic>{};
     for (final k in <String>{...remote.keys.cast(), ...local.keys.cast()}) {
