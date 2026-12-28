@@ -63,7 +63,8 @@ final _qtyUnit = RegExp(
 const _tax = r'\s*[A-G48]?';
 final _onlyTotal = RegExp('^$_money$_tax\$');
 final _trailing = RegExp('$_money$_tax\\s*\$');
-final _start = RegExp(r'PARAGON\s+FISKALNY', caseSensitive: false);
+// skaner potrafi przekręcić litery nagłówka, więc wystarczy jedno ze słów
+final _start = RegExp(r'P\wRAG[O0]N|F[I1L]SK\wLN', caseSensitive: false);
 final _end = RegExp(
   r'^(sprzeda[żz]\s+opod|suma\b|razem\b|do\s+zap[łl]aty|kwota\s+ptu)',
   caseSensitive: false,

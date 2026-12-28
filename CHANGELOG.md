@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.29.1
+
+- paragony: przekręcony nagłówek „PARAGON FISKALNY” nie dokleja się do pierwszej nazwy
+- skanowanie na żywo: nazwa składana słowo po słowie z wielu odczytów
+
 ## 0.29.0
 
 - paragony: skanowanie na żywo (Android) — aplikacja czyta kolejne klatki, porównuje odczyty i łączy długi paragon w jedną listę

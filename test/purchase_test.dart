@@ -193,6 +193,30 @@ void main() {
     expect(live.complete, isTrue);
   });
 
+  test('przekręcony nagłówek i nazwy z kilku odczytów', () {
+    final r = parseReceipt([
+      'SKLEP',
+      'PHRAGON FISKALNY',
+      'ZŁĄCZKA 3x2,5',
+      '2 szt. * 1,00 = 2,00 A',
+    ]);
+    expect(r.lines.single.name, 'ZŁĄCZKA 3x2,5');
+    final live = LiveReading();
+    for (final name in [
+      'KONEKTOR ZENSKI PŁASKI',
+      'KONEKIUR ZENSKI PŁASKI',
+      'KONEKTOR Z CKI PŁASKI',
+      'KONEKTOR ZENSKI PtASKI',
+    ]) {
+      live.add(
+        Receipt([
+          DocLine(name: name, qty: 1000, unit: 'szt.', price: 200),
+        ], null),
+      );
+    }
+    expect(live.lines.single.best.name, 'KONEKTOR ZENSKI PŁASKI');
+  });
+
   test('przekrzywione zdjęcie: kolumny sklejają się w wiersze', () {
     Piece piece(String text, double x, double y) =>
         (text: text, x: x, y: y + x * 0.05, height: 20, angle: 0.05);

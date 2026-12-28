@@ -32,7 +32,7 @@ class LiveLine {
     final winner = votes.entries.reduce((a, b) => b.value > a.value ? b : a);
     final numbers = readings.firstWhere((r) => _numbers(r) == winner.key);
     return DocLine(
-      name: _common(readings.map((r) => r.name)),
+      name: _words(readings.map((r) => r.name)),
       unit: _common(readings.map((r) => r.unit)),
       qty: numbers.qty,
       price: numbers.price,
@@ -60,6 +60,20 @@ String _common(Iterable<String> values) {
     if (a.value != b.value) return b.value > a.value ? b : a;
     return b.key.length > a.key.length ? b : a;
   }).key;
+}
+
+/// Nazwa złożona słowo po słowie: każdy odczyt psuje zwykle inne litery.
+/// Liczą się odczyty z najczęstszą liczbą słów.
+String _words(Iterable<String> names) {
+  final split = [for (final n in names) n.split(' ')];
+  final length = int.parse(_common(split.map((w) => '${w.length}')));
+  return [
+    for (var i = 0; i < length; i++)
+      _common([
+        for (final w in split)
+          if (w.length == length) w[i],
+      ]),
+  ].join(' ');
 }
 
 /// Podobieństwo nazw od 0 do 1 (wspólne pary liter).
