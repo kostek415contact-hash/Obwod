@@ -54,7 +54,7 @@ List<pw.Widget> surveysSection(PdfContext x) {
       }
     } else {
       final rows = <List<String>>[
-        if (s.id == 'supply') ['Układ sieci', p.network],
+        if (s.id == 'supply') ['Układ sieci', p.usedNetworks.join(', ')],
         for (final f in s.fields)
           if (p.forms['${s.id}.${f.key}'] case final value?) [f.label, value],
       ];

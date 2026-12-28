@@ -14,8 +14,6 @@ const disconnectionTimes = [
 List<pw.Widget> legendSection(PdfContext x) {
   final rcds = x.rcds;
   final continuity = x.continuity;
-  final net = x.net;
-  final loopTitle = x.loopTitle;
   final rcdTitle = x.rcdTitle;
   final isoTitle = x.isoTitle;
   final peTitle = x.peTitle;
@@ -34,16 +32,17 @@ List<pw.Widget> legendSection(PdfContext x) {
   return [
     mark('legenda'),
     bar('Legenda', size: 12),
-    ...part(loopTitle, [
-      'Wyłącznik: nazwa elementu zabezpieczającego obwód',
-      'Typ: charakterystyka zabezpieczenia',
-      'In [A]: prąd znamionowy zabezpieczenia',
-      'Ia [A]: prąd powodujący wyzwolenie zabezpieczenia (B 5×In, C 10×In, D 20×In)',
-      net == 'TT'
-          ? 'Rs [Ω]: zmierzona rezystancja pętli zwarcia; Ra [Ω]: wartość wymagana'
-          : 'Zs [Ω]: zmierzona impedancja pętli zwarcia; Za [Ω]: wartość dopuszczalna',
-      'Ocena pozytywna, gdy wartość zmierzona nie przekracza dopuszczalnej',
-    ]),
+    for (final net in x.nets)
+      ...part(x.loopTitle(net), [
+        'Wyłącznik: nazwa elementu zabezpieczającego obwód',
+        'Typ: charakterystyka zabezpieczenia',
+        'In [A]: prąd znamionowy zabezpieczenia',
+        'Ia [A]: prąd powodujący wyzwolenie zabezpieczenia (B 5×In, C 10×In, D 20×In)',
+        net == 'TT'
+            ? 'Rs [Ω]: zmierzona rezystancja pętli zwarcia; Ra [Ω]: wartość wymagana'
+            : 'Zs [Ω]: zmierzona impedancja pętli zwarcia; Za [Ω]: wartość dopuszczalna',
+        'Ocena pozytywna, gdy wartość zmierzona nie przekracza dopuszczalnej',
+      ]),
     if (rcds.isNotEmpty)
       ...part(rcdTitle, [
         'IΔn: znamionowy prąd różnicowy; Ia: zmierzony prąd zadziałania',
@@ -64,7 +63,7 @@ List<pw.Widget> legendSection(PdfContext x) {
 /// warunki i kryteria
 List<pw.Widget> criteriaSection(PdfContext x) {
   final protocol = x.protocol;
-  final net = x.net;
+  final tn = x.nets.where((n) => n != 'TT').join(', ');
   final mark = x.mark;
   final grid = x.grid;
   pw.Widget text(String s) => pw.Padding(
@@ -91,13 +90,14 @@ List<pw.Widget> criteriaSection(PdfContext x) {
     ),
     pw.Text('Pomiar impedancji pętli zwarcia', style: strong),
     pw.SizedBox(height: 4),
-    if (net == 'TT') ...[
+    if (x.nets.contains('TT')) ...[
       text('Układ TT z wyłącznikiem RCD (PN-HD 60364-4-41, pkt 411.5.3):'),
       formula('RA × IΔn ≤ 50 V'),
       text('Układ TT z zabezpieczeniem nadprądowym (pkt 411.5.4):'),
       formula('Zs × Ia ≤ U0'),
-    ] else ...[
-      text('Układ $net (PN-HD 60364-4-41, pkt 411.4.4):'),
+    ],
+    if (tn.isNotEmpty) ...[
+      text('Układ $tn (PN-HD 60364-4-41, pkt 411.4.4):'),
       formula('Zs × Ia ≤ U0'),
     ],
     if (protocol.strict)

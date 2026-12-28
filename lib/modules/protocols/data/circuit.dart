@@ -66,6 +66,7 @@ class Circuit {
     this.rcdButton = true,
     this.selective = false,
     this.pen = false,
+    this.network = '',
     this.rcdTime,
     this.rcdTrip,
     this.touch,
@@ -96,6 +97,10 @@ class Circuit {
   /// Stara instalacja: wspólny przewód PEN zamiast osobnych N i PE.
   bool pen;
 
+  /// Układ sieci w tym punkcie; pusty: domyślny z protokołu. Jeden obiekt
+  /// może mieć kilka układów.
+  String network;
+
   bool get hasRcd => rcdMa != null;
 
   /// Za wyłącznikiem, który bada się w innym punkcie: jedno RCD chroni zwykle
@@ -125,6 +130,7 @@ class Circuit {
     room: room,
     breaker: breaker,
     pen: pen,
+    network: network,
     selv: selv,
     phases: phases,
     rcdType: rcdType,
@@ -164,6 +170,7 @@ class Circuit {
     'pe': pe,
     'note': note,
     if (floor.isNotEmpty) 'floor': floor,
+    if (network.isNotEmpty) 'network': network,
     if (selv) 'selv': true,
     if (rcdShared) 'rcdShared': true,
     if (isoShared) 'isoShared': true,
@@ -195,6 +202,7 @@ class Circuit {
       rcdButton: j['rcdButton'] as bool? ?? true,
       selective: j['selective'] as bool? ?? false,
       pen: j['pen'] as bool? ?? false,
+      network: s('network'),
       rcdTime: n('rcdTime'),
       rcdTrip: n('rcdTrip'),
       touch: n('touch'),

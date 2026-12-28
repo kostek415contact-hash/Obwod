@@ -77,15 +77,17 @@ class PdfContext {
   late final insulated = all.where((r) => !r.c.isoShared).toList();
   late final continuity = all.where((r) => r.c.pe != null).toList();
   late final rooms = {for (final r in all) placeName(r.c.floor, r.c.room)};
-  late final net = protocol.network;
-  late final loopTitle =
+  late final nets = protocol.usedNetworks;
+  String loopTitle(String net) =>
       '($net) Badanie ochrony przed porażeniem przez samoczynne wyłączenie';
+  List<PdfRow> on(String net) =>
+      all.where((r) => protocol.networkOf(r.c) == net).toList();
   late final rcdTitle = 'Badanie wyłączników różnicowoprądowych';
   late final isoTitle = 'Badanie rezystancji izolacji';
   late final peTitle = 'Badanie ciągłości przewodów ochronnych';
   late final titles = [
     if (all.isNotEmpty) ...[
-      loopTitle,
+      for (final n in nets) loopTitle(n),
       if (rcds.isNotEmpty) rcdTitle,
       isoTitle,
       if (continuity.isNotEmpty) peTitle,

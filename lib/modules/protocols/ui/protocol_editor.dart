@@ -26,6 +26,8 @@ import 'package:obwod/modules/protocols/ui/instructions_screen.dart';
 import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/series_dialog.dart';
 import 'package:obwod/modules/protocols/ui/surveys.dart';
+import 'package:obwod/modules/protocols/ui/files_section.dart';
+import 'package:obwod/modules/protocols/data/defaults.dart';
 import 'package:obwod/core/util/pdf_job.dart';
 import 'package:obwod/core/ui/progress_dialog.dart';
 
@@ -89,7 +91,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
           ? TextInputType.datetime
           : null,
       // nazwiska i adres od wielkich liter
-      textCapitalization: ['Kto', 'Adres', 'Sprawd'].any(label.startsWith)
+      textCapitalization: label.startsWith('Adres')
           ? TextCapitalization.words
           : label.startsWith('Numer')
           ? TextCapitalization.characters
@@ -108,9 +110,33 @@ class _ProtocolEditorState extends State<ProtocolEditor>
   Widget extra(String label, String key) =>
       field(label, p.text(key), (v) => p.extra[key] = v, lines: 4);
 
-  /// Termin „ważne do”: dd.mm.rrrr.
-  Widget until(String label, String key) =>
-      field('$label (dd.mm.rrrr)', p.text(key), (v) => p.extra[key] = v);
+  /// Kto i czym mierzył w tym protokole.
+  String who() {
+    final lines = [
+      if (p.inspector.isNotEmpty) 'Mierzył: ${p.inspector}',
+      if (p.supervisor.isNotEmpty) 'Sprawdził: ${p.supervisor}',
+      if (p.meter.isNotEmpty || p.text('meterSerial').isNotEmpty)
+        [p.meter, p.text('meterSerial')].where((s) => s.isNotEmpty).join(', '),
+    ];
+    return lines.isEmpty
+        ? 'Uzupełnij w „Danych do protokołów”'
+        : lines.join('\n');
+  }
+
+  /// Stałe dane ustawia się w jednym miejscu; do istniejącego protokołu
+  /// przepisują się dopiero po potwierdzeniu.
+  Future<void> protocolData() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => ProtocolDataScreen(widget.app)),
+    );
+    if (!mounted || !differsFromData(widget.app, p)) return;
+    if (await confirm(context, 'Przepisać te dane do tego protokołu?') &&
+        mounted) {
+      change(() => applyProtocolData(widget.app, p));
+    }
+    if (mounted) setState(() {});
+  }
 
   /// Odświeża pola po wstawieniu gotowego tekstu.
   int textPicked = 0;
@@ -507,15 +533,16 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         field('Numer protokołu', p.number, (v) => p.number = v),
         field('Nazwa', p.title, (v) => p.title = v),
         field('Adres obiektu', p.place, (v) => p.place = v),
-        field('Kto mierzył', p.inspector, (v) => p.inspector = v),
-        extra('Numery uprawnień wykonującego', 'inspectorCert'),
-        until('Uprawnienia wykonującego ważne do', 'inspectorValid'),
-        field('Kto sprawdził (dozór)', p.supervisor, (v) => p.supervisor = v),
-        extra('Numery uprawnień sprawdzającego', 'supervisorCert'),
-        until('Uprawnienia sprawdzającego ważne do', 'supervisorValid'),
-        field('Przyrząd (producent i model)', p.meter, (v) => p.meter = v),
-        extra('Numer seryjny przyrządu', 'meterSerial'),
-        until('Następne wzorcowanie przyrządu', 'meterCalibration'),
+        const SizedBox(height: 10),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.badge_outlined),
+            title: const Text('Wykonawcy, przyrząd i normy'),
+            subtitle: Text(who()),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: protocolData,
+          ),
+        ),
         field(
           'Pogoda',
           p.conditions,
@@ -581,12 +608,6 @@ class _ProtocolEditorState extends State<ProtocolEditor>
           'Nie odłączano urządzeń wrażliwych.',
         ]),
         extra('Niezgodności z normami', 'deviations'),
-        field(
-          'Akty prawne i normy (po jednej w wierszu)',
-          p.norms,
-          (v) => p.norms = v,
-          lines: 12,
-        ),
         const SizedBox(height: 10),
         Wrap(
           spacing: 6,
@@ -610,18 +631,6 @@ class _ProtocolEditorState extends State<ProtocolEditor>
                 label: Text(k),
                 selected: p.installation == k,
                 onSelected: (_) => change(() => p.installation = k),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 6,
-          children: [
-            for (final n in networks)
-              ChoiceChip(
-                label: Text(n),
-                selected: p.network == n,
-                onSelected: (_) => change(() => p.network = n),
               ),
           ],
         ),

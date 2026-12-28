@@ -7,6 +7,7 @@ import 'package:obwod/core/ui/theme.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/protocols/data/protocol_files.dart';
+import 'package:obwod/modules/protocols/data/defaults.dart';
 
 const _images = XTypeGroup(
   label: 'Zdjęcia',
@@ -14,7 +15,7 @@ const _images = XTypeGroup(
   mimeTypes: ['image/jpeg', 'image/png'],
 );
 
-/// Osoby na protokole, logo i załączniki.
+/// Osoby na protokole, przyrząd, normy, logo i załączniki.
 class ProtocolDataScreen extends StatefulWidget {
   const ProtocolDataScreen(this.app, {super.key});
   final AppData app;
@@ -24,6 +25,12 @@ class ProtocolDataScreen extends StatefulWidget {
 
 class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
   late final files = ProtocolFiles(widget.app.directory);
+
+  @override
+  void initState() {
+    super.initState();
+    seedProtocolData(widget.app);
+  }
 
   Future<void> run(Future<void> Function() action) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -60,6 +67,22 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
       ),
     ),
   );
+
+  Widget meter() => card('Przyrząd pomiarowy', [
+    setting('proto.meter', 'Producent i model'),
+    setting('proto.meterSerial', 'Numer seryjny'),
+    setting('proto.meterCalibration', 'Następne wzorcowanie (dd.mm.rrrr)'),
+  ]);
+
+  Widget norms() => card('Akty prawne i normy', [
+    TextFormField(
+      initialValue: widget.app.settings.get('proto.norms'),
+      minLines: 4,
+      maxLines: 14,
+      decoration: const InputDecoration(labelText: 'Po jednej w wierszu'),
+      onChanged: (v) => widget.app.settings.set('proto.norms', v.trim()),
+    ),
+  ]);
 
   Widget setting(String key, String label) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
@@ -169,10 +192,12 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
     final people = [
       person('Wykonujący pomiary (E)', 'inspector', 'E'),
       person('Sprawdzający (D)', 'supervisor', 'D'),
+      meter(),
+      norms(),
       Padding(
         padding: const EdgeInsets.all(4),
         child: Text(
-          'Osoby wpisują się do nowych protokołów. Te dane i pliki zostają na '
+          'Te dane wpisują się do nowych protokołów. Razem z plikami zostają na '
           'tym urządzeniu: nie są synchronizowane ani dołączane do kopii '
           'bazy.',
           style: TextStyle(color: Palette.of(context).muted),

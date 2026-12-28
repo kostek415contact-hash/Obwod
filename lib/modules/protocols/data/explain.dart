@@ -7,7 +7,7 @@ List<String> explain(Protocol p, Circuit c) {
   final time = c.rcdTime, trip = c.rcdTrip;
   return [
     if (a.loop == Verdict.fail)
-      'Zs ${n(c.zs)} Ω > Za ${n(a.zsMax)} Ω ${p.network == 'TT' && c.hasRcd ? '(Za = 50 V / IΔn)' : '(Za = U0 / Ia = ${n(p.u0)} V / ${n(c.tripCurrent)} A${p.strict ? ', z poprawką 2/3' : ''})'}',
+      'Zs ${n(c.zs)} Ω > Za ${n(a.zsMax)} Ω ${p.networkOf(c) == 'TT' && c.hasRcd ? '(Za = 50 V / IΔn)' : '(Za = U0 / Ia = ${n(p.u0)} V / ${n(c.tripCurrent)} A${p.strict ? ', z poprawką 2/3' : ''})'}',
     if (a.insulation == Verdict.fail)
       'Izolacja poniżej ${n(minInsulation(c))} MΩ',
     if (c.testsRcd) ...[

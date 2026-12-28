@@ -10,6 +10,8 @@ import 'package:obwod/modules/clients/ui/contact.dart';
 import 'package:obwod/modules/protocols/ui/files_section.dart';
 import 'package:obwod/modules/protocols/ui/protocol_editor.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/data/defaults.dart';
+export 'package:obwod/modules/protocols/data/defaults.dart' show blankProtocol;
 import 'package:obwod/modules/protocols/data/reminders.dart';
 
 Color verdictColor(Verdict v) => switch (v) {
@@ -23,42 +25,6 @@ IconData verdictIcon(Verdict v) => switch (v) {
   Verdict.fail => Icons.cancel,
   Verdict.incomplete => Icons.help,
 };
-
-/// Wykonawca i miernik przechodzą z ostatniego protokołu.
-Protocol blankProtocol(AppData app) {
-  final last = app.protocols.all().firstOrNull;
-  final d = DateTime.now();
-  final thisYear = app.protocols.all().where(
-    (p) => DateTime.fromMillisecondsSinceEpoch(p.createdAt).year == d.year,
-  );
-  // osoby z „Dane do protokołów”, a gdy puste, z ostatniego protokołu
-  String person(String key, String? previous) {
-    final set = app.settings.get('proto.$key');
-    return set.isEmpty ? previous ?? '' : set;
-  }
-
-  return Protocol(
-    extra: {
-      for (final k in [
-        'inspectorCert',
-        'supervisorCert',
-        'inspectorValid',
-        'supervisorValid',
-      ])
-        k: person(k, last?.text(k)),
-      'meterCalibration': last?.text('meterCalibration') ?? '',
-      'meterSerial': last?.text('meterSerial') ?? '',
-    },
-    number:
-        '${thisYear.length + 1}/${d.month.toString().padLeft(2, '0')}/${d.year}',
-    supervisor: person('supervisor', last?.supervisor),
-    norms: last == null || last.norms == previousDefaultNorms
-        ? defaultNorms
-        : last.norms,
-    inspector: person('inspector', last?.inspector),
-    meter: last?.meter ?? 'Sonel MPI-520',
-  );
-}
 
 class ProtocolsScreen extends StatefulWidget {
   const ProtocolsScreen(this.app, {super.key});

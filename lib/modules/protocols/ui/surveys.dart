@@ -247,18 +247,7 @@ class _SurveyScreenState extends State<SurveyScreen> {
 
   List<Widget> form() => [
     if (s.id == 'supply') ...[
-      const Text('Układ sieci'),
-      Wrap(
-        spacing: 6,
-        children: [
-          for (final n in networks)
-            ChoiceChip(
-              label: Text(n),
-              selected: p.network == n,
-              onSelected: (_) => change(() => p.network = n),
-            ),
-        ],
-      ),
+      Text('Układ sieci z pomiarów: ${p.usedNetworks.join(', ')}'),
       const SizedBox(height: 12),
     ],
     for (final f in s.fields) ...[

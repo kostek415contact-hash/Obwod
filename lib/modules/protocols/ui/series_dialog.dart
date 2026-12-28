@@ -11,6 +11,10 @@ Future<List<Circuit>?> askSeries(
   String floor = '',
   String room = '',
 }) async {
+  // domyślnie układ ostatniego punktu w tym miejscu
+  final last =
+      p.circuits.where((c) => c.floor == floor && c.room == room).lastOrNull ??
+      p.circuits.lastOrNull;
   final v = await askFields(
     context,
     'Seria punktów',
@@ -26,12 +30,14 @@ Future<List<Circuit>?> askSeries(
       'Ilość RCD do zbadania': '1',
       'Ilość obwodów (pomiary izolacji)': '1',
       'Obwód': '1-fazowy',
+      'Układ sieci': last == null ? p.network : p.networkOf(last),
     },
     choices: {
       4: ['B', 'C', 'D'],
       6: ['brak', '10 mA', '30 mA', '100 mA', '300 mA'],
       7: ['AC', 'A', 'F', 'B', 'B+'],
       10: ['1-fazowy', '3-fazowy'],
+      11: networks,
     },
     picks: {
       0: ['2', '4', '6', '8', '10'],
@@ -75,6 +81,7 @@ Future<List<Circuit>?> askSeries(
     rcdMa: int.tryParse(v[6].split(' ').first),
     rcdType: v[7],
     phases: v[10].startsWith('3') ? 3 : 1,
+    network: v[11],
   );
   final count = int.parse(v[0]);
   final rcds = base.hasRcd ? int.parse(v[8]) : 0;

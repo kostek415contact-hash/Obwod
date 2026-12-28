@@ -7,12 +7,9 @@ import 'package:obwod/modules/protocols/pdf/context.dart';
 /// wyniki
 List<pw.Widget> resultsSection(PdfContext x) {
   final protocol = x.protocol;
-  final all = x.all;
   final rcds = x.rcds;
   final insulated = x.insulated;
   final continuity = x.continuity;
-  final net = x.net;
-  final loopTitle = x.loopTitle;
   final rcdTitle = x.rcdTitle;
   final isoTitle = x.isoTitle;
   final peTitle = x.peTitle;
@@ -21,51 +18,57 @@ List<pw.Widget> resultsSection(PdfContext x) {
   final grid = x.grid;
   final byRoom = x.byRoom;
   const nameWidths = PdfContext.nameWidths;
+  // w TN-C przewód N i PE to zawsze jeden PEN
+  bool hasPen(PdfRow r) => r.c.pen || protocol.networkOf(r.c) == 'TN-C';
   return [
     mark('wyniki'),
     bar('Wyniki pomiarowe', size: 13),
-    mark(loopTitle),
-    bar(loopTitle, size: 9),
-    pw.Text(
-      'Un = ${formatNumber(protocol.u0, 0)} V, UL = 50 V, ta = ${net == 'TT' ? 200 : 400} ms'
-      '${protocol.strict ? ', poprawka 2/3' : ''}',
-      style: small,
-    ),
-    ...byRoom(
-      all,
-      (rows) => grid(
-        [
-          'Lp.',
-          'Symbol',
-          'Badany punkt',
-          'Wyłącznik',
-          'Typ',
-          'In [A]',
-          'Ia [A]',
-          net == 'TT' ? 'Rs [Ω]' : 'Zs [Ω]',
-          net == 'TT' ? 'Ra [Ω]' : 'Za [Ω]',
-          'Ik [A]',
-          'Ocena',
-        ],
-        [
-          for (final r in rows)
-            [
-              r.lp,
-              r.c.symbol,
-              [r.c.name, r.c.note].where((s) => s.isNotEmpty).join('\n'),
-              r.c.breaker,
-              r.c.type,
-              formatNumber(r.c.amps),
-              formatNumber(r.c.tripCurrent),
-              formatNumber(r.c.zs),
-              formatNumber(r.a.zsMax),
-              formatNumber(r.c.shortCurrent(protocol.u0), 0),
-              rating(r.a.loop),
-            ],
-        ],
-        widths: nameWidths,
+    for (final net in x.nets) ...[
+      if (net != x.nets.first) pw.SizedBox(height: 12),
+      pw.NewPage(freeSpace: 100),
+      mark(x.loopTitle(net)),
+      bar(x.loopTitle(net), size: 9),
+      pw.Text(
+        'Un = ${formatNumber(protocol.u0, 0)} V, UL = 50 V, ta = ${net == 'TT' ? 200 : 400} ms'
+        '${protocol.strict ? ', poprawka 2/3' : ''}',
+        style: small,
       ),
-    ),
+      ...byRoom(
+        x.on(net),
+        (rows) => grid(
+          [
+            'Lp.',
+            'Symbol',
+            'Badany punkt',
+            'Wyłącznik',
+            'Typ',
+            'In [A]',
+            'Ia [A]',
+            net == 'TT' ? 'Rs [Ω]' : 'Zs [Ω]',
+            net == 'TT' ? 'Ra [Ω]' : 'Za [Ω]',
+            'Ik [A]',
+            'Ocena',
+          ],
+          [
+            for (final r in rows)
+              [
+                r.lp,
+                r.c.symbol,
+                [r.c.name, r.c.note].where((s) => s.isNotEmpty).join('\n'),
+                r.c.breaker,
+                r.c.type,
+                formatNumber(r.c.amps),
+                formatNumber(r.c.tripCurrent),
+                formatNumber(r.c.zs),
+                formatNumber(r.a.zsMax),
+                formatNumber(r.c.shortCurrent(protocol.u0), 0),
+                rating(r.a.loop),
+              ],
+          ],
+          widths: nameWidths,
+        ),
+      ),
+    ],
     if (rcds.isNotEmpty) ...[
       pw.NewPage(freeSpace: 100),
       pw.SizedBox(height: 12),
@@ -113,12 +116,12 @@ List<pw.Widget> resultsSection(PdfContext x) {
     bar(isoTitle, size: 9),
     // obwody z PEN mają inne pary żył, więc osobną tabelę
     for (final (phases, pen) in [(1, false), (1, true), (3, false), (3, true)])
-      if (insulated.any((r) => r.c.phases == phases && r.c.pen == pen))
+      if (insulated.any((r) => r.c.phases == phases && hasPen(r) == pen))
         ...() {
           final group = insulated
-              .where((r) => r.c.phases == phases && r.c.pen == pen)
+              .where((r) => r.c.phases == phases && hasPen(r) == pen)
               .toList();
-          final pairs = isolationPairs(phases, net, pen: pen);
+          final pairs = isolationPairs(phases, 'TN-S', pen: pen);
           // pojedyncza wartość z protokołów sprzed wersji 0.6
           final single = group.any((r) => r.c.iso.isEmpty && r.c.riso != null);
           return byRoom(

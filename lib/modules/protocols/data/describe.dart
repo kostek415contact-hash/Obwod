@@ -463,6 +463,7 @@ List<Circuit> buildPoints(List<PointGroup> groups, Protocol p) {
         phases: g.phases,
         rcdMa: g.rcdMa,
         rcdType: g.rcdType,
+        network: used.lastOrNull?.network ?? '',
       )..isoShared = n > 0;
       if (c.hasRcd) c.rcdShared = !tested.add(g.rcd);
       out.add(c);

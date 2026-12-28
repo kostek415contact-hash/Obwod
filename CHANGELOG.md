@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.36.1
+
+- układ sieci ustawia się przy pomiarze: w punkcie, w serii albo dla pomieszczenia i piętra (przycisk „Układ” w pomiarach); jeden protokół może mieć kilka układów, a PDF ma dla każdego osobną tabelę
+- wykonawcy, uprawnienia, przyrząd i normy są w „Danych do protokołów”; w protokole jest tylko ich karta
+- przed otwarciem protokołu na drugim urządzeniu zaktualizuj aplikację
+
 ## 0.36.0
 
 - protokół → nowa zakładka „Badania” z przyciskiem „Dodaj badanie”: oględziny instalacji i odgromówki, ocena stanu technicznego, charakterystyka zasilania, metryka piorunochronu

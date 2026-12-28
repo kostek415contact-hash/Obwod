@@ -121,7 +121,7 @@ class CircuitTable extends StatelessWidget {
     final pairs = <String>{
       for (final g in groups)
         for (final c in g.circuits)
-          ...isolationPairs(c.phases, p.network, pen: c.pen),
+          ...isolationPairs(c.phases, p.networkOf(c), pen: c.pen),
     };
     return [
       (
@@ -262,7 +262,7 @@ class CircuitTable extends StatelessWidget {
                   !c.isoShared &&
                       isolationPairs(
                         c.phases,
-                        p.network,
+                        p.networkOf(c),
                         pen: c.pen,
                       ).contains(pair)
                   ? _input(

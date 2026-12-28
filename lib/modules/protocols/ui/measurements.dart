@@ -109,6 +109,36 @@ class _MeasurementsState extends State<Measurements> {
     ],
   );
 
+  /// Układ sieci dla widocznych punktów: cały protokół, piętro albo
+  /// pomieszczenie wybrane w drzewie.
+  Widget networkButton() {
+    final p = widget.p;
+    final shown = [
+      for (final c in p.circuits)
+        if ((floor == null || c.floor == floor) &&
+            (room == null || c.room == room))
+          c,
+    ];
+    final used = {for (final c in shown) p.networkOf(c)};
+    final label = used.length > 1 ? 'mieszany' : used.firstOrNull ?? p.network;
+    return PopupMenuButton<String>(
+      tooltip: 'Układ sieci dla widocznych punktów',
+      onSelected: (n) => widget.change(() {
+        if (floor == null) p.network = n;
+        for (final c in shown) {
+          c.network = n;
+        }
+      }),
+      itemBuilder: (_) => [
+        for (final n in networks) PopupMenuItem(value: n, child: Text(n)),
+      ],
+      child: Chip(
+        avatar: const Icon(Icons.hub_outlined, size: 18),
+        label: Text('Układ: $label'),
+      ),
+    );
+  }
+
   Widget toolbar({required bool wide}) {
     final c = wide ? current : null;
     return Padding(
@@ -135,6 +165,7 @@ class _MeasurementsState extends State<Measurements> {
             icon: const Icon(Icons.playlist_add),
             label: const Text('Seria'),
           ),
+          networkButton(),
           OutlinedButton.icon(
             onPressed: widget.onDescribe,
             icon: const Icon(Icons.edit_note),
@@ -177,7 +208,7 @@ class _MeasurementsState extends State<Measurements> {
             if (floor?.isNotEmpty ?? false) floor!,
             if (room?.isNotEmpty ?? false) room!,
           ].join(' › ') +
-          '   ·   układ ${widget.p.network}   ·   ocena: ${widget.p.verdict.label}',
+          '   ·   układ ${widget.p.usedNetworks.join(', ')}   ·   ocena: ${widget.p.verdict.label}',
       style: Theme.of(context).textTheme.bodySmall,
     ),
   );

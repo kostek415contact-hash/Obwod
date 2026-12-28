@@ -132,13 +132,13 @@ List<pw.Widget> statisticsSection(PdfContext x) {
   final all = x.all;
   final rcds = x.rcds;
   final rooms = x.rooms;
-  final loopTitle = x.loopTitle;
   final rcdTitle = x.rcdTitle;
   final isoTitle = x.isoTitle;
   final mark = x.mark;
   final bar = x.bar;
   final tests = <(String, List<Verdict>)>[
-    (loopTitle, [for (final r in all) r.a.loop]),
+    for (final n in x.nets)
+      (x.loopTitle(n), [for (final r in x.on(n)) r.a.loop]),
     if (rcds.isNotEmpty) (rcdTitle, [for (final r in rcds) r.a.rcd!]),
     (isoTitle, [for (final r in x.insulated) r.a.insulation!]),
   ];

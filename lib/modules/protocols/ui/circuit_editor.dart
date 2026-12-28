@@ -112,8 +112,10 @@ class _CircuitEditorState extends State<CircuitEditor> {
   /// Zapisuje i przechodzi o [step] punktów; 0 wraca do listy.
   void save(int step) => Navigator.pop(context, (c, step));
 
+  String get network => widget.protocol.networkOf(c);
+
   Widget insulation() {
-    final pairs = isolationPairs(c.phases, widget.protocol.network, pen: c.pen);
+    final pairs = isolationPairs(c.phases, network, pen: c.pen);
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Column(
@@ -325,6 +327,12 @@ class _CircuitEditorState extends State<CircuitEditor> {
                     })
                   else
                     number('Prąd wyłączający Ia [A]', c.ia, (v) => c.ia = v),
+                  chips(
+                    'Układ sieci',
+                    {for (final n in networks) n: n},
+                    network,
+                    (v) => c.network = v,
+                  ),
                   number('Pętla zwarcia Zs [Ω]', c.zs, (v) => c.zs = v),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -342,7 +350,7 @@ class _CircuitEditorState extends State<CircuitEditor> {
                     c.testVoltage,
                     (v) => c.testVoltage = v,
                   ),
-                  if (widget.protocol.network != 'TN-C')
+                  if (network != 'TN-C')
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Bez osobnego PE (przewód PEN)'),

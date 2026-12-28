@@ -1,0 +1,105 @@
+import 'package:obwod/core/app.dart';
+import 'package:obwod/modules/protocols/data/protocols.dart';
+
+/// Stałe dane z ekranu „Dane do protokołów”: klucz ustawienia to „proto.<klucz>”.
+/// Pusta wartość w ustawieniach oznacza „jak w ostatnim protokole”, dopóki
+/// ekran nie został raz otwarty.
+const _keys = [
+  'inspector',
+  'inspectorCert',
+  'inspectorValid',
+  'supervisor',
+  'supervisorCert',
+  'supervisorValid',
+  'meter',
+  'meterSerial',
+  'meterCalibration',
+  'norms',
+];
+
+String _valueOf(Protocol p, String key) => switch (key) {
+  'inspector' => p.inspector,
+  'supervisor' => p.supervisor,
+  'meter' => p.meter,
+  'norms' => p.norms,
+  _ => p.text(key),
+};
+
+/// Przy pierwszym otwarciu ekranu przenosi tam dane z ostatniego protokołu.
+void seedProtocolData(AppData app) {
+  if (app.settings.get('proto.seeded') == '1') return;
+  final last = app.protocols.all().firstOrNull;
+  final from = last ?? Protocol(meter: 'Sonel MPI-520');
+  for (final key in _keys) {
+    if (app.settings.get('proto.$key').isEmpty) {
+      app.settings.set('proto.$key', _valueOf(from, key));
+    }
+  }
+  app.settings.set('proto.seeded', '1');
+}
+
+String _data(AppData app, String key) {
+  final set = app.settings.get('proto.$key');
+  // wykaz norm nie może zostać pusty przez przypadek
+  return key == 'norms' && set.isEmpty ? defaultNorms : set;
+}
+
+/// Puste pole w ustawieniach nie kasuje tego, co jest w protokole.
+bool differsFromData(AppData app, Protocol p) => _keys.any(
+  (k) => _data(app, k).isNotEmpty && _data(app, k) != _valueOf(p, k),
+);
+
+void applyProtocolData(AppData app, Protocol p) {
+  for (final key in _keys) {
+    final v = _data(app, key);
+    if (v.isEmpty) continue;
+    switch (key) {
+      case 'inspector':
+        p.inspector = v;
+      case 'supervisor':
+        p.supervisor = v;
+      case 'meter':
+        p.meter = v;
+      case 'norms':
+        p.norms = v;
+      default:
+        p.extra[key] = v;
+    }
+  }
+}
+
+/// Nowy protokół z numerem i stałymi danymi.
+Protocol blankProtocol(AppData app) {
+  final last = app.protocols.all().firstOrNull;
+  final d = DateTime.now();
+  final thisYear = app.protocols.all().where(
+    (p) => DateTime.fromMillisecondsSinceEpoch(p.createdAt).year == d.year,
+  );
+  final p = Protocol(
+    number:
+        '${thisYear.length + 1}/${d.month.toString().padLeft(2, '0')}/${d.year}',
+    meter: 'Sonel MPI-520',
+  );
+  final seeded = app.settings.get('proto.seeded') == '1';
+  for (final key in _keys) {
+    var v = app.settings.get('proto.$key');
+    if (v.isEmpty && !seeded && last != null) {
+      v = _valueOf(last, key);
+      if (key == 'norms' && v == previousDefaultNorms) v = '';
+    }
+    if (v.isEmpty) continue;
+    switch (key) {
+      case 'inspector':
+        p.inspector = v;
+      case 'supervisor':
+        p.supervisor = v;
+      case 'meter':
+        p.meter = v;
+      case 'norms':
+        p.norms = v;
+      default:
+        p.extra[key] = v;
+    }
+  }
+  return p;
+}

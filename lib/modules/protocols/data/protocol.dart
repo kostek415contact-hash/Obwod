@@ -131,8 +131,22 @@ class Protocol {
     for (final g in groupCircuits(circuits)) ...g.circuits,
   ];
 
+  String networkOf(Circuit c) => c.network.isEmpty ? network : c.network;
+
+  /// Układy występujące w punktach, w stałej kolejności.
+  List<String> get usedNetworks {
+    final used = {for (final c in circuits) networkOf(c)};
+    return used.isEmpty
+        ? [network]
+        : [
+            for (final n in networks)
+              if (used.contains(n)) n,
+            ...used.difference(networks.toSet()),
+          ];
+  }
+
   Assessment assessCircuit(Circuit c) =>
-      assess(c, network: network, u0: u0, strict: strict);
+      assess(c, network: networkOf(c), u0: u0, strict: strict);
 
   Verdict get verdict {
     final result = combine([

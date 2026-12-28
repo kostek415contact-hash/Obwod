@@ -75,7 +75,7 @@ class _QuickEntryState extends State<QuickEntry> {
         if (parseInsulation(text) == null) return null;
         for (final pair in isolationPairs(
           c.phases,
-          widget.p.network,
+          widget.p.networkOf(c),
           pen: c.pen,
         )) {
           c.iso[pair] = text;
