@@ -73,6 +73,33 @@ class _CircuitEditorState extends State<CircuitEditor> {
     ),
   );
 
+  /// Dymek po dotknięciu znaku zapytania.
+  Widget hint(String text) => Tooltip(
+    message: text,
+    triggerMode: TooltipTriggerMode.tap,
+    showDuration: const Duration(seconds: 8),
+    margin: const EdgeInsets.symmetric(horizontal: 16),
+    padding: const EdgeInsets.all(10),
+    child: const Padding(
+      padding: EdgeInsets.all(10),
+      child: Icon(Icons.help_outline, size: 20),
+    ),
+  );
+
+  static const hints = {
+    'In [A]': 'Prąd znamionowy z obudowy zabezpieczenia, np. 16 dla B16.',
+    'Prąd wyłączający Ia [A]':
+        'Prąd, przy którym zabezpieczenie wyłącza w wymaganym czasie. '
+        'Z charakterystyki producenta.',
+    'Pętla zwarcia Zs [Ω]':
+        'Odczyt impedancji pętli L-PE w punkcie. Ocena liczy się sama.',
+    'Ciągłość PE [Ω]': 'Rezystancja przewodu ochronnego z miernika.',
+    'Czas zadziałania przy IΔn [ms]':
+        'Czas z próby prądem równym prądowi znamionowemu RCD.',
+    'Prąd zadziałania [mA]': 'Prąd, przy którym wyłącznik zadziałał.',
+    'Napięcie dotykowe [V]': 'Odczyt UB z miernika.',
+  };
+
   Widget number(String label, double? value, ValueChanged<double?> set) =>
       Padding(
         padding: const EdgeInsets.only(top: 10),
@@ -90,6 +117,7 @@ class _CircuitEditorState extends State<CircuitEditor> {
           decoration: InputDecoration(
             labelText: label,
             border: const OutlineInputBorder(),
+            suffixIcon: hints[label] == null ? null : hint(hints[label]!),
           ),
           onChanged: (v) => setState(() => set(parseNumber(v))),
         ),
@@ -223,7 +251,16 @@ class _CircuitEditorState extends State<CircuitEditor> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Izolacja [MΩ], np. 500 lub >999'),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Flexible(child: Text('Izolacja [MΩ], np. 500 lub >999')),
+              hint(
+                'Jeden pomiar na obwód, przy odłączonym zasilaniu. Wpisz tak, '
+                'jak pokazuje miernik.',
+              ),
+            ],
+          ),
           Wrap(
             spacing: 8,
             children: [

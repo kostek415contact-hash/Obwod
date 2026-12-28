@@ -228,7 +228,11 @@ class _QuickEntryState extends State<QuickEntry> {
             TextButton(
               onPressed: () {
                 if (typedPoint() case final c?) {
-                  keepReading(widget.p, c);
+                  keepReading(widget.p, c, switch (test) {
+                    Test.rcd => Reading.rcd,
+                    Test.insulation => Reading.insulation,
+                    _ => Reading.loop,
+                  });
                   enter();
                 }
               },
@@ -275,9 +279,21 @@ class _QuickEntryState extends State<QuickEntry> {
       final why = preview == null ? <String>[] : explain(widget.p, preview);
       final limit = widget.p.assessCircuit(c).zsMax;
       final was = previousPoint(widget.p, c, older);
-      final odd = test == Test.loop && preview != null
-          ? unusualZs(widget.p, preview, previous: was?.zs)
-          : null;
+      final odd = switch (test) {
+        _ when preview == null => null,
+        Test.loop => unusualZs(widget.p, preview, previous: was?.zs),
+        Test.rcd => unusualRcd(
+          widget.p,
+          preview,
+          previous: previousPoint(widget.p, c, older, Reading.rcd),
+        ),
+        Test.insulation => unusualIso(
+          widget.p,
+          preview,
+          previous: previousPoint(widget.p, c, older, Reading.insulation),
+        ),
+        Test.continuity => null,
+      };
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

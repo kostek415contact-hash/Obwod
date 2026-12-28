@@ -331,16 +331,13 @@ class _MeasurementsState extends State<Measurements> {
     return null;
   }
 
-  /// Podpowiedź o nietypowym Zs: zaznaczony punkt albo pierwszy taki.
+  /// Podpowiedź o nietypowym wyniku: zaznaczony punkt albo pierwszy taki.
   Widget? odd(List<CircuitGroup> visible, Map<String, int> numbers) {
     final points = [?current, for (final g in visible) ...g.circuits];
     for (final c in points) {
-      final why = unusualZs(
-        widget.p,
-        c,
-        previous: previousPoint(widget.p, c, older)?.zs,
-      );
-      if (why == null) continue;
+      final found = unusualOf(widget.p, c, older).firstOrNull;
+      if (found == null) continue;
+      final (reading, why) = found;
       return Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
         child: Row(
@@ -353,7 +350,8 @@ class _MeasurementsState extends State<Measurements> {
               ),
             ),
             TextButton(
-              onPressed: () => widget.change(() => keepReading(widget.p, c)),
+              onPressed: () =>
+                  widget.change(() => keepReading(widget.p, c, reading)),
               child: const Text('Zostaw, zmierzyłem tak'),
             ),
           ],

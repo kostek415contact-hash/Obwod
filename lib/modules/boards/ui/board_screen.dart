@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:obwod/modules/protocols/ui/new_protocol.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import 'package:obwod/core/app.dart';
@@ -8,7 +9,6 @@ import 'package:obwod/core/util/files.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/clients/data/clients.dart';
 import 'package:obwod/modules/protocols/ui/protocol_editor.dart';
-import 'package:obwod/modules/protocols/ui/protocols_screen.dart';
 import 'package:obwod/modules/sync/data/presence.dart';
 import 'package:obwod/modules/boards/data/boards.dart';
 import 'package:obwod/modules/boards/ui/device_editor.dart';
@@ -124,11 +124,15 @@ class _BoardScreenState extends State<BoardScreen> {
   }
 
   Future<void> protocol() async {
-    final p = blankProtocol(widget.app)
-      ..clientId = board.clientId
-      ..place = widget.client.fullAddress;
-    p.circuits.addAll(board.circuits({}));
-    widget.app.protocols.save(p);
+    final p = await startProtocol(
+      context,
+      widget.app,
+      clientId: board.clientId,
+      place: widget.client.fullAddress,
+      board: board.circuits({}),
+      boardName: board.name,
+    );
+    if (p == null || !mounted) return;
     await Navigator.push(
       context,
       MaterialPageRoute<void>(builder: (_) => ProtocolEditor(widget.app, p)),

@@ -177,6 +177,12 @@ class _SurveyScreenState extends State<SurveyScreen> {
   /// Punkty z otwartym polem uwagi.
   final noted = <String>{};
 
+  /// Jedno pytanie na ekranie; pamiętane do zamknięcia programu.
+  static bool single = false;
+
+  /// Numer pytania; null: pierwsze nieocenione.
+  int? shown;
+
   void change(VoidCallback update) {
     widget.change(update);
     setState(() {});
@@ -314,6 +320,105 @@ class _SurveyScreenState extends State<SurveyScreen> {
     change(() => p.forms['${s.id}.own.${newId()}'] = v[0]);
   }
 
+  Widget question() {
+    final entries = surveyItems(p, s);
+    final first = entries.indexWhere((e) => p.forms['${s.id}.${e.$1}'] == null);
+    final at = shown ?? (first < 0 ? entries.length : first);
+    if (at >= entries.length) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            unrated(p, s) == 0
+                ? 'Wszystkie punkty ocenione.'
+                : 'Zostały pominięte punkty: ${unrated(p, s)}.',
+          ),
+          const SizedBox(height: 12),
+          if (unrated(p, s) > 0)
+            OutlinedButton(
+              onPressed: () => setState(() => shown = first),
+              child: const Text('Wróć do pominiętych'),
+            )
+          else
+            OutlinedButton(
+              onPressed: () => setState(() => shown = 0),
+              child: const Text('Przejrzyj od początku'),
+            ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Gotowe'),
+          ),
+        ],
+      );
+    }
+    final (id, text) = entries[at];
+    final key = '${s.id}.$id';
+    final rated = p.forms[key];
+    final scheme = Theme.of(context).colorScheme;
+    void rate(String r) => change(() {
+      p.forms[key] = r;
+      // przy niezgodności zostajemy, żeby dopisać uwagę
+      shown = r == 'NC' ? at : at + 1;
+    });
+    Widget answer(String r, String label, IconData icon, Color color) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(60),
+              backgroundColor: rated == r ? color.withValues(alpha: .25) : null,
+              side: BorderSide(color: color, width: rated == r ? 3 : 1),
+            ),
+            onPressed: () => rate(r),
+            icon: Icon(icon, color: color),
+            label: Text(label, style: const TextStyle(fontSize: 18)),
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LinearProgressIndicator(value: at / entries.length),
+        const SizedBox(height: 6),
+        Text('${at + 1} z ${entries.length}'),
+        const SizedBox(height: 16),
+        Text(text, style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 20),
+        answer('C', 'Zgodne', Icons.check, Colors.green),
+        answer('NC', 'Niezgodne', Icons.close, scheme.error),
+        answer('ND', 'Nie dotyczy', Icons.remove, scheme.outline),
+        if (rated == 'NC' || p.forms['$key.n'] != null || noted.contains(key))
+          KeyedSubtree(
+            key: ValueKey('note $key'),
+            child: input('$key.n', 'Uwaga', lines: 4),
+          )
+        else
+          TextButton.icon(
+            onPressed: () => setState(() {
+              noted.add(key);
+              shown = at;
+            }),
+            icon: const Icon(Icons.edit_note),
+            label: const Text('Dodaj uwagę'),
+          ),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            TextButton(
+              onPressed: at == 0 ? null : () => setState(() => shown = at - 1),
+              child: const Text('Wstecz'),
+            ),
+            TextButton(
+              onPressed: () => setState(() => shown = at + 1),
+              child: Text(rated == null ? 'Pomiń' : 'Dalej'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   List<Widget> checklist() => [
     Align(
       alignment: Alignment.centerLeft,
@@ -410,6 +515,17 @@ class _SurveyScreenState extends State<SurveyScreen> {
     child: Scaffold(
       appBar: AppBar(
         title: Text(s.title, maxLines: 2, style: const TextStyle(fontSize: 16)),
+        actions: [
+          if (s.isChecklist && !s.table)
+            IconButton(
+              tooltip: single ? 'Cała lista' : 'Po jednym pytaniu',
+              icon: Icon(single ? Icons.view_list : Icons.view_carousel),
+              onPressed: () => setState(() {
+                single = !single;
+                shown = null;
+              }),
+            ),
+        ],
       ),
       body: Align(
         alignment: Alignment.topCenter,
@@ -430,7 +546,7 @@ class _SurveyScreenState extends State<SurveyScreen> {
                       ...form(),
                     ]
                   : s.isChecklist
-                  ? checklist()
+                  ? (single ? [question()] : checklist())
                   : form(),
             ),
           ),

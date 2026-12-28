@@ -1,6 +1,9 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'package:obwod/core/ui/widgets.dart';
 
@@ -44,6 +47,51 @@ class _SketchScreenState extends State<SketchScreen> {
   SketchTool tool = SketchTool.pen;
   Color color = Colors.black;
   _Shape? drawing;
+
+  /// Zdjęcie pod rysunkiem, np. rozdzielnicy albo rzutu.
+  ui.Image? photo;
+
+  bool get empty => shapes.isEmpty && photo == null;
+
+  Future<void> background({bool camera = false}) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final file = camera
+          ? await ImagePicker().pickImage(source: ImageSource.camera)
+          : await openFile(
+              acceptedTypeGroups: const [
+                XTypeGroup(
+                  label: 'Zdjęcia',
+                  extensions: ['jpg', 'jpeg', 'png'],
+                  mimeTypes: ['image/jpeg', 'image/png'],
+                ),
+              ],
+            );
+      if (file == null) return;
+      // duże zdjęcie z telefonu nie musi być większe niż kartka
+      final codec = await ui.instantiateImageCodec(
+        await file.readAsBytes(),
+        targetWidth: sketchSize.width.round(),
+      );
+      final frame = await codec.getNextFrame();
+      codec.dispose();
+      if (!mounted) return;
+      setState(() {
+        photo?.dispose();
+        photo = frame.image;
+      });
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Nie udało się wczytać zdjęcia: $e')),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    photo?.dispose();
+    super.dispose();
+  }
 
   /// Numer punktu wybranego do postawienia; bez wyboru idzie kolejny.
   int? chosen;
@@ -106,7 +154,7 @@ class _SketchScreenState extends State<SketchScreen> {
 
   Future<void> save() async {
     final recorder = ui.PictureRecorder();
-    _Painter(shapes).paint(Canvas(recorder), sketchSize);
+    _Painter(shapes, photo).paint(Canvas(recorder), sketchSize);
     final picture = recorder.endRecording();
     final image = await picture.toImage(
       sketchSize.width.round(),
@@ -122,11 +170,14 @@ class _SketchScreenState extends State<SketchScreen> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: shapes.isEmpty,
+    canPop: empty,
     onPopInvokedWithResult: (popped, _) async {
       if (popped) return;
       if (await confirm(context, 'Porzucić rysunek?') && context.mounted) {
-        setState(shapes.clear);
+        setState(() {
+          shapes.clear();
+          photo = null;
+        });
         Navigator.pop(context);
       }
     },
@@ -134,6 +185,24 @@ class _SketchScreenState extends State<SketchScreen> {
       appBar: AppBar(
         title: const Text('Rysunek'),
         actions: [
+          PopupMenuButton<VoidCallback>(
+            tooltip: 'Zdjęcie w tle',
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+            onSelected: (action) => action(),
+            itemBuilder: (_) => [
+              if (Platform.isAndroid)
+                PopupMenuItem(
+                  value: () => background(camera: true),
+                  child: const Text('Aparat'),
+                ),
+              PopupMenuItem(value: background, child: const Text('Z pliku')),
+              if (photo != null)
+                PopupMenuItem(
+                  value: () => setState(() => photo = null),
+                  child: const Text('Usuń tło'),
+                ),
+            ],
+          ),
           IconButton(
             onPressed: shapes.isEmpty
                 ? null
@@ -142,7 +211,7 @@ class _SketchScreenState extends State<SketchScreen> {
             tooltip: 'Cofnij',
           ),
           TextButton(
-            onPressed: shapes.isEmpty ? null : save,
+            onPressed: empty ? null : save,
             child: const Text('Zapisz'),
           ),
         ],
@@ -213,7 +282,7 @@ class _SketchScreenState extends State<SketchScreen> {
                   onTapUp: (d) => write(d.localPosition),
                   child: CustomPaint(
                     size: sketchSize,
-                    painter: _Painter(shapes),
+                    painter: _Painter(shapes, photo),
                   ),
                 ),
               ),
@@ -226,12 +295,21 @@ class _SketchScreenState extends State<SketchScreen> {
 }
 
 class _Painter extends CustomPainter {
-  _Painter(this.shapes);
+  _Painter(this.shapes, this.photo);
   final List<_Shape> shapes;
+  final ui.Image? photo;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
+    if (photo case final image?) {
+      paintImage(
+        canvas: canvas,
+        rect: Offset.zero & size,
+        image: image,
+        fit: BoxFit.contain,
+      );
+    }
     for (final s in shapes) {
       final paint = Paint()
         ..color = s.color

@@ -15,6 +15,7 @@ import 'package:obwod/modules/photos/ui/photos_screen.dart';
 import 'package:obwod/modules/protocols/ui/protocol_editor.dart';
 import 'package:obwod/modules/protocols/ui/protocols_screen.dart';
 import 'package:obwod/modules/protocols/data/reminders.dart';
+import 'package:obwod/modules/protocols/ui/new_protocol.dart';
 import 'package:obwod/modules/quotes/ui/quote_editor.dart';
 import 'package:obwod/modules/quotes/data/quotes.dart';
 import 'package:obwod/modules/shopping/data/shopping.dart';
@@ -205,14 +206,15 @@ class _ClientScreenState extends State<ClientScreen> {
           OutlinedButton.icon(
             icon: const Icon(Icons.fact_check_outlined),
             label: const Text('Nowy protokół'),
-            onPressed: () => open(
-              ProtocolEditor(
+            onPressed: () async {
+              final p = await startProtocol(
+                context,
                 app,
-                blankProtocol(app)
-                  ..clientId = client.id
-                  ..place = client.fullAddress,
-              ),
-            ),
+                clientId: client.id,
+                place: client.fullAddress,
+              );
+              if (p != null && mounted) await open(ProtocolEditor(app, p));
+            },
           ),
         ],
       ),

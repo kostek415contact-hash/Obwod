@@ -10,10 +10,32 @@ import 'package:obwod/modules/protocols/ui/old_points.dart';
 
 /// Nowy protokół: pusty, z poprzedniego albo z własnego zestawu. Gdy nie ma z
 /// czego wybierać, od razu pusty. Null oznacza rezygnację.
-Future<Protocol?> startProtocol(BuildContext context, AppData app) async {
-  final older = app.protocols.all().any((p) => p.circuits.isNotEmpty);
-  if (!older && pointSets(app).isEmpty) return blankProtocol(app);
-  // wartość: '' pusty, null poprzedni, inaczej nazwa zestawu
+///
+/// Z karty klienta przychodzi [clientId] i adres [place], a z rozdzielnicy
+/// dodatkowo jej obwody [board].
+Future<Protocol?> startProtocol(
+  BuildContext context,
+  AppData app, {
+  String? clientId,
+  String place = '',
+  List<Circuit>? board,
+  String boardName = '',
+}) async {
+  final older = app.protocols.all().any(
+    (p) =>
+        p.circuits.isNotEmpty && (clientId == null || p.clientId == clientId),
+  );
+  Protocol fresh() => blankProtocol(app)
+    ..clientId = clientId
+    ..place = place;
+  final hasBoard = board != null && board.isNotEmpty;
+  Protocol fromBoard() => fresh()..circuits.addAll(board!);
+  if (!older && pointSets(app).isEmpty) {
+    final p = hasBoard ? fromBoard() : fresh();
+    app.protocols.save(p);
+    return p;
+  }
+  // wartość: '' pusty, null poprzedni, '/' rozdzielnica, inaczej nazwa zestawu
   final choice = await showModalBottomSheet<(String?,)>(
     context: context,
     showDragHandle: true,
@@ -26,6 +48,15 @@ Future<Protocol?> startProtocol(BuildContext context, AppData app) async {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (hasBoard)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.electrical_services),
+                  title: Text('Z rozdzielnicy „$boardName”'),
+                  subtitle: Text('Obwody: ${board.length}'),
+                  onTap: () => Navigator.pop(context, ('/',)),
+                ),
+              ),
             Card(
               child: ListTile(
                 leading: const Icon(Icons.note_add_outlined),
@@ -69,10 +100,14 @@ Future<Protocol?> startProtocol(BuildContext context, AppData app) async {
     ),
   );
   if (choice == null || !context.mounted) return null;
-  final p = blankProtocol(app);
+  final p = choice.$1 == '/' ? fromBoard() : fresh();
   final name = choice.$1;
-  if (name == '') return p;
-  if (name != null) {
+  if (name == '/') {
+    // obwody już są
+  } else if (name == '') {
+    app.protocols.save(p);
+    return p;
+  } else if (name != null) {
     final set = pointSets(app)[name];
     if (set == null) return null;
     p.circuits.addAll(
@@ -91,6 +126,12 @@ Future<Protocol?> startProtocol(BuildContext context, AppData app) async {
     final from = source;
     if (points == null || from == null) return null;
     continueFrom(p, from);
+    // wybrany klient i jego adres są ważniejsze niż ze starego protokołu
+    if (clientId != null) {
+      p
+        ..clientId = clientId
+        ..place = from.clientId == clientId ? from.place : place;
+    }
     p.circuits.addAll(points);
   }
   app.protocols.save(p);

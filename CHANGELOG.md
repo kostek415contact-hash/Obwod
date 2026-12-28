@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.53.0
+
+- Oględziny: tryb po jednym pytaniu na ekranie (ikona u góry listy).
+- Ostrzeżenie o nietypowym wyniku także dla RCD i izolacji.
+- Rysunek: zdjęcie jako tło (aparat albo plik).
+- Edycja punktu: podpowiedzi pod znakiem zapytania przy polach.
+- „Nowy protokół” z karty klienta i rozdzielnicy też daje wybór: pusty, z poprzedniego, z zestawu.
+
 ## 0.52.0
 
 - Własne zestawy punktów i mierniki synchronizują się między urządzeniami (pracownicy: po aktualizacji serwera).

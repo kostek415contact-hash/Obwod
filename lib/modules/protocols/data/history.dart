@@ -15,14 +15,19 @@ List<Protocol> earlier(Protocol p, Iterable<Protocol> all) => [
 
 /// Ten sam punkt z poprzedniego badania: to samo miejsce i nazwa. Tylko do
 /// podglądu, nigdy nie trafia do nowych wyników.
-Circuit? previousPoint(Protocol p, Circuit c, List<Protocol> older) {
+Circuit? previousPoint(
+  Protocol p,
+  Circuit c,
+  List<Protocol> older, [
+  Reading reading = Reading.loop,
+]) {
   if (c.name.isEmpty) return null;
   for (final o in older) {
     for (final was in o.circuits) {
       if (was.name == c.name &&
           was.level == c.level &&
           was.room == c.room &&
-          was.zs != null) {
+          _mark(was, reading) != null) {
         return was;
       }
     }
@@ -30,12 +35,102 @@ Circuit? previousPoint(Protocol p, Circuit c, List<Protocol> older) {
   return null;
 }
 
+/// Pomiary, dla których program podpowiada nietypowy wynik.
+enum Reading { loop, rcd, insulation }
+
+/// Odczyt jako tekst albo null, gdy nie zmierzono.
+String? _mark(Circuit c, Reading reading) => switch (reading) {
+  Reading.loop => c.zs == null ? null : formatNumber(c.zs, 3),
+  Reading.rcd =>
+    c.rcdTime == null
+        ? null
+        : '${formatNumber(c.rcdTime, 3)}/${formatNumber(c.rcdTrip, 3)}',
+  Reading.insulation =>
+    c.iso.isEmpty
+        ? null
+        : [for (final k in c.iso.keys.toList()..sort()) c.iso[k]].join('/'),
+};
+
 /// „Zostaw, zmierzyłem tak”: pamiętany jest potwierdzony odczyt, więc po jego
 /// zmianie ostrzeżenie może wrócić.
-String oddKey(Circuit c) => 'odd.${c.id}';
+String oddKey(Circuit c, [Reading reading = Reading.loop]) =>
+    reading == Reading.loop ? 'odd.${c.id}' : 'odd.${reading.name}.${c.id}';
 
-void keepReading(Protocol p, Circuit c) =>
-    p.forms[oddKey(c)] = formatNumber(c.zs, 3);
+void keepReading(Protocol p, Circuit c, [Reading reading = Reading.loop]) =>
+    p.forms[oddKey(c, reading)] = _mark(c, reading) ?? '';
+
+/// Najsłabsza para żył; null bez pomiaru.
+double? _weakest(Circuit c) {
+  final all = [for (final v in c.iso.values) ?parseInsulation(v)]..sort();
+  return all.firstOrNull;
+}
+
+/// Podpowiedź o nietypowym wyniku RCD. Progi nie wynikają z normy.
+String? unusualRcd(Protocol p, Circuit c, {Circuit? previous}) {
+  final t = c.rcdTime;
+  if (t == null || p.forms[oddKey(c, Reading.rcd)] == _mark(c, Reading.rcd)) {
+    return null;
+  }
+  if (t > 0 && t < 5) {
+    return 'Czas ${formatNumber(t)} ms jest bardzo krótki. Sprawdź, czy nie '
+        'zgubiło się zero.';
+  }
+  final was = previous?.rcdTime;
+  if (was != null && t > was * 2 && t - was > 20) {
+    return 'Poprzednio ${formatNumber(was)} ms, teraz ${formatNumber(t)} ms.';
+  }
+  final trip = c.rcdTrip, before = previous?.rcdTrip, rated = c.rcdMa;
+  if (trip != null &&
+      before != null &&
+      rated != null &&
+      (trip - before).abs() > rated * 0.3) {
+    return 'Prąd zadziałania był ${formatNumber(before)} mA, teraz '
+        '${formatNumber(trip)} mA.';
+  }
+  return null;
+}
+
+/// Podpowiedź o nietypowej izolacji: dużo mniej niż obok albo niż ostatnio.
+String? unusualIso(Protocol p, Circuit c, {Circuit? previous}) {
+  final r = _weakest(c);
+  if (r == null ||
+      r >= 100 ||
+      p.forms[oddKey(c, Reading.insulation)] == _mark(c, Reading.insulation)) {
+    return null;
+  }
+  final others = [
+    for (final o in p.circuits)
+      if (o.id != c.id) ?_weakest(o),
+  ]..sort();
+  if (others.length >= 2 && r * 10 <= others[others.length ~/ 2]) {
+    return '${formatNumber(r)} MΩ, a w innych obwodach zwykle '
+        '${formatNumber(others[others.length ~/ 2])} MΩ. Sprawdź odbiorniki '
+        'i zaciski.';
+  }
+  final was = previous == null ? null : _weakest(previous);
+  if (was != null && r * 10 <= was) {
+    return 'Poprzednio ${formatNumber(was)} MΩ, teraz ${formatNumber(r)} MΩ.';
+  }
+  return null;
+}
+
+/// Wszystkie podpowiedzi dla punktu, każda ze swoim rodzajem pomiaru.
+Iterable<(Reading, String)> unusualOf(
+  Protocol p,
+  Circuit c,
+  List<Protocol> older,
+) sync* {
+  Circuit? was(Reading r) => previousPoint(p, c, older, r);
+  if (unusualZs(p, c, previous: was(Reading.loop)?.zs) case final why?) {
+    yield (Reading.loop, why);
+  }
+  if (unusualRcd(p, c, previous: was(Reading.rcd)) case final why?) {
+    yield (Reading.rcd, why);
+  }
+  if (unusualIso(p, c, previous: was(Reading.insulation)) case final why?) {
+    yield (Reading.insulation, why);
+  }
+}
 
 /// Uwaga o nietypowym Zs albo null. To podpowiedź do sprawdzenia odczytu: nie
 /// zmienia oceny i nie wynika z normy.
