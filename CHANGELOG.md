@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.54.1
+
+- Pomiary na komputerze: arkusz na całą szerokość, z paskami badań (pętla, RCD, izolacja, PE), jednym paskiem przycisków i licznikiem punktów pod spodem.
+
 ## 0.54.0
 
 - Serwer synchronizacji na komputerze (Linux i Windows): Konto → „Serwer na tym komputerze”. Działa, gdy program jest otwarty. Serwer na Proxmoksie działa jak dotąd.

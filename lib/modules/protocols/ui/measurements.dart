@@ -42,8 +42,8 @@ class Measurements extends StatefulWidget {
   final void Function(Circuit) onEdit, onDuplicate, onRemove;
   final void Function(String floor, String room) onSeries, onAdd;
 
-  /// Przyciski wczytywania z rozdzielnicy i miernika.
-  final List<Widget> imports;
+  /// Wczytywanie punktów: ze starego protokołu, rozdzielnicy i miernika.
+  final List<(IconData, String, VoidCallback)> imports;
 
   @override
   State<Measurements> createState() => _MeasurementsState();
@@ -221,6 +221,133 @@ class _MeasurementsState extends State<Measurements> {
     ],
   );
 
+  Widget sheetSwitch() => Tooltip(
+    message:
+        'Wszystkie pomiary punktu w jednym wierszu. Wyłącz, żeby zobaczyć '
+        'drzewo i pełne kolumny jednego badania.',
+    child: FilterChip(
+      label: const Text('Arkusz'),
+      selected: sheet,
+      onSelected: (v) => setState(() => sheet = v),
+    ),
+  );
+
+  /// W arkuszu pasek ma jeden wiersz, a rzadsze działania są w menu.
+  Widget sheetToolbar() {
+    final c = current;
+    PopupMenuItem<VoidCallback> item(String label, VoidCallback? action) =>
+        PopupMenuItem(
+          value: action,
+          enabled: action != null,
+          child: Text(label),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          sheetSwitch(),
+          FilledButton.icon(
+            onPressed: () => widget.onAdd(floor ?? '', room ?? ''),
+            icon: const Icon(Icons.add),
+            label: const Text('Punkt'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => widget.onSeries(floor ?? '', room ?? ''),
+            icon: const Icon(Icons.playlist_add),
+            label: const Text('Seria'),
+          ),
+          FilledButton.tonalIcon(
+            onPressed: () => widget.onQuick(test),
+            icon: const Icon(Icons.bolt),
+            label: const Text('Szybkie wpisywanie'),
+          ),
+          networkButton(),
+          PopupMenuButton<VoidCallback>(
+            tooltip: 'Wczytaj punkty',
+            onSelected: (action) => action(),
+            itemBuilder: (_) => [
+              item('Z opisu', widget.onDescribe),
+              for (final (_, label, action) in widget.imports)
+                item(label, action),
+            ],
+            child: const Chip(
+              avatar: Icon(Icons.download_outlined, size: 18),
+              label: Text('Wczytaj'),
+            ),
+          ),
+          PopupMenuButton<VoidCallback>(
+            tooltip: 'Więcej działań',
+            icon: const Icon(Icons.more_horiz),
+            onSelected: (action) => action(),
+            itemBuilder: (_) => [
+              item('Powiel', c == null ? null : () => widget.onDuplicate(c)),
+              item(
+                'Wypełnij w dół',
+                c == null || below(c).isEmpty ? null : () => fillDown(c),
+              ),
+              item('Uwaga', c == null ? null : () => note(c)),
+              item('Dopuszczalne R PE', askLimit),
+              item('Budynek', setBuilding),
+              if (widget.p.circuits.isNotEmpty)
+                item('Zapisz jako zestaw', widget.saveSet),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> askLimit() async {
+    final p = widget.p;
+    final v = await askFields(context, 'Dopuszczalne R PE', {
+      'Ω (puste: bez oceny)': p.forms['limit.pe'] ?? '',
+    });
+    if (v == null || !mounted) return;
+    widget.change(() {
+      final value = v[0].trim();
+      value.isEmpty ? p.forms.remove('limit.pe') : p.forms['limit.pe'] = value;
+    });
+  }
+
+  /// Pod arkuszem: ile punktów w jakim stanie i skróty.
+  Widget footer(List<CircuitGroup> visible) {
+    var good = 0, bad = 0, open = 0;
+    for (final g in visible) {
+      for (final c in g.circuits) {
+        switch (widget.p.assessCircuit(c).verdict) {
+          case Verdict.ok:
+            good++;
+          case Verdict.fail:
+            bad++;
+          case Verdict.incomplete:
+            open++;
+        }
+      }
+    }
+    final style = Theme.of(context).textTheme.bodySmall;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 16,
+        children: [
+          Text(
+            'Punktów ${good + bad + open} · dobrych $good · złych $bad · '
+            'bez pomiaru $open',
+            style: style,
+          ),
+          Text(
+            'Enter: w dół · Tab: w prawo · Ctrl+D: powiel · Ctrl+Z: cofnij',
+            style: style,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget toolbar({required bool wide}) {
     final c = wide ? current : null;
     return Padding(
@@ -231,18 +358,7 @@ class _MeasurementsState extends State<Measurements> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (!wide) chips(),
-          if (wide)
-            Tooltip(
-              message:
-                  'Wszystkie pomiary punktu w jednym wierszu. Enter i strzałki '
-                  'chodzą po wierszach, Ctrl+N nowy punkt, Ctrl+Shift+N seria, '
-                  'Ctrl+D powiela, F1 instrukcja.',
-              child: FilterChip(
-                label: const Text('Arkusz'),
-                selected: sheet,
-                onSelected: (v) => setState(() => sheet = v),
-              ),
-            ),
+          if (wide) sheetSwitch(),
           FilledButton.tonalIcon(
             onPressed: () => widget.onQuick(test),
             icon: const Icon(Icons.bolt),
@@ -288,7 +404,12 @@ class _MeasurementsState extends State<Measurements> {
               label: const Text('Uwaga'),
             ),
           ],
-          ...widget.imports,
+          for (final (icon, label, action) in widget.imports)
+            OutlinedButton.icon(
+              onPressed: action,
+              icon: Icon(icon),
+              label: Text(label),
+            ),
         ],
       ),
     );
@@ -299,7 +420,7 @@ class _MeasurementsState extends State<Measurements> {
     padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
     child: Text(
       [
-            sheet ? 'Arkusz' : test.label,
+            test.label,
             if (floor?.isNotEmpty ?? false) floor!,
             if (room?.isNotEmpty ?? false) room!,
           ].join(' › ') +
@@ -485,37 +606,37 @@ class _MeasurementsState extends State<Measurements> {
         final layout = Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              width: 250,
-              child: MeasurementTree(
-                p,
-                groups,
-                test: test,
-                floor: floor,
-                room: room,
-                pictures: p.pictures.length,
-                onSelect: (t, f, r) => setState(() {
-                  // wybór badania w drzewie pokazuje jego pełne kolumny
-                  if (t != test) sheet = false;
-                  test = t;
-                  floor = f;
-                  room = r;
-                  selected = null;
-                }),
-                onPictures: widget.onPictures,
-                onData: widget.onData,
+            // arkusz potrzebuje całej szerokości
+            if (!sheet)
+              SizedBox(
+                width: 250,
+                child: MeasurementTree(
+                  p,
+                  groups,
+                  test: test,
+                  floor: floor,
+                  room: room,
+                  pictures: p.pictures.length,
+                  onSelect: (t, f, r) => setState(() {
+                    test = t;
+                    floor = f;
+                    room = r;
+                    selected = null;
+                  }),
+                  onPictures: widget.onPictures,
+                  onData: widget.onData,
+                ),
               ),
-            ),
-            const VerticalDivider(width: 1),
+            if (!sheet) const VerticalDivider(width: 1),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  toolbar(wide: true),
-                  path(),
+                  if (sheet) sheetToolbar() else toolbar(wide: true),
+                  if (!sheet) path(),
                   missing(),
                   if (!sheet) hidden(),
-                  if (sheet || test == Test.continuity) limit(),
+                  if (!sheet && test == Test.continuity) limit(),
                   Expanded(
                     child: CircuitTable(
                       p,
@@ -537,7 +658,10 @@ class _MeasurementsState extends State<Measurements> {
                   ?why,
                   ?unusual,
                   // na niskim oknie miejsce zostaje dla tabeli
-                  if (size.maxHeight > 520) pictures(),
+                  if (sheet)
+                    footer(visible)
+                  else if (size.maxHeight > 520)
+                    pictures(),
                 ],
               ),
             ),

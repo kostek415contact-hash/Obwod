@@ -79,6 +79,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.textContaining('3. Pomiary'));
     await t.pumpAndSettle();
+    // w arkuszu nie ma drzewa: widok jednego badania włącza się przełącznikiem
+    await t.tap(find.text('Arkusz'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Z opisu'));
     await t.pumpAndSettle();
     await t.enterText(

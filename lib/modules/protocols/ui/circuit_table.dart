@@ -74,6 +74,19 @@ class CircuitTable extends StatelessWidget {
     border: OutlineInputBorder(),
   );
 
+  /// Kratka arkusza: bez ramki, a ta z kursorem obwiedziona na żółto.
+  static const _flat = InputDecoration(
+    isDense: true,
+    filled: false,
+    contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+    border: InputBorder.none,
+    enabledBorder: InputBorder.none,
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(4)),
+      borderSide: BorderSide(color: Color(0xFFFFC43D), width: 2),
+    ),
+  );
+
   Widget _input(
     Circuit c,
     String column,
@@ -82,6 +95,7 @@ class CircuitTable extends StatelessWidget {
     TextInputType? keyboard,
     bool number = false,
     bool insulation = false,
+    bool bad = false,
   }) => CallbackShortcuts(
     bindings: {
       for (final key in [
@@ -105,8 +119,12 @@ class CircuitTable extends StatelessWidget {
           ? insulationInput
           : null,
       textInputAction: TextInputAction.next,
-      style: const TextStyle(fontSize: 14),
-      decoration: _dense,
+      style: TextStyle(
+        fontSize: 14,
+        color: bad ? verdictColor(Verdict.fail) : null,
+        fontWeight: bad ? FontWeight.bold : null,
+      ),
+      decoration: sheet ? _flat : _dense,
       onChanged: (v) => change(() => set(v.trim())),
     ),
   );
@@ -145,7 +163,13 @@ class CircuitTable extends StatelessWidget {
     (
       title: 'Zs [Ω]',
       width: 76,
-      cell: (c) => _number(c, 'zs', c.zs, (v) => c.zs = v),
+      cell: (c) => _number(
+        c,
+        'zs',
+        c.zs,
+        (v) => c.zs = v,
+        bad: p.assessCircuit(c).loop == Verdict.fail,
+      ),
     ),
     (
       title: 'Ik [A]',
@@ -194,24 +218,27 @@ class CircuitTable extends StatelessWidget {
       cell: (c) {
         final a = p.assessCircuit(c);
         final text = switch (a.verdict) {
-          Verdict.ok => 'dobra',
-          Verdict.fail => a.problems.join(', '),
+          Verdict.ok => '✓ dobra',
+          Verdict.fail => '✕ ${a.problems.join(', ')}',
           Verdict.incomplete => 'brak pomiaru',
         };
         // ocena pojawia się płynnie po wpisaniu wyniku
-        return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 250),
-          child: Text(
-            text,
-            key: ValueKey(text),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: a.verdict == Verdict.incomplete
-                  ? null
-                  : verdictColor(a.verdict),
-              fontWeight: FontWeight.bold,
-              fontSize: 13,
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: Text(
+              text,
+              key: ValueKey(text),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: a.verdict == Verdict.incomplete
+                    ? null
+                    : verdictColor(a.verdict),
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              ),
             ),
           ),
         );
@@ -223,13 +250,15 @@ class CircuitTable extends StatelessWidget {
     Circuit c,
     String column,
     double? value,
-    void Function(double?) set,
-  ) => _input(
+    void Function(double?) set, {
+    bool bad = false,
+  }) => _input(
     c,
     column,
     formatNumber(value, 3),
     (v) => set(parseNumber(v)),
     number: true,
+    bad: bad,
   );
 
   Widget _list<T>(T value, Map<T, String> options, void Function(T) set) =>
@@ -462,11 +491,112 @@ class CircuitTable extends StatelessWidget {
     ];
   }
 
+  /// Nazwa i kolor paska nad kolumnami jednego badania.
+  static (String, Color)? _band(String column) => switch (column) {
+    'Zs [Ω]' || 'Ik [A]' => ('Pętla zwarcia', const Color(0xFFFFC43D)),
+    't [ms]' || 'IΔ [mA]' => ('RCD', const Color(0xFF14559E)),
+    'R PE [Ω]' => ('PE', const Color(0xFF55595F)),
+    'Badany punkt' || 'Zab.' || 'Ocena' => null,
+    _ => ('Izolacja', const Color(0xFF1B7F3A)),
+  };
+
+  Widget _bands(List<_Column> columns) {
+    final spans = <((String, Color)?, double)>[];
+    for (final c in columns) {
+      final band = _band(c.title);
+      if (spans.isNotEmpty && spans.last.$1 == band) {
+        spans.last = (band, spans.last.$2 + c.width + 6);
+      } else {
+        spans.add((band, c.width + 6));
+      }
+    }
+    return Row(
+      children: [
+        const SizedBox(width: 36),
+        for (final (band, width) in spans)
+          Container(
+            width: width,
+            height: 22,
+            alignment: Alignment.center,
+            color: band?.$2,
+            child: band == null
+                ? null
+                : Text(
+                    band.$1,
+                    style: TextStyle(
+                      color: band.$2.computeLuminance() > 0.4
+                          ? Colors.black
+                          : Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+          ),
+      ],
+    );
+  }
+
+  /// Działania na wierszu: w arkuszu w jednym menu, żeby zmieścić kolumny.
+  Widget _actions(Circuit c) {
+    final actions = [
+      (Icons.open_in_full, 'Wszystkie pola', onEdit),
+      (Icons.copy, 'Powiel bez wyników', onDuplicate),
+      (Icons.delete_outline, 'Usuń punkt', onRemove),
+    ];
+    if (sheet) {
+      return SizedBox(
+        width: 40,
+        height: 36,
+        child: PopupMenuButton<void Function(Circuit)>(
+          tooltip: 'Wszystkie pola, powielanie, usuwanie',
+          padding: EdgeInsets.zero,
+          icon: const Icon(Icons.more_vert, size: 18),
+          onSelected: (action) => action(c),
+          itemBuilder: (_) => [
+            for (final (_, label, action) in actions)
+              PopupMenuItem(value: action, child: Text(label)),
+          ],
+        ),
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (icon, tip, action) in actions)
+          IconButton(
+            icon: Icon(icon, size: 18),
+            tooltip: tip,
+            visualDensity: VisualDensity.compact,
+            onPressed: () => action(c),
+          ),
+      ],
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
-    final columns = _columns();
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, size) => _table(context, size.maxWidth));
+
+  Widget _table(BuildContext context, double available) {
+    var columns = _columns();
     final theme = Theme.of(context);
-    final width = columns.fold(0.0, (s, c) => s + c.width + 6) + 36 + 30 + 132;
+    var width =
+        columns.fold(0.0, (s, c) => s + c.width + 6) +
+        36 +
+        (sheet ? 40 : 30 + 132);
+    // ocena w arkuszu bierze całe wolne miejsce
+    if (sheet && available > width + 16) {
+      final last = columns.last;
+      columns = [
+        ...columns.take(columns.length - 1),
+        (
+          title: last.title,
+          width: last.width + available - width - 16,
+          cell: last.cell,
+        ),
+      ];
+      width = available - 16;
+    }
     final rows = <Object>[
       for (final g in groups) ...[g, ...g.circuits],
     ];
@@ -480,6 +610,11 @@ class CircuitTable extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (sheet)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: _bands(columns),
+              ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               child: Row(
@@ -502,18 +637,25 @@ class CircuitTable extends StatelessWidget {
                   final row = rows[i];
                   if (row is CircuitGroup) {
                     final name = placeName(row.floor, row.room);
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 12, bottom: 4),
-                      child: Text(
-                        name.isEmpty ? 'Obiekt' : name,
-                        style: theme.textTheme.titleSmall,
-                      ),
+                    final title = Text(
+                      name.isEmpty ? 'Obiekt' : name,
+                      style: theme.textTheme.titleSmall,
                     );
+                    return sheet
+                        ? Container(
+                            height: 30,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            alignment: Alignment.centerLeft,
+                            color: theme.colorScheme.surfaceContainerHighest,
+                            child: title,
+                          )
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 12, bottom: 4),
+                            child: title,
+                          );
                   }
                   final c = row as Circuit;
-                  final verdict = sheet
-                      ? p.assessCircuit(c).verdict
-                      : test.verdict(p, c);
+                  final verdict = sheet ? null : test.verdict(p, c);
                   return Focus(
                     key: ValueKey(c.id),
                     canRequestFocus: false,
@@ -525,12 +667,21 @@ class CircuitTable extends StatelessWidget {
                       onTap: () => onSelect(c),
                       behavior: HitTestBehavior.opaque,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        padding: const EdgeInsets.symmetric(vertical: 1),
                         decoration: BoxDecoration(
                           color: selected == c.id
                               ? theme.colorScheme.secondaryContainer
+                              : sheet
+                              ? theme.colorScheme.surfaceContainerLowest
                               : null,
-                          borderRadius: BorderRadius.circular(8),
+                          border: sheet
+                              ? Border(
+                                  bottom: BorderSide(
+                                    color: theme.colorScheme.outlineVariant,
+                                  ),
+                                )
+                              : null,
+                          borderRadius: sheet ? null : BorderRadius.circular(8),
                         ),
                         child: Row(
                           children: [
@@ -540,30 +691,21 @@ class CircuitTable extends StatelessWidget {
                             ),
                             for (final col in columns)
                               cell(col.width, col.cell(c)),
-                            SizedBox(
-                              width: 30,
-                              child: verdict == null
-                                  ? const Icon(Icons.remove, size: 20)
-                                  : Tooltip(
-                                      message: verdict.label,
-                                      child: Icon(
-                                        verdictIcon(verdict),
-                                        color: verdictColor(verdict),
-                                        size: 20,
+                            if (!sheet)
+                              SizedBox(
+                                width: 30,
+                                child: verdict == null
+                                    ? const Icon(Icons.remove, size: 20)
+                                    : Tooltip(
+                                        message: verdict.label,
+                                        child: Icon(
+                                          verdictIcon(verdict),
+                                          color: verdictColor(verdict),
+                                          size: 20,
+                                        ),
                                       ),
-                                    ),
-                            ),
-                            for (final (icon, tip, action) in [
-                              (Icons.open_in_full, 'Wszystkie pola', onEdit),
-                              (Icons.copy, 'Powiel bez wyników', onDuplicate),
-                              (Icons.delete_outline, 'Usuń punkt', onRemove),
-                            ])
-                              IconButton(
-                                icon: Icon(icon, size: 18),
-                                tooltip: tip,
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () => action(c),
                               ),
+                            _actions(c),
                           ],
                         ),
                       ),

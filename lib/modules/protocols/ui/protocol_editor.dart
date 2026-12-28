@@ -669,20 +669,16 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     onDuplicate: duplicate,
     onRemove: removePoint,
     imports: [
-      OutlinedButton.icon(
-        onPressed: oldPoints,
-        icon: const Icon(Icons.history),
-        label: const Text('Ze starego protokołu'),
+      (Icons.history, 'Ze starego protokołu', oldPoints),
+      (
+        Icons.electrical_services,
+        'Z rozdzielnicy',
+        () => importFromBoard(context, widget.app, p, change),
       ),
-      OutlinedButton.icon(
-        onPressed: () => importFromBoard(context, widget.app, p, change),
-        icon: const Icon(Icons.electrical_services),
-        label: const Text('Z rozdzielnicy'),
-      ),
-      OutlinedButton.icon(
-        onPressed: () => importFromMeter(context, widget.app, p, change),
-        icon: const Icon(Icons.upload_file_outlined),
-        label: const Text('Z MPI-520 (.val6)'),
+      (
+        Icons.upload_file_outlined,
+        'Z MPI-520 (.val6)',
+        () => importFromMeter(context, widget.app, p, change),
       ),
     ],
   );
