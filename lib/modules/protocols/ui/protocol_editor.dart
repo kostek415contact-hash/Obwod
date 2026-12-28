@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:obwod/modules/protocols/ui/pdf_choice.dart';
 import 'package:obwod/modules/protocols/ui/help.dart';
 import 'package:flutter/services.dart';
 
@@ -11,7 +12,6 @@ import 'package:obwod/modules/protocols/data/advice.dart';
 import 'package:obwod/modules/protocols/data/describe.dart';
 import 'package:obwod/modules/protocols/ui/describe_screen.dart';
 import 'package:obwod/core/app.dart';
-import 'package:obwod/core/util/files.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/modules/clients/ui/client_picker.dart';
@@ -466,6 +466,8 @@ class _ProtocolEditorState extends State<ProtocolEditor>
   Future<void> pdf() async {
     widget.app.protocols.save(p);
     if (!await checked() || !mounted) return;
+    final short = await askPdfKind(context);
+    if (short == null || !mounted) return;
     final bytes = await withProgress(context, 'Tworzę PDF…', (report) async {
       final files = ProtocolFiles(widget.app.directory);
       final job = protocolPdfJob(
@@ -479,17 +481,18 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         pictures: await pictures(),
         regular: await rootBundle.load('assets/fonts/DejaVuSans.ttf'),
         bold: await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'),
+        short: short,
       );
       return inBackground(job, report);
     });
     if (bytes == null) return;
     if (!mounted) return;
     final d = DateTime.fromMillisecondsSinceEpoch(p.createdAt);
-    await deliverFile(
+    await showPdf(
       context,
-      'protokol-${d.year}-${d.month}-${d.day}-${p.id.substring(0, 4)}.pdf',
+      'protokol-${d.year}-${d.month}-${d.day}-${p.id.substring(0, 4)}'
+      '${short ? '-skrocony' : ''}.pdf',
       bytes,
-      'application/pdf',
     );
   }
 

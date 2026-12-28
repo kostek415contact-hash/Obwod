@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.51.0
+- Przy tworzeniu PDF wybór: pełny protokół albo skrócony (dane i orzeczenie, wyniki, oględziny, podpisy, zdjęcia i załączniki).
+- Na telefonie przed wysłaniem można otworzyć podgląd PDF.
+
 ## 0.50.0
 - Kable, silniki, aparaty i transformatory: na szerokim ekranie arkusz (wiersz na element, Enter i strzałki w dół i w górę).
 - Zasilanie, metryka i inne formularze: zaznaczone wybory, na szerokim ekranie dwie kolumny.

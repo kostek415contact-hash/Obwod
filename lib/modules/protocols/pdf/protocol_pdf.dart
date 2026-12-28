@@ -11,6 +11,7 @@ import 'package:obwod/modules/protocols/pdf/context.dart';
 import 'package:obwod/modules/protocols/pdf/frame.dart';
 import 'package:obwod/modules/protocols/pdf/reference.dart';
 import 'package:obwod/modules/protocols/pdf/results.dart';
+import 'package:obwod/modules/protocols/pdf/short.dart';
 import 'package:obwod/modules/protocols/pdf/summary.dart';
 import 'package:obwod/modules/protocols/pdf/surveys.dart';
 import 'package:obwod/core/util/pdf_job.dart';
@@ -28,6 +29,7 @@ Future<Uint8List> buildProtocolPdf({
   List<(String, Uint8List)> attachments = const [],
   List<(String, Uint8List)> pictures = const [],
   Report? progress,
+  bool short = false,
 }) async {
   final font = pw.Font.ttf(regular), heavy = pw.Font.ttf(bold);
   // spis treści potrzebuje numerów stron: pierwszy przebieg je zbiera
@@ -42,6 +44,7 @@ Future<Uint8List> buildProtocolPdf({
     pictures: pictures,
     pages: pages,
     onPage: onPage,
+    short: short,
   );
 
   // Stopka powstaje raz na stronę przy układaniu i raz przy rysowaniu,
@@ -73,6 +76,7 @@ PdfJob protocolPdfJob({
   required Uint8List? logo,
   required List<(String, Uint8List)> attachments,
   List<(String, Uint8List)> pictures = const [],
+  bool short = false,
 }) =>
     (report) => buildProtocolPdf(
       protocol: protocol,
@@ -84,6 +88,7 @@ PdfJob protocolPdfJob({
       attachments: attachments,
       pictures: pictures,
       progress: report,
+      short: short,
     );
 
 pw.Document _layout({
@@ -96,6 +101,7 @@ pw.Document _layout({
   required List<(String, Uint8List)> pictures,
   required Map<String, int> pages,
   required void Function() onPage,
+  required bool short,
 }) {
   final x = PdfContext(
     protocol: protocol,
@@ -107,6 +113,10 @@ pw.Document _layout({
     pictures: pictures,
     pages: pages,
   );
+  if (short) {
+    addShortPages(x, onPage);
+    return x.doc;
+  }
   addCoverPages(x);
   x.doc.addPage(
     pw.MultiPage(
