@@ -88,4 +88,16 @@ void main() {
     expect(profitOf(q, const [], 0).profit, 9000);
     expect(Quote(lines: [QuoteLine.cost('Dojazd', 12200)]).gross, 15006);
   });
+
+  test('koszt z rabatem stoi osobno od robocizny, a rabat go obejmuje', () {
+    final q = Quote(
+      discountPercent: 10,
+      lines: [QuoteLine.cost('Pomocnik', 10000, discounted: true)],
+    );
+    expect(q.labor, 0);
+    expect(q.extra, 10000);
+    expect(q.costs.single.isDiscountedCost, isTrue);
+    expect(q.discount, 1000);
+    expect(q.net, 9000);
+  });
 }

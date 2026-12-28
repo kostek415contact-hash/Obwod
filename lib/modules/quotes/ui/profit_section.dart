@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:obwod/modules/pricelist/data/pricelist.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/util/money.dart';
 import 'package:obwod/core/ui/widgets.dart';
@@ -21,17 +20,17 @@ class ProfitSection extends StatefulWidget {
 
 class _ProfitSectionState extends State<ProfitSection> {
   Future<void> add() async {
-    const cost = 'Bez rabatu', labor = 'Z rabatem';
+    const plain = 'Bez rabatu', discounted = 'Z rabatem';
     final v = await askFields(
       context,
       'Dodaj do wyceny',
       {
         'Kwota netto (zł)': '',
         'Opis (np. dojazd, pomocnik)': '',
-        'Rodzaj': cost,
+        'Rodzaj': plain,
       },
       choices: const {
-        2: [cost, labor],
+        2: [plain, discounted],
       },
       validate: (v) =>
           (parseMoney(v[0]) ?? 0) > 0 ? null : 'Podaj kwotę większą od zera.',
@@ -40,14 +39,7 @@ class _ProfitSectionState extends State<ProfitSection> {
     final amount = parseMoney(v[0])!;
     widget.change(
       () => widget.quote.lines.add(
-        v[2] == labor
-            ? QuoteLine(
-                kind: ItemKind.labor,
-                name: v[1].isEmpty ? 'Robocizna' : v[1],
-                unit: 'usł.',
-                price: amount,
-              )
-            : QuoteLine.cost(v[1], amount),
+        QuoteLine.cost(v[1], amount, discounted: v[2] == discounted),
       ),
     );
   }

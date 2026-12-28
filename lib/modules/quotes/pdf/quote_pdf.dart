@@ -54,40 +54,47 @@ Future<Uint8List> buildQuotePdf({
     ),
   );
 
-  pw.Widget table(ItemKind kind) => pw.TableHelper.fromTextArray(
-    headers: [kind.label, 'Ilość', 'Cena netto', 'Wartość netto'],
-    data: [
-      for (final l in quote.linesOf(kind))
-        [
-          l.name,
-          '${formatQty(l.qty)} ${l.unit}',
-          formatMoney(l.price),
-          formatMoney(l.value),
-        ],
-      // koszty bez rabatu stoją w tej samej tabeli co robocizna
-      if (kind == ItemKind.labor)
-        for (final l in quote.costs)
-          [
-            quote.discount > 0 ? '${l.name} (bez rabatu)' : l.name,
-            '${formatQty(l.qty)} ${l.unit}',
-            formatMoney(l.price),
-            formatMoney(l.value),
-          ],
-    ],
-    headerStyle: boldStyle,
-    headerDecoration: const pw.BoxDecoration(color: PdfColors.grey200),
-    columnWidths: const {
-      0: pw.FlexColumnWidth(4),
-      1: pw.FlexColumnWidth(1.4),
-      2: pw.FlexColumnWidth(1.6),
-      3: pw.FlexColumnWidth(1.8),
-    },
-    cellAlignments: const {
-      1: pw.Alignment.centerRight,
-      2: pw.Alignment.centerRight,
-      3: pw.Alignment.centerRight,
-    },
-  );
+  pw.Widget lines(String title, List<List<String>> data) =>
+      pw.TableHelper.fromTextArray(
+        headers: [title, 'Ilość', 'Cena netto', 'Wartość netto'],
+        data: data,
+        headerStyle: boldStyle,
+        headerDecoration: const pw.BoxDecoration(color: PdfColors.grey200),
+        columnWidths: const {
+          0: pw.FlexColumnWidth(4),
+          1: pw.FlexColumnWidth(1.4),
+          2: pw.FlexColumnWidth(1.6),
+          3: pw.FlexColumnWidth(1.8),
+        },
+        cellAlignments: const {
+          1: pw.Alignment.centerRight,
+          2: pw.Alignment.centerRight,
+          3: pw.Alignment.centerRight,
+        },
+      );
+
+  pw.Widget table(ItemKind kind) => lines(kind.label, [
+    for (final l in quote.linesOf(kind))
+      [
+        l.name,
+        '${formatQty(l.qty)} ${l.unit}',
+        formatMoney(l.price),
+        formatMoney(l.value),
+      ],
+  ]);
+
+  // przy rabacie klient widzi, których kosztów on nie obejmuje
+  pw.Widget costTable() => lines('Koszty dodatkowe', [
+    for (final l in quote.costs)
+      [
+        quote.discount > 0 && !l.isDiscountedCost
+            ? '${l.name} (bez rabatu)'
+            : l.name,
+        formatQty(l.qty),
+        formatMoney(l.price),
+        formatMoney(l.value),
+      ],
+  ]);
 
   doc.addPage(
     pw.MultiPage(
@@ -129,16 +136,20 @@ Future<Uint8List> buildQuotePdf({
             ].where((s) => s.isNotEmpty).join(', '),
           ),
         for (final k in ItemKind.values)
-          if (quote.linesOf(k).isNotEmpty ||
-              k == ItemKind.labor && quote.costs.isNotEmpty) ...[
+          if (quote.linesOf(k).isNotEmpty) ...[
             pw.SizedBox(height: 12),
             table(k),
           ],
+        if (quote.costs.isNotEmpty) ...[pw.SizedBox(height: 12), costTable()],
         pw.SizedBox(height: 14),
-        if (quote.shownLabor > 0)
-          row('Robocizna netto', formatMoney(quote.shownLabor)),
+        if (quote.labor > 0) row('Robocizna netto', formatMoney(quote.labor)),
+        if (quote.extra > 0)
+          row('Koszty dodatkowe netto', formatMoney(quote.extra)),
         if (quote.discount > 0)
-          row('Rabat na robociznę', formatMoney(-quote.discount)),
+          row(
+            quote.discountBase > quote.labor ? 'Rabat' : 'Rabat na robociznę',
+            formatMoney(-quote.discount),
+          ),
         if (quote.material > 0)
           row('Materiały netto', formatMoney(quote.material)),
         row('Razem netto', formatMoney(quote.net)),

@@ -259,12 +259,8 @@ class _QuoteEditorState extends State<QuoteEditor> {
         onChanged: (v) => change(() => q.title = v),
       ),
       for (final k in ItemKind.values)
-        if (q.linesOf(k).isNotEmpty ||
-            k == ItemKind.labor && q.costs.isNotEmpty) ...[
-          SectionLabel(
-            k.label,
-            value: formatMoney(k == ItemKind.labor ? q.shownLabor : q.sum(k)),
-          ),
+        if (q.linesOf(k).isNotEmpty) ...[
+          SectionLabel(k.label, value: formatMoney(q.sum(k))),
           for (final l in q.linesOf(k))
             QuoteLineCard(
               l,
@@ -275,33 +271,35 @@ class _QuoteEditorState extends State<QuoteEditor> {
               onStep: (by) => change(() => l.qty += by),
               onQty: () => editQty(l),
             ),
-          if (k == ItemKind.labor)
-            for (final l in q.costs)
-              Card(
-                child: ListTile(
-                  title: Text(l.name),
-                  subtitle: const Text('bez rabatu'),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        formatMoney(l.value),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                      if (!isWorker)
-                        IconButton(
-                          icon: const Icon(Icons.close, size: 18),
-                          tooltip: 'Usuń pozycję',
-                          onPressed: () => change(() => q.lines.remove(l)),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
         ],
+      if (q.costs.isNotEmpty) ...[
+        SectionLabel('Koszty dodatkowe', value: formatMoney(q.extra)),
+        for (final l in q.costs)
+          Card(
+            child: ListTile(
+              title: Text(l.name),
+              subtitle: Text(l.isDiscountedCost ? 'z rabatem' : 'bez rabatu'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    formatMoney(l.value),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  if (!isWorker)
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 18),
+                      tooltip: 'Usuń pozycję',
+                      onPressed: () => change(() => q.lines.remove(l)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
       const SizedBox(height: 8),
       OutlinedButton.icon(
         onPressed: addItems,

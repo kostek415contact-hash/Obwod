@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/ui/widgets.dart';
+import 'package:obwod/core/util/input.dart';
 import 'package:obwod/modules/sync/data/api.dart';
 
 /// Logowanie do serwera albo założenie pierwszego konta właściciela.
@@ -105,7 +106,16 @@ class _LoginFormState extends State<LoginForm> {
               ? TextInputType.url
               : null,
           autocorrect: false,
-          enableSuggestions: false,
+          textInputAction: c == (creating ? repeat : password)
+              ? TextInputAction.done
+              : TextInputAction.next,
+          onSubmitted: c == (creating ? repeat : password)
+              ? (_) {
+                  if (!busy) login();
+                }
+              : null,
+          // w adresie i e-mailu nie ma spacji
+          inputFormatters: hidden ? null : noSpaces,
           decoration: InputDecoration(
             labelText: label,
             border: const OutlineInputBorder(),

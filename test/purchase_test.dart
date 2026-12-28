@@ -136,6 +136,29 @@ void main() {
     expect(alreadyReceived(app, again, gross: true), isFalse);
   });
 
+  test('przyjęcie zakupu można usunąć, kwota zdradza powtórkę', () {
+    final app = AppData(openDatabase(null), '.');
+    List<PurchaseRow> rows(String name) => [
+      PurchaseRow(DocLine(name: name, qty: 3000, unit: 'szt.', price: 100))
+        ..create = true,
+    ];
+    receive(app, rows('Puszka'), gross: true, documentTotal: 4567);
+    // zupełnie inny odczyt tego samego dokumentu
+    final misread = rows('Xyz')..first.line.qty = 1000;
+    expect(
+      alreadyReceived(app, misread, gross: true, documentTotal: 4567),
+      isTrue,
+    );
+    final added = purchases(app).single;
+    removePurchase(app, added);
+    expect(purchases(app), isEmpty);
+    expect(app.stock.level(app.prices.all().single.id).stock, 0);
+    expect(
+      alreadyReceived(app, rows('Puszka'), gross: true, documentTotal: 4567),
+      isFalse,
+    );
+  });
+
   test('przekrzywione zdjęcie: kolumny sklejają się w wiersze', () {
     Piece piece(String text, double x, double y) =>
         (text: text, x: x, y: y + x * 0.05, height: 20, angle: 0.05);

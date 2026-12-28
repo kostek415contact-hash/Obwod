@@ -10,6 +10,9 @@ import 'package:obwod/modules/protocols/ui/signature.dart';
 /// wiersz robocizny, więc starsze wersje programu też go pokażą i nie zgubią.
 const costUnit = 'koszt';
 
+/// Koszt, który też podlega rabatowi.
+const discountedCostUnit = 'koszt z rabatem';
+
 /// Pozycja wyceny jest KOPIĄ pozycji cennika: późniejsza zmiana
 /// cennika nie zmienia zapisanych wycen.
 class QuoteLine {
@@ -24,11 +27,11 @@ class QuoteLine {
   }) : id = id ?? newId();
 
   /// Koszt doliczany klientowi: jedna sztuka za [amount] netto.
-  QuoteLine.cost(String name, int amount)
+  QuoteLine.cost(String name, int amount, {bool discounted = false})
     : this(
         kind: ItemKind.labor,
         name: name.isEmpty ? 'Koszt' : name,
-        unit: costUnit,
+        unit: discounted ? discountedCostUnit : costUnit,
         price: amount,
       );
   QuoteLine.fromItem(PriceItem i)
@@ -47,7 +50,8 @@ class QuoteLine {
   /// Cena zakupu z chwili dodania, do liczenia zysku. Nie trafia na PDF.
   int? buyPrice;
   int get value => (price * qty / 1000).round();
-  bool get isCost => unit == costUnit;
+  bool get isCost => unit == costUnit || unit == discountedCostUnit;
+  bool get isDiscountedCost => unit == discountedCostUnit;
 }
 
 class Quote {
@@ -105,18 +109,20 @@ class Quote {
   Iterable<QuoteLine> get costs => lines.where((l) => l.isCost);
   int sum(ItemKind k) => linesOf(k).fold(0, (s, l) => s + l.value);
 
-  /// Dopisane koszty, bez rabatu.
+  /// Dopisane koszty, osobno od robocizny.
   int get extra => costs.fold(0, (s, l) => s + l.value);
   int get labor => sum(ItemKind.labor);
 
-  /// To, co klient widzi jako robociznę: razem z kosztami bez rabatu.
-  int get shownLabor => labor + extra;
+  /// Od czego liczy się rabat: robocizna i koszty „z rabatem”.
+  int get discountBase =>
+      labor +
+      costs.where((l) => l.isDiscountedCost).fold(0, (s, l) => s + l.value);
   int get material => sum(ItemKind.material);
   int get discount {
     final d = discountAmount > 0
         ? discountAmount
-        : (labor * discountPercent / 100).round();
-    return d.clamp(0, labor);
+        : (discountBase * discountPercent / 100).round();
+    return d.clamp(0, discountBase);
   }
 
   int get net => labor + material + extra - discount;

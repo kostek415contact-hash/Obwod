@@ -16,6 +16,7 @@ import 'package:obwod/modules/purchases/data/purchase.dart';
 import 'package:obwod/modules/purchases/data/receipt_parser.dart';
 import 'package:obwod/modules/purchases/data/similar.dart';
 import 'package:obwod/modules/purchases/ui/purchase_row_card.dart';
+import 'package:obwod/modules/purchases/ui/purchase_history.dart';
 
 /// Paragon albo faktura: odczyt, sprawdzenie i przyjęcie na magazyn.
 class PurchaseScreen extends StatefulWidget {
@@ -31,6 +32,37 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
   /// Zdjęcia, z których pochodzą pozycje, do porównania z odczytem.
   final photos = <String>[];
   int? documentTotal;
+
+  /// Świadoma zgoda na drugie przyjęcie takiego samego dokumentu.
+  bool anyway = false;
+
+  bool get duplicate => alreadyReceived(
+    widget.app,
+    rows,
+    gross: gross,
+    documentTotal: documentTotal,
+  );
+
+  void clear() => setState(() {
+    rows.clear();
+    photos.clear();
+    documentTotal = null;
+    anyway = false;
+    gross = true;
+  });
+
+  Future<void> remove(Purchase purchase) async {
+    if (!await confirm(
+      context,
+      'Usunąć to przyjęcie? Stan magazynu zmniejszy się o przyjęte ilości. '
+      'Materiały i ceny zakupu w cenniku zostają.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() => removePurchase(widget.app, purchase));
+    message('Usunięto przyjęcie.');
+  }
 
   /// Paragon ma ceny brutto, faktura zwykle netto.
   bool gross = true;
@@ -65,8 +97,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
     });
   }
 
-  int get sumOfRows =>
-      rows.fold(0, (s, r) => s + (r.line.total ?? r.line.computed));
+  int get sumOfRows => sumOf(rows);
 
   Future<void> photo(ImageSource source) async {
     setState(() => busy = true);
@@ -228,13 +259,9 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
         if (r.item != null && r.item!.unit != r.line.unit)
           '\n• ${r.item!.name}: ${r.line.unit} zamiast ${r.item!.unit}',
     ];
-    final again = alreadyReceived(widget.app, rows, gross: gross);
     if (!await confirm(
       context,
       [
-        if (again)
-          'Uwaga: te pozycje w tych ilościach były już przyjęte z zakupu. '
-              'Czy to nie ten sam dokument?\n\n',
         'Przyjąć na magazyn pozycje: ${rows.length}?',
         if (otherUnit.isNotEmpty)
           '\n\nInna jednostka niż w cenniku, ilość nie będzie przeliczona:'
@@ -244,7 +271,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
       return;
     }
     if (!mounted) return;
-    receive(widget.app, rows, gross: gross);
+    receive(widget.app, rows, gross: gross, documentTotal: documentTotal);
     final count = rows.length;
     setState(rows.clear);
     message('Przyjęto na magazyn: $count.');
@@ -324,21 +351,19 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                     padding: const EdgeInsets.only(top: 8),
                     child: ReceiptPhotos(photos),
                   ),
-                if (alreadyReceived(widget.app, rows, gross: gross))
+                if (duplicate)
                   Card(
                     color: Theme.of(context).colorScheme.errorContainer,
-                    child: ListTile(
-                      leading: Icon(
-                        Icons.warning_amber,
-                        color: Theme.of(context).colorScheme.onErrorContainer,
+                    child: CheckboxListTile(
+                      value: anyway,
+                      onChanged: (v) => setState(() => anyway = v!),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: const Text(
+                        'Ten dokument wygląda na już przyjęty',
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      title: Text(
-                        'Te pozycje były już przyjęte na magazyn. Czy to nie '
-                        'ten sam dokument?',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onErrorContainer,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      subtitle: const Text(
+                        'Zaznacz tylko, gdy to na pewno inny zakup.',
                       ),
                     ),
                   ),
@@ -374,10 +399,17 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: FilledButton(
-                      onPressed: save,
+                      onPressed: duplicate && !anyway ? null : save,
                       child: const Text('Przyjmij na magazyn'),
                     ),
                   ),
+                if (rows.isNotEmpty || photos.isNotEmpty)
+                  TextButton.icon(
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Usuń ten odczyt'),
+                    onPressed: clear,
+                  ),
+                if (rows.isEmpty) PurchaseHistory(widget.app, remove),
               ],
             ),
           ),

@@ -47,6 +47,37 @@ bool isNetSum(int sum, int total, int lines) =>
 
 const purchaseNote = 'z zakupu';
 
+/// Opis ruchu z zakupu razem z kwotą dokumentu: po niej najpewniej widać ten
+/// sam paragon, nawet gdy drugi odczyt przekręci nazwy.
+String purchaseNoteFor(int amount) =>
+    '$purchaseNote, dokument ${formatMoney(amount)}';
+
+/// Jedno przyjęcie z zakupu: ruchy magazynowe zapisane razem.
+typedef Purchase = List<StockMove>;
+
+/// Przyjęte zakupy od najnowszych. Ruchy jednego przyjęcia powstają w tej
+/// samej chwili i mają ten sam opis.
+List<Purchase> purchases(AppData app) {
+  final out = <Purchase>[];
+  for (final m in app.stock.all()) {
+    if (!m.note.startsWith(purchaseNote)) continue;
+    final last = out.isEmpty ? null : out.last.last;
+    if (last != null && last.note == m.note && last.day - m.day < 3000) {
+      out.last.add(m);
+    } else {
+      out.add([m]);
+    }
+  }
+  return out;
+}
+
+/// Usuwa przyjęcie: stany w magazynie wracają do poprzednich.
+void removePurchase(AppData app, Purchase purchase) {
+  for (final m in purchase) {
+    app.stock.delete(m.id);
+  }
+}
+
 /// Czy te pozycje były już przyjęte z zakupu w ostatnich 60 dniach, czyli
 /// pewnie ten sam dokument drugi raz. Pozycja pasuje, gdy zgadza się ilość
 /// i materiał albo cena zakupu, bo drugi odczyt bywa trochę inny. Wystarczy
@@ -55,14 +86,17 @@ bool alreadyReceived(
   AppData app,
   List<PurchaseRow> rows, {
   required bool gross,
+  int? documentTotal,
 }) {
   if (rows.isEmpty) return false;
   final since = now() - const Duration(days: 60).inMilliseconds;
   final earlier = app.stock
       .all()
-      .where((m) => m.note == purchaseNote && m.day >= since)
+      .where((m) => m.note.startsWith(purchaseNote) && m.day >= since)
       .toList();
   if (earlier.isEmpty) return false;
+  final amount = purchaseNoteFor(documentTotal ?? sumOf(rows));
+  if (earlier.any((m) => m.note == amount)) return true;
   final prices = {for (final i in app.prices.all()) i.id: i.buyPrice};
   var found = 0;
   for (final row in rows) {
@@ -79,9 +113,19 @@ bool alreadyReceived(
   return found * 5 >= rows.length * 4;
 }
 
+/// Suma pozycji tak, jak stoją na dokumencie.
+int sumOf(List<PurchaseRow> rows) =>
+    rows.fold(0, (s, r) => s + (r.line.total ?? r.line.computed));
+
 /// Przyjmuje pozycje na magazyn: zakłada nowe materiały, poprawia ceny zakupu
 /// i zapamiętuje kody oraz nazwy z dokumentu.
-void receive(AppData app, List<PurchaseRow> rows, {required bool gross}) {
+void receive(
+  AppData app,
+  List<PurchaseRow> rows, {
+  required bool gross,
+  int? documentTotal,
+}) {
+  final note = purchaseNoteFor(documentTotal ?? sumOf(rows));
   final markup = parseMarkup(app.settings.get('markup')) ?? 0;
   for (final row in rows) {
     final line = row.line;
@@ -110,6 +154,6 @@ void receive(AppData app, List<PurchaseRow> rows, {required bool gross}) {
       item.code = addAlias(item.code, line.name);
     }
     app.prices.save(item);
-    app.stock.add(item, MoveKind.receive, line.qty, note: purchaseNote);
+    app.stock.add(item, MoveKind.receive, line.qty, note: note);
   }
 }

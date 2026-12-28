@@ -11,6 +11,7 @@ final decimalInput = _only(r'0-9,. ');
 final signedInput = _only(r'0-9,.\-−');
 final phoneInput = _only(r'0-9+() \-');
 final timeInput = [..._only(r'0-9:.'), _TimeFormatter()];
+final noSpaces = [FilteringTextInputFormatter.deny(RegExp(r'\s'))];
 final zipInput = [..._only(r'0-9\-'), _ZipFormatter()];
 
 /// Izolacja bywa wpisywana jako „>999”.

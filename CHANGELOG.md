@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.28.2
+
+- logowanie: klawiatura do adresu serwera i e-maila (bez spacji), przyciski „dalej” i „gotowe”
+- wycena i PDF: dopisane koszty („z rabatem” i „bez rabatu”) w osobnej tabeli „Koszty dodatkowe”, nie w robociźnie
+- paragony: tego samego dokumentu nie przyjmiesz drugi raz bez świadomego zaznaczenia
+- paragony: lista przyjętych zakupów z usuwaniem oraz „Usuń ten odczyt”
+
 ## 0.28.1
 - właściwa klawiatura we wszystkich polach: liczby, telefon, e-mail, adres serwera, data; wielkie litery w nazwiskach i adresach, przycisk szukania w wyszukiwarkach
 
