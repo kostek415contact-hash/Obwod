@@ -12,7 +12,8 @@ enum SketchTool {
   line('Linia', Icons.horizontal_rule),
   box('Prostokąt', Icons.crop_square),
   circle('Okrąg', Icons.circle_outlined),
-  text('Tekst', Icons.title);
+  text('Tekst', Icons.title),
+  point('Punkt', Icons.pin_drop_outlined);
 
   const SketchTool(this.label, this.icon);
   final String label;
@@ -27,9 +28,13 @@ class _Shape {
   final String text;
 }
 
+/// Punkt protokołu do zaznaczenia na szkicu; numer jak w tabeli wyników.
+typedef SketchPoint = ({int number, String label, Color color});
+
 /// Prosty rysunek na białej kartce; zwraca obraz PNG.
 class SketchScreen extends StatefulWidget {
-  const SketchScreen({super.key});
+  const SketchScreen({this.points = const [], super.key});
+  final List<SketchPoint> points;
   @override
   State<SketchScreen> createState() => _SketchScreenState();
 }
@@ -40,8 +45,28 @@ class _SketchScreenState extends State<SketchScreen> {
   Color color = Colors.black;
   _Shape? drawing;
 
+  /// Numer punktu wybranego do postawienia; bez wyboru idzie kolejny.
+  int? chosen;
+
+  List<SketchPoint> get unplaced {
+    final placed = {
+      for (final s in shapes)
+        if (s.tool == SketchTool.point) s.text,
+    };
+    return [
+      for (final p in widget.points)
+        if (!placed.contains('${p.number}')) p,
+    ];
+  }
+
+  SketchPoint? get next {
+    final left = unplaced;
+    return left.where((p) => p.number == chosen).firstOrNull ??
+        left.firstOrNull;
+  }
+
   void start(Offset at) {
-    if (tool == SketchTool.text) return;
+    if (tool == SketchTool.text || tool == SketchTool.point) return;
     setState(() {
       drawing = _Shape(tool, color, [at, at]);
       shapes.add(drawing!);
@@ -61,6 +86,16 @@ class _SketchScreenState extends State<SketchScreen> {
   }
 
   Future<void> write(Offset at) async {
+    if (tool == SketchTool.point) {
+      if (next case final p?) {
+        setState(
+          () => shapes.add(
+            _Shape(SketchTool.point, p.color, [at], '${p.number}'),
+          ),
+        );
+      }
+      return;
+    }
     if (tool != SketchTool.text) return;
     final v = await askFields(context, 'Napis na rysunku', {'Treść': ''});
     if (v == null || v[0].trim().isEmpty || !mounted) return;
@@ -121,13 +156,14 @@ class _SketchScreenState extends State<SketchScreen> {
               runSpacing: 6,
               children: [
                 for (final t in SketchTool.values)
-                  ChoiceChip(
-                    avatar: Icon(t.icon, size: 18),
-                    label: Text(t.label),
-                    showCheckmark: false,
-                    selected: tool == t,
-                    onSelected: (_) => setState(() => tool = t),
-                  ),
+                  if (t != SketchTool.point || widget.points.isNotEmpty)
+                    ChoiceChip(
+                      avatar: Icon(t.icon, size: 18),
+                      label: Text(t.label),
+                      showCheckmark: false,
+                      selected: tool == t,
+                      onSelected: (_) => setState(() => tool = t),
+                    ),
                 for (final (name, value) in [
                   ('czarny', Colors.black),
                   ('czerwony', Colors.red),
@@ -145,6 +181,28 @@ class _SketchScreenState extends State<SketchScreen> {
               ],
             ),
           ),
+          if (tool == SketchTool.point)
+            SizedBox(
+              height: 48,
+              child: unplaced.isEmpty
+                  ? const Center(child: Text('Wszystkie punkty są na szkicu.'))
+                  : ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      children: [
+                        for (final p in unplaced)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              label: Text('${p.number} · ${p.label}'),
+                              selected: next?.number == p.number,
+                              onSelected: (_) =>
+                                  setState(() => chosen = p.number),
+                            ),
+                          ),
+                      ],
+                    ),
+            ),
           Expanded(
             child: Center(
               child: FittedBox(
@@ -182,6 +240,24 @@ class _Painter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round;
       switch (s.tool) {
+        case SketchTool.point:
+          final at = s.points.first;
+          canvas.drawCircle(at, 30, Paint()..color = s.color);
+          final number = TextPainter(
+            text: TextSpan(
+              text: s.text,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 32,
+                fontFamily: 'DejaVu',
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          number
+            ..paint(canvas, at - Offset(number.width / 2, number.height / 2))
+            ..dispose();
         case SketchTool.pen:
           final path = Path()..moveTo(s.points.first.dx, s.points.first.dy);
           for (final p in s.points.skip(1)) {

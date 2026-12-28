@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.50.0
+- Kable, silniki, aparaty i transformatory: na szerokim ekranie arkusz (wiersz na element, Enter i strzałki w dół i w górę).
+- Zasilanie, metryka i inne formularze: zaznaczone wybory, na szerokim ekranie dwie kolumny.
+- Rysunek: narzędzie „Punkt” stawia na szkicu numery punktów w kolorze oceny.
+
 ## 0.49.0
 - Menu pomocy w protokole (ikona książki): instrukcje, „Jak wypełnić ten krok”, skróty klawiszowe, szukanie punktu, cofnięcie zmiany.
 - Skróty: ? (lista), Ctrl+F (szukaj punktu), Ctrl+Z (cofnij zmianę w punktach i oględzinach), F1 z każdego kroku, 1/2/3 w oględzinach, Ctrl+Enter w szybkim wpisywaniu.

@@ -53,7 +53,22 @@ class PictureButtons extends StatelessWidget {
   Future<void> sketch(BuildContext context) async {
     final png = await Navigator.push<List<int>>(
       context,
-      MaterialPageRoute(builder: (_) => const SketchScreen()),
+      MaterialPageRoute(
+        builder: (_) => SketchScreen(
+          points: [
+            for (final (i, c) in p.ordered.indexed)
+              (
+                number: i + 1,
+                label: c.name.isEmpty ? placeName(c.level, c.room) : c.name,
+                color: switch (p.assessCircuit(c).verdict) {
+                  Verdict.ok => Colors.green.shade700,
+                  Verdict.fail => Colors.red.shade700,
+                  Verdict.incomplete => Colors.blueGrey,
+                },
+              ),
+          ],
+        ),
+      ),
     );
     if (png == null) return;
     final photo = await app.photos.addBytes(

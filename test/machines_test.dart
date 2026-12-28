@@ -88,7 +88,10 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Dodaj: silnik'));
       await t.pumpAndSettle();
-      final field = find.widgetWithText(TextFormField, 'UVW-PE');
+      // na szerokim ekranie to komórka arkusza bez etykiety
+      final field = size.width >= 900
+          ? find.byWidgetPredicate((w) => '${w.key}'.contains('.UVW-PE#'))
+          : find.widgetWithText(TextFormField, 'UVW-PE');
       await t.ensureVisible(field);
       await t.enterText(field, '100');
       await t.pumpAndSettle();

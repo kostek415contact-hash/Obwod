@@ -23,6 +23,14 @@ class _MeasureRowsState extends State<MeasureRows> {
   /// Odświeża pola po wstawieniu gotowej wartości.
   int picked = 0;
 
+  final sideways = ScrollController();
+
+  @override
+  void dispose() {
+    sideways.dispose();
+    super.dispose();
+  }
+
   void change(VoidCallback update) {
     widget.change(update);
     setState(() {});
@@ -236,13 +244,7 @@ class _MeasureRowsState extends State<MeasureRows> {
       '$what $number: nazwa lub miejsce',
       'Usuń: ${what.toLowerCase()} $number',
       [
-        chips(machineKinds[r.survey]!, r.kind, (v) {
-          r.set('rodzaj', v);
-          // nowy rodzaj: wartości znowu domyślne
-          r
-            ..set('ra', '')
-            ..set('u', '');
-        }),
+        chips(machineKinds[r.survey]!, r.kind, (v) => setKind(r, v)),
         const SizedBox(height: 8),
         field(
           r,
@@ -300,6 +302,199 @@ class _MeasureRowsState extends State<MeasureRows> {
     );
   }
 
+  void setKind(MachineRow r, String v) {
+    r.set('rodzaj', v);
+    // nowy rodzaj: wartości znowu domyślne
+    r
+      ..set('ra', '')
+      ..set('u', '');
+  }
+
+  Widget cell(
+    MeasureRow r,
+    String name,
+    double width, {
+    bool number = true,
+    String allowed = r'[0-9.,]',
+    String? hint,
+  }) => SizedBox(
+    width: width,
+    child: TextFormField(
+      key: ValueKey('${r.id}.$name#$picked#grid'),
+      initialValue: r.get(name),
+      keyboardType: number ? TextInputType.visiblePassword : null,
+      autocorrect: false,
+      inputFormatters: number
+          ? [FilteringTextInputFormatter.allow(RegExp(allowed))]
+          : null,
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: hint,
+        border: const OutlineInputBorder(),
+      ),
+      onChanged: (v) => change(() => r.set(name, v.trim())),
+    ),
+  );
+
+  Widget choose(
+    Map<String, String> options,
+    String value,
+    double width,
+    void Function(String) set,
+  ) => SizedBox(
+    width: width,
+    child: DropdownButton<String>(
+      isExpanded: true,
+      value: options.containsKey(value) ? value : null,
+      items: [
+        for (final o in options.entries)
+          DropdownMenuItem(
+            value: o.key,
+            child: Text(o.value, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: (v) => change(() {
+        set(v!);
+        picked++;
+      }),
+    ),
+  );
+
+  /// Arkusz na szerokim ekranie: wiersz na element, Enter i strzałki między
+  /// wierszami.
+  Widget grid(List<InsulationRow> rows) {
+    final motors = widget.survey == 'motors';
+    final cables = widget.survey == 'cables';
+    final pairs = {for (final r in rows) ...r.pairs};
+    Widget head(String text, double width) => SizedBox(
+      width: width,
+      child: Text(text, style: const TextStyle(fontWeight: FontWeight.bold)),
+    );
+    void move(TraversalDirection to) =>
+        FocusManager.instance.primaryFocus?.focusInDirection(to);
+    Widget line(List<Widget> cells) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final c in cells)
+            Padding(padding: const EdgeInsets.only(right: 6), child: c),
+        ],
+      ),
+    );
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.enter): () =>
+            move(TraversalDirection.down),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+            move(TraversalDirection.down),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+            move(TraversalDirection.up),
+      },
+      // pasek zawsze widoczny: myszą bez niego nie przewinie się w bok
+      child: Scrollbar(
+        controller: sideways,
+        thumbVisibility: true,
+        child: SingleChildScrollView(
+          controller: sideways,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              line([
+                head('Lp.', 32),
+                head('Ocena', 110),
+                head(cables ? 'Skąd – dokąd' : 'Nazwa lub miejsce', 200),
+                head(cables ? 'Typ i przekrój' : 'Typ', 160),
+                head(cables ? 'Żyły' : 'Rodzaj', 270),
+                if (motors) head('Badanie', 130),
+                if (motors) head('Un [V]', 70),
+                head('U [V]', 70),
+                head('Ra [MΩ]', 80),
+                for (final pair in pairs) head(pair, 76),
+              ]),
+              for (final (i, r) in rows.indexed)
+                KeyedSubtree(
+                  key: ValueKey('${r.id}.row'),
+                  child: line([
+                    head('${i + 1}', 32),
+                    SizedBox(
+                      width: 110,
+                      child: Text(
+                        r.verdict == Verdict.incomplete
+                            ? 'brak danych'
+                            : r.verdict.label,
+                        style: TextStyle(
+                          color: color(r.verdict),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    cell(r, 'name', 200, number: false),
+                    cell(r, 'typ', 160, number: false),
+                    if (r is MachineRow)
+                      choose(
+                        machineKinds[r.survey]!,
+                        r.kind,
+                        270,
+                        (v) => setKind(r, v),
+                      )
+                    else
+                      choose(
+                        cableCores,
+                        r.get('zyly'),
+                        270,
+                        (v) => r.set('zyly', v),
+                      ),
+                    if (motors)
+                      choose(
+                        const {
+                          'odbiorcze': 'odbiorcze',
+                          'okresowe': 'okresowe',
+                        },
+                        r.get('tryb').isEmpty ? 'odbiorcze' : r.get('tryb'),
+                        130,
+                        (v) => r
+                          ..set('tryb', v)
+                          ..set('ra', ''),
+                      ),
+                    if (motors)
+                      r.get('tryb') == 'okresowe'
+                          ? cell(r, 'un', 70, hint: '400')
+                          : head('—', 70),
+                    cell(r, 'u', 70, hint: r is MachineRow ? r.voltage : null),
+                    cell(
+                      r,
+                      'ra',
+                      80,
+                      hint: r is MachineRow && r.suggested.isNotEmpty
+                          ? r.suggested
+                          : null,
+                    ),
+                    for (final pair in pairs)
+                      r.pairs.contains(pair)
+                          ? cell(r, pair, 76, allowed: r'[0-9.,> ]')
+                          : head('—', 76),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      tooltip: 'Usuń wiersz ${i + 1}',
+                      onPressed: () async {
+                        if (await confirm(context, 'Usunąć wiersz ${i + 1}?') &&
+                            mounted) {
+                          change(r.remove);
+                        }
+                      },
+                    ),
+                  ]),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Pola na wyniki: trzy w rzędzie na telefonie, pięć na szerszym ekranie.
   Widget readings(InsulationRow r) => LayoutBuilder(
     builder: (context, size) {
@@ -328,6 +523,8 @@ class _MeasureRowsState extends State<MeasureRows> {
     ),
   );
 
+  bool get wide => MediaQuery.sizeOf(context).width >= 900;
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -355,11 +552,18 @@ class _MeasureRowsState extends State<MeasureRows> {
         ),
       ],
       'cables' => [
-        for (final (i, r) in cableRows(p).indexed) cable(i + 1, r),
+        if (wide && cableRows(p).isNotEmpty)
+          grid(cableRows(p))
+        else
+          for (final (i, r) in cableRows(p).indexed) cable(i + 1, r),
         addButton('Dodaj kabel', (id) => addCableRow(p, id)),
       ],
       final survey => [
-        for (final (i, r) in machineRows(p, survey).indexed) machine(i + 1, r),
+        if (wide && machineRows(p, survey).isNotEmpty)
+          grid(machineRows(p, survey))
+        else
+          for (final (i, r) in machineRows(p, survey).indexed)
+            machine(i + 1, r),
         addButton(
           'Dodaj: ${rowNames[survey]!.toLowerCase()}',
           (id) => addMachineRow(p, survey, id),

@@ -2,7 +2,16 @@ import 'package:flutter/material.dart';
 
 /// Rząd gotowych wartości do wstawienia jednym dotknięciem; przewija się w bok.
 class QuickPicks extends StatelessWidget {
-  const QuickPicks(this.values, this.pick, {this.label = '', super.key});
+  const QuickPicks(
+    this.values,
+    this.pick, {
+    this.label = '',
+    this.selected,
+    super.key,
+  });
+
+  /// Gdy podane, wybory pokazują, który jest zaznaczony.
+  final bool Function(String)? selected;
   final Iterable<String> values;
   final ValueChanged<String> pick;
   final String label;
@@ -15,7 +24,14 @@ class QuickPicks extends StatelessWidget {
       runSpacing: 6,
       children: [
         for (final v in values)
-          ActionChip(label: Text(v), onPressed: () => pick(v)),
+          if (selected case final on?)
+            ChoiceChip(
+              label: Text(v),
+              selected: on(v),
+              onSelected: (_) => pick(v),
+            )
+          else
+            ActionChip(label: Text(v), onPressed: () => pick(v)),
       ],
     );
     return Padding(

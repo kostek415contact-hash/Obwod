@@ -341,29 +341,67 @@ class _SurveyScreenState extends State<SurveyScreen> {
       Text('Układ sieci z pomiarów: ${p.usedNetworks.join(', ')}'),
       const SizedBox(height: 12),
     ],
-    for (final f in s.fields) ...[
-      if (f.head.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 10),
-          child: Text(f.head, style: Theme.of(context).textTheme.titleMedium),
-        ),
-      input('${s.id}.${f.key}', f.label, lines: f.lines),
-      if (f.picks.isNotEmpty)
-        QuickPicks(f.picks, (v) {
-          change(() {
-            final key = '${s.id}.${f.key}';
-            final old = p.forms[key];
-            // w opisach kilkuliniowych wybory się dopisują
-            put(
-              key,
-              f.lines > 1 && old != null && !old.contains(v) ? '$old, $v' : v,
-            );
-            picked++;
-          });
-        }),
-      const SizedBox(height: 10),
-    ],
+    // na szerszym ekranie dwie kolumny; nagłówki i długie opisy na całość
+    LayoutBuilder(
+      builder: (context, size) {
+        final half = size.maxWidth >= 640 ? (size.maxWidth - 12) / 2 : null;
+        return Wrap(
+          spacing: 12,
+          children: [
+            for (final f in s.fields) ...[
+              if (f.head.isNotEmpty)
+                SizedBox(
+                  width: size.maxWidth,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8, bottom: 10),
+                    child: Text(
+                      f.head,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                ),
+              SizedBox(
+                width: f.lines > 1 ? size.maxWidth : half ?? size.maxWidth,
+                child: block(f),
+              ),
+            ],
+          ],
+        );
+      },
+    ),
   ];
+
+  /// Pole z wyborami; zaznaczony wybór drugim dotknięciem się kasuje.
+  Widget block(SurveyField f) {
+    final key = '${s.id}.${f.key}';
+    // w opisach kilkuliniowych wybory się dopisują
+    List<String> parts() =>
+        (p.forms[key] ?? '').split(', ').where((v) => v.isNotEmpty).toList();
+    bool on(String v) => f.lines > 1 ? parts().contains(v) : p.forms[key] == v;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        input(key, f.label, lines: f.lines),
+        if (f.picks.isNotEmpty)
+          QuickPicks(f.picks, (v) {
+            change(() {
+              put(
+                key,
+                f.lines > 1
+                    ? (on(v) ? (parts()..remove(v)) : [...parts(), v]).join(
+                        ', ',
+                      )
+                    : on(v)
+                    ? ''
+                    : v,
+              );
+              picked++;
+            });
+          }, selected: on),
+        const SizedBox(height: 10),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Focus(
@@ -373,21 +411,28 @@ class _SurveyScreenState extends State<SurveyScreen> {
       appBar: AppBar(
         title: Text(s.title, maxLines: 2, style: const TextStyle(fontSize: 16)),
       ),
-      body: Narrow(
-        // zwykła kolumna: punkty poza ekranem też zachowują wpisany tekst
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: s.table
-                ? [
-                    MeasureRows(p, s.id, change: widget.change),
-                    const SizedBox(height: 14),
-                    ...form(),
-                  ]
-                : s.isChecklist
-                ? checklist()
-                : form(),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          // arkusz potrzebuje całej szerokości
+          constraints: BoxConstraints(
+            maxWidth: s.table && s.id != 'earth' ? 1600 : 760,
+          ),
+          // zwykła kolumna: punkty poza ekranem też zachowują wpisany tekst
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: s.table
+                  ? [
+                      MeasureRows(p, s.id, change: widget.change),
+                      const SizedBox(height: 14),
+                      ...form(),
+                    ]
+                  : s.isChecklist
+                  ? checklist()
+                  : form(),
+            ),
           ),
         ),
       ),
