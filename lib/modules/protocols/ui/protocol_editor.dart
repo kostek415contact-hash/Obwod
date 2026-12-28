@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:obwod/core/util/dates.dart';
-import 'package:obwod/modules/ai/data/ollama.dart';
-import 'package:obwod/modules/ai/data/points.dart';
-import 'package:obwod/modules/ai/ui/ai_points_screen.dart';
+import 'package:obwod/modules/protocols/data/advice.dart';
+import 'package:obwod/modules/protocols/data/describe.dart';
+import 'package:obwod/modules/protocols/ui/describe_screen.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/util/files.dart';
 import 'package:obwod/core/ui/widgets.dart';
@@ -172,37 +172,30 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     if (added != null && mounted) change(() => p.circuits.addAll(added));
   }
 
-  Future<void> fromAi() async {
+  Future<void> fromText() async {
     final groups = await Navigator.push<List<PointGroup>>(
       context,
-      MaterialPageRoute(builder: (_) => AiPointsScreen(widget.app)),
+      MaterialPageRoute(builder: (_) => const DescribeScreen()),
     );
     if (groups != null && mounted) {
       change(() => p.circuits.addAll(buildPoints(groups, p)));
     }
   }
 
-  bool advising = false;
-
-  /// Propozycja zaleceń z wyliczonych usterek; dopisuje się po zatwierdzeniu.
+  /// Zalecenia z usterek; dopisują się po sprawdzeniu i tylko raz.
   Future<void> advise() async {
-    final found = faults(p);
-    final messenger = ScaffoldMessenger.of(context);
-    void message(String text) =>
-        messenger.showSnackBar(SnackBar(content: Text(text)));
-    if (found.isEmpty) return message('Protokół nie ma usterek.');
-    setState(() => advising = true);
-    String? text;
-    try {
-      text = await adviceFor(Ollama.of(widget.app), found);
-    } on AiException catch (e) {
-      if (mounted) message(e.message);
+    final lines = [
+      for (final line in advice(p))
+        if (!p.notes.contains(line)) line,
+    ];
+    if (lines.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Nie ma nowych zaleceń.')));
+      return;
     }
-    if (!mounted) return;
-    setState(() => advising = false);
-    if (text == null) return;
     final v = await askFields(context, 'Zalecenia: sprawdź i popraw', {
-      'Dopisze się do uwag do orzeczenia': text,
+      'Dopisze się do uwag do orzeczenia': lines.join('\n'),
     }, lines: 10);
     if (v == null || !mounted || v[0].isEmpty) return;
     change(() {
@@ -443,7 +436,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     widget.app,
     p,
     onQuick: quick,
-    onAi: fromAi,
+    onDescribe: fromText,
     onPictures: () => tabs.animateTo(1),
     onData: () => tabs.animateTo(2),
     change: change,
@@ -524,11 +517,9 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
-            onPressed: advising ? null : advise,
-            icon: const Icon(Icons.auto_awesome),
-            label: Text(
-              advising ? 'Model pisze…' : 'Zaproponuj zalecenia (AI)',
-            ),
+            onPressed: advise,
+            icon: const Icon(Icons.edit_note),
+            label: const Text('Dopisz zalecenia z usterek'),
           ),
         ),
         extra('Opis prac instalacyjnych', 'works'),

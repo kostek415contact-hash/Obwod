@@ -1,11 +1,10 @@
 # Zmiany
 
-## 0.33.0
+## 0.34.0
 
-- AI na własnym komputerze (Ollama): Ustawienia → AI, instrukcja w docs/AI.md
-- protokół: punkty z opisu słowami albo ze zdjęcia rozdzielnicy, do zatwierdzenia przed dodaniem; odczytów AI nie wpisuje
-- protokół: propozycja zaleceń z wykrytych usterek (zakładka „Dane”)
-- paragony i faktury: przycisk „Zdjęcie (AI)”
+- protokół → „Z opisu”: piszesz lub dyktujesz, np. „kuchnia 4 gniazda B16, rcd 30 mA”, lista powstaje od razu; działa bez internetu i bez AI
+- przyjęte typowe zabezpieczenie i niezrozumiane słowa są zaznaczone
+- zakładka „Dane”: zalecenia z wykrytych usterek jednym przyciskiem
 
 ## 0.32.0
 

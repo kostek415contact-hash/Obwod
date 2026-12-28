@@ -1,12 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:obwod/modules/purchases/ui/receipt_photos.dart';
 import 'package:obwod/core/app.dart';
-import 'package:obwod/modules/ai/data/ollama.dart';
-import 'package:obwod/modules/ai/data/receipt.dart';
 import 'package:obwod/core/util/money.dart';
 import 'package:obwod/core/util/units.dart';
 import 'package:obwod/core/ui/widgets.dart';
@@ -132,29 +128,6 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
       }
     } catch (e) {
       if (mounted) message('Nie udało się odczytać zdjęcia: $e');
-    }
-    if (mounted) setState(() => busy = false);
-  }
-
-  /// Zdjęcie czyta model na komputerze zamiast zwykłego rozpoznawania tekstu.
-  Future<void> photoAi() async {
-    final ai = Ollama.of(widget.app);
-    if (!ai.ready) return message('Najpierw ustaw AI: Ustawienia → AI.');
-    try {
-      final f = await ImagePicker().pickImage(
-        source: Platform.isAndroid ? ImageSource.camera : ImageSource.gallery,
-        maxWidth: 2200,
-        maxHeight: 2200,
-        imageQuality: 92,
-      );
-      if (f == null || !mounted) return;
-      setState(() => busy = true);
-      final receipt = await receiptFromPhoto(ai, await f.readAsBytes());
-      if (!mounted) return;
-      setState(() => photos.add(f.path));
-      add(receipt);
-    } catch (e) {
-      if (mounted) message('$e');
     }
     if (mounted) setState(() => busy = false);
   }
@@ -380,11 +353,6 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                             : () => photo(ImageSource.gallery),
                       ),
                     ],
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.auto_awesome),
-                      label: const Text('Zdjęcie (AI)'),
-                      onPressed: busy ? null : photoAi,
-                    ),
                     OutlinedButton(
                       onPressed: busy ? null : paste,
                       child: const Text('Wklej tekst'),
