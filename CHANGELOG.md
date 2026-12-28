@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.47.0
+
+- Dane klienta w protokole: pobierane z kartoteki, można je poprawić tylko w tym protokole albo zapisać w karcie klienta. PDF pokazuje dane z protokołu.
+
 ## 0.46.0
 
 - Protokół w 6 krokach: Dane, Oględziny, Pomiary, Inne pomiary, Zdjęcia, Podsumowanie, z postępem przy nazwach i przyciskami Wstecz i Dalej.

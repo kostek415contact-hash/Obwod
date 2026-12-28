@@ -25,6 +25,8 @@ import 'package:obwod/modules/protocols/ui/measurements.dart';
 import 'package:obwod/modules/protocols/ui/pictures.dart';
 import 'package:obwod/modules/protocols/ui/quick_entry.dart';
 import 'package:obwod/modules/protocols/ui/old_points.dart';
+import 'package:obwod/modules/protocols/ui/client_section.dart';
+import 'package:obwod/modules/protocols/data/client_data.dart';
 import 'package:obwod/modules/protocols/ui/step_bar.dart';
 import 'package:obwod/modules/protocols/ui/summary_step.dart';
 import 'package:obwod/modules/protocols/ui/instructions_screen.dart';
@@ -51,7 +53,10 @@ class _ProtocolEditorState extends State<ProtocolEditor>
   late final tabs = TabController(
     length: stepNames.length,
     vsync: this,
-    initialIndex: p.circuits.isEmpty && p.forms.isEmpty ? 0 : 2,
+    initialIndex:
+        p.circuits.isEmpty && p.forms.keys.every((k) => k.startsWith('client.'))
+        ? 0
+        : 2,
   )..addListener(() => setState(() {}));
 
   late final presence = EditPresence(widget.app, 'protocol', p.id);
@@ -384,7 +389,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
       final files = ProtocolFiles(widget.app.directory);
       final job = protocolPdfJob(
         protocol: p,
-        client: widget.app.clients.byId(p.clientId),
+        client: protocolClient(p, widget.app.clients.byId(p.clientId)),
         settings: {
           for (final k in documentSettings) k: widget.app.settings.get(k),
         },
@@ -412,7 +417,9 @@ class _ProtocolEditorState extends State<ProtocolEditor>
       context,
       MaterialPageRoute(
         builder: (_) => SignatureScreen(
-          name: widget.app.clients.byId(p.clientId)?.name ?? '',
+          name:
+              protocolClient(p, widget.app.clients.byId(p.clientId))?.name ??
+              '',
           print: p.fingerprint,
           administrator: [
             widget.app.settings.get('company'),
@@ -435,7 +442,11 @@ class _ProtocolEditorState extends State<ProtocolEditor>
       allowNone: p.clientId != null,
     );
     if (choice != null && mounted) {
-      change(() => p.clientId = choice.client?.id);
+      change(() {
+        // dane poprzedniego klienta nie mogą przejść na nowego
+        if (choice.client?.id != p.clientId) useCard(p);
+        p.clientId = choice.client?.id;
+      });
       // zdjęcia idą za protokołem do galerii nowego klienta
       for (final ph in protocolPhotos(widget.app, p)) {
         widget.app.photos.save(ph..clientId = p.clientId ?? '');
@@ -572,17 +583,14 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     child: ListView(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
       children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.person_outline),
-          title: Text(
-            widget.app.clients.byId(p.clientId)?.name ?? 'Wybierz klienta',
-          ),
-          onTap: chooseClient,
-        ),
+        ClientSection(widget.app, p, onChoose: chooseClient, change: change),
         field('Numer protokołu', p.number, (v) => p.number = v),
         field('Nazwa', p.title, (v) => p.title = v),
         field('Adres obiektu', p.place, (v) => p.place = v),
+        const Padding(
+          padding: EdgeInsets.only(top: 4),
+          child: Text('Puste: obiekt pod adresem klienta.'),
+        ),
         const SizedBox(height: 10),
         Card(
           child: ListTile(
