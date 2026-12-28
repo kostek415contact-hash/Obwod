@@ -119,7 +119,7 @@ class MeasurementTree extends StatelessWidget {
           count: '$pictures',
           onTap: onPictures,
         ),
-        node('Dane i orzeczenie', indent: 0, onTap: onData),
+        node('Dane obiektu', indent: 0, onTap: onData),
       ],
     );
   }

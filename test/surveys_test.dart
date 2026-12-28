@@ -132,9 +132,11 @@ void main() {
       await openModule(t, 'Protokoły');
       await t.tap(find.text('Nowy protokół'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Badania'));
+      await t.ensureVisible(find.textContaining('2. Oględziny'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Dodaj badanie'));
+      await t.tap(find.textContaining('2. Oględziny'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Dodaj oględziny'));
       await t.pumpAndSettle();
       await t.tap(find.text('Oględziny instalacji odgromowej i uziomów'));
       await t.pumpAndSettle();
@@ -152,6 +154,10 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('wszystko zgodne'), findsOneWidget);
 
+      await t.ensureVisible(find.textContaining('4. Inne pomiary'));
+      await t.pumpAndSettle();
+      await t.tap(find.textContaining('4. Inne pomiary'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Dodaj badanie'));
       await t.pumpAndSettle();
       final card = find.text('Metryka urządzenia piorunochronnego');
@@ -175,7 +181,7 @@ void main() {
       await t.pumpAndSettle();
       expect(
         app.protocols.all().single.forms.keys,
-        everyElement(startsWith('card')),
+        everyElement(startsWith('lightningVisual')),
       );
     });
   }

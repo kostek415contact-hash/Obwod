@@ -215,12 +215,25 @@ class _QuickEntryState extends State<QuickEntry> {
         Icon(Icons.warning_amber, color: Colors.amber.shade700),
         const SizedBox(width: 10),
         Expanded(child: Text('Wynik nietypowy. $text')),
-        TextButton(
-          onPressed: () {
-            setState(value.clear);
-            focus.requestFocus();
-          },
-          child: const Text('Popraw'),
+        Column(
+          children: [
+            TextButton(
+              onPressed: () {
+                setState(value.clear);
+                focus.requestFocus();
+              },
+              child: const Text('Popraw'),
+            ),
+            TextButton(
+              onPressed: () {
+                if (typedPoint() case final c?) {
+                  keepReading(widget.p, c);
+                  enter();
+                }
+              },
+              child: const Text('Zostaw'),
+            ),
+          ],
         ),
       ],
     ),

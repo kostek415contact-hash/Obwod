@@ -77,7 +77,7 @@ void main() {
     await openModule(t, 'Protokoły');
     await t.tap(find.text('Nowy protokół'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Pomiary'));
+    await t.tap(find.textContaining('3. Pomiary'));
     await t.pumpAndSettle();
     await t.tap(find.text('Z opisu'));
     await t.pumpAndSettle();

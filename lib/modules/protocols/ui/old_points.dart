@@ -1,7 +1,11 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/util/dates.dart';
+import 'package:obwod/core/util/files.dart';
 import 'package:obwod/modules/protocols/data/history.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 
@@ -118,6 +122,20 @@ class _OldPointsScreenState extends State<OldPointsScreen> {
                       ? null
                       : () => Navigator.pop(context, added),
                   child: Text('Przenieś punkty: ${added.length}'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => deliverFile(
+                    context,
+                    'punkty-${source.id.substring(0, 6)}.csv',
+                    // znacznik BOM: arkusz sam rozpozna polskie litery
+                    Uint8List.fromList(
+                      utf8.encode('\uFEFF${pointList(source)}'),
+                    ),
+                    'text/csv',
+                  ),
+                  icon: const Icon(Icons.save_alt),
+                  label: const Text('Zapisz listę punktów do pliku'),
                 ),
               ],
             ],

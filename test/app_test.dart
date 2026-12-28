@@ -1002,7 +1002,9 @@ void main() {
       await t.tap(find.text('Nowy protokół'));
       await t.pumpAndSettle();
       // nowy protokół otwiera się na danych, punkty są w drugiej zakładce
-      await t.tap(find.text('Pomiary'));
+      await t.ensureVisible(find.textContaining('3. Pomiary'));
+      await t.pumpAndSettle();
+      await t.tap(find.textContaining('3. Pomiary'));
       await t.pumpAndSettle();
       await t.tap(find.text('Punkt'));
       await t.pumpAndSettle();

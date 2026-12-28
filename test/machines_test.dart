@@ -75,7 +75,9 @@ void main() {
       await openModule(t, 'Protokoły');
       await t.tap(find.text('Nowy protokół'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Badania'));
+      await t.ensureVisible(find.textContaining('4. Inne pomiary'));
+      await t.pumpAndSettle();
+      await t.tap(find.textContaining('4. Inne pomiary'));
       await t.pumpAndSettle();
       await t.tap(find.text('Dodaj badanie'));
       await t.pumpAndSettle();

@@ -7,9 +7,18 @@ import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/ui/tables.dart';
 
-/// Zakładka „Badania”: oględziny, ocena stanu i opisy dokładane do protokołu.
+/// Listy kontrolne to oględziny; tabele i opisy to inne pomiary.
+bool isInspection(Survey s) => s.isChecklist && !s.table;
+
+/// Krok z oględzinami albo z innymi pomiarami i opisami.
 class SurveysTab extends StatelessWidget {
-  const SurveysTab(this.p, {required this.change, super.key});
+  const SurveysTab(
+    this.p, {
+    required this.change,
+    required this.inspection,
+    super.key,
+  });
+  final bool inspection;
   final Protocol p;
   final void Function(VoidCallback) change;
 
@@ -21,7 +30,7 @@ class SurveysTab extends StatelessWidget {
   Future<void> add(BuildContext context) async {
     final left = [
       for (final s in surveys)
-        if (p.forms[s.id] == null) s,
+        if (isInspection(s) == inspection && p.forms[s.id] == null) s,
     ];
     final chosen = await showModalBottomSheet<Survey>(
       context: context,
@@ -92,18 +101,24 @@ class SurveysTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final added = surveysOf(p);
+    final added = [
+      for (final s in surveysOf(p))
+        if (isInspection(s) == inspection) s,
+    ];
+    final all = surveys.where((s) => isInspection(s) == inspection).length;
     return Narrow(
       child: ListView(
         padding: const EdgeInsets.all(12),
         children: [
           if (added.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 12),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
               child: Text(
-                'Pomiary punktów są w zakładce „Pomiary”. Tutaj dodasz '
-                'oględziny, uziemienia, ocenę stanu technicznego, '
-                'charakterystykę zasilania i metrykę odgromową.',
+                inspection
+                    ? 'Listy oględzin i oceny stanu. Dodaj te, które '
+                          'dotyczą tego obiektu.'
+                    : 'Uziomy, kable, silniki, zasilanie, metryka i inne. '
+                          'Pomiary punktów są w kroku „Pomiary”.',
               ),
             ),
           for (final s in added)
@@ -126,13 +141,13 @@ class SurveysTab extends StatelessWidget {
                 ),
               ),
             ),
-          if (added.length < surveys.length)
+          if (added.length < all)
             Align(
               alignment: Alignment.centerLeft,
               child: FilledButton.icon(
                 onPressed: () => add(context),
                 icon: const Icon(Icons.add),
-                label: const Text('Dodaj badanie'),
+                label: Text(inspection ? 'Dodaj oględziny' : 'Dodaj badanie'),
               ),
             ),
         ],

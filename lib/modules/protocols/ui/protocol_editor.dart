@@ -25,6 +25,8 @@ import 'package:obwod/modules/protocols/ui/measurements.dart';
 import 'package:obwod/modules/protocols/ui/pictures.dart';
 import 'package:obwod/modules/protocols/ui/quick_entry.dart';
 import 'package:obwod/modules/protocols/ui/old_points.dart';
+import 'package:obwod/modules/protocols/ui/step_bar.dart';
+import 'package:obwod/modules/protocols/ui/summary_step.dart';
 import 'package:obwod/modules/protocols/ui/instructions_screen.dart';
 import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/series_dialog.dart';
@@ -47,9 +49,9 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     with SingleTickerProviderStateMixin {
   /// Nowy protokół zaczyna od danych, wypełniany od pomiarów.
   late final tabs = TabController(
-    length: 4,
+    length: stepNames.length,
     vsync: this,
-    initialIndex: p.circuits.isEmpty && p.forms.isEmpty ? 3 : 0,
+    initialIndex: p.circuits.isEmpty && p.forms.isEmpty ? 0 : 2,
   )..addListener(() => setState(() {}));
 
   late final presence = EditPresence(widget.app, 'protocol', p.id);
@@ -369,15 +371,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
       if (point != null) {
         await edit(point);
       } else {
-        // braki wspólnych pomiarów poprawia się w tabeli
-        tabs.animateTo(
-          choice.text.startsWith('Brak pomiaru') ||
-                  choice.text.startsWith('Brak badania')
-              ? 0
-              : choice.text.contains('nieocenione')
-              ? 1
-              : 3,
-        );
+        tabs.animateTo(stepOf(choice));
       }
     }
     return false;
@@ -455,24 +449,20 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     Navigator.pop(context);
   }
 
+  Future<void> fix(Gap g) async {
+    if (g.circuit case final point?) {
+      await edit(point);
+    } else {
+      tabs.animateTo(stepOf(g));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final screen = Scaffold(
       appBar: AppBar(
         title: const Text('Protokół'),
-        bottom: TabBar(
-          controller: tabs,
-          tabs: [
-            const Tab(text: 'Pomiary'),
-            const Tab(text: 'Badania'),
-            Tab(
-              text: p.pictures.isEmpty
-                  ? 'Zdjęcia'
-                  : 'Zdjęcia (${p.pictures.length})',
-            ),
-            const Tab(text: 'Dane'),
-          ],
-        ),
+        bottom: StepBar(p, tabs),
         actions: [
           IconButton(
             onPressed: () => InstructionsScreen.show(context, widget.app),
@@ -504,26 +494,45 @@ class _ProtocolEditorState extends State<ProtocolEditor>
       ),
       // na dużym ekranie „Punkt” jest w pasku nad tabelą
       floatingActionButton:
-          tabs.index != 0 || MediaQuery.sizeOf(context).width >= 900
+          tabs.index != 2 || MediaQuery.sizeOf(context).width >= 900
           ? null
           : FloatingActionButton.extended(
               onPressed: add,
               icon: const Icon(Icons.add),
               label: const Text('Punkt'),
             ),
+      bottomNavigationBar: StepFooter(tabs),
       body: EditArea(
         presence,
         TabBarView(
           controller: tabs,
           physics: const NeverScrollableScrollPhysics(),
           children: [
-            measurements(),
-            SurveysTab(p, change: change),
-            PicturesTab(widget.app, p, change: change),
             data(),
+            SurveysTab(p, change: change, inspection: true),
+            measurements(),
+            SurveysTab(p, change: change, inspection: false),
+            PicturesTab(widget.app, p, change: change),
+            summary(),
           ],
         ),
       ),
+    );
+    const digits = [
+      LogicalKeyboardKey.digit1,
+      LogicalKeyboardKey.digit2,
+      LogicalKeyboardKey.digit3,
+      LogicalKeyboardKey.digit4,
+      LogicalKeyboardKey.digit5,
+      LogicalKeyboardKey.digit6,
+    ];
+    return CallbackShortcuts(
+      bindings: {
+        for (final (i, key) in digits.indexed)
+          SingleActivator(key, control: true): () => tabs.animateTo(i),
+        const SingleActivator(LogicalKeyboardKey.keyP, control: true): pdf,
+      },
+      child: Focus(autofocus: true, child: screen),
     );
   }
 
@@ -532,8 +541,8 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     p,
     onQuick: quick,
     onDescribe: fromText,
-    onPictures: () => tabs.animateTo(2),
-    onData: () => tabs.animateTo(3),
+    onPictures: () => tabs.animateTo(4),
+    onData: () => tabs.animateTo(0),
     change: change,
     onEdit: edit,
     onSeries: series,
@@ -597,58 +606,6 @@ class _ProtocolEditorState extends State<ProtocolEditor>
             weatherPicked++;
           }),
         ),
-        field(
-          'Data następnego badania (dd.mm.rrrr)',
-          p.nextDate,
-          (v) => p.nextDate = v,
-          key: ValueKey(nextDatePicked),
-        ),
-        Wrap(
-          spacing: 6,
-          children: [
-            for (final (label, years) in [('za rok', 1), ('za 5 lat', 5)])
-              ActionChip(
-                label: Text(label),
-                onPressed: () => change(() {
-                  final d = DateTime.fromMillisecondsSinceEpoch(p.createdAt);
-                  p.nextDate = formatDay(
-                    DateTime(
-                      d.year + years,
-                      d.month,
-                      d.day,
-                    ).millisecondsSinceEpoch,
-                  );
-                  nextDatePicked++;
-                }),
-              ),
-          ],
-        ),
-        field(
-          'Uwagi do orzeczenia',
-          p.notes,
-          (v) => p.notes = v,
-          lines: 6,
-          key: ValueKey('notes$notesFilled'),
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: advise,
-            icon: const Icon(Icons.edit_note),
-            label: const Text('Dopisz zalecenia z usterek'),
-          ),
-        ),
-        ...ready('Dopisek do orzeczenia', 'verdictNote', const [
-          'Usterki należy usunąć i powtórzyć pomiary.',
-          'Sprawdzać przyciskiem TEST wyłączniki różnicowoprądowe.',
-          'Zaleca się modernizację instalacji z przewodem PEN.',
-        ]),
-        extra('Opis prac instalacyjnych', 'works'),
-        ...ready('Ograniczenia przy pomiarach', 'limitations', const [
-          'Brak dostępu do części pomieszczeń.',
-          'Nie odłączano urządzeń wrażliwych.',
-        ]),
-        extra('Niezgodności z normami', 'deviations'),
         const SizedBox(height: 10),
         Wrap(
           spacing: 6,
@@ -682,13 +639,73 @@ class _ProtocolEditorState extends State<ProtocolEditor>
           value: p.strict,
           onChanged: (v) => change(() => p.strict = v),
         ),
-        const Divider(),
-        SignatureTile(
-          p,
-          onSign: sign,
-          onRemove: () => change(() => p.signature = ''),
-        ),
       ],
     ),
+  );
+
+  Widget summary() => SummaryStep(
+    p,
+    onFix: fix,
+    onPdf: pdf,
+    children: [
+      field(
+        'Data następnego badania (dd.mm.rrrr)',
+        p.nextDate,
+        (v) => p.nextDate = v,
+        key: ValueKey(nextDatePicked),
+      ),
+      Wrap(
+        spacing: 6,
+        children: [
+          for (final (label, years) in [('za rok', 1), ('za 5 lat', 5)])
+            ActionChip(
+              label: Text(label),
+              onPressed: () => change(() {
+                final d = DateTime.fromMillisecondsSinceEpoch(p.createdAt);
+                p.nextDate = formatDay(
+                  DateTime(
+                    d.year + years,
+                    d.month,
+                    d.day,
+                  ).millisecondsSinceEpoch,
+                );
+                nextDatePicked++;
+              }),
+            ),
+        ],
+      ),
+      field(
+        'Uwagi do orzeczenia',
+        p.notes,
+        (v) => p.notes = v,
+        lines: 6,
+        key: ValueKey('notes$notesFilled'),
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: advise,
+          icon: const Icon(Icons.edit_note),
+          label: const Text('Dopisz zalecenia z usterek'),
+        ),
+      ),
+      ...ready('Dopisek do orzeczenia', 'verdictNote', const [
+        'Usterki należy usunąć i powtórzyć pomiary.',
+        'Sprawdzać przyciskiem TEST wyłączniki różnicowoprądowe.',
+        'Zaleca się modernizację instalacji z przewodem PEN.',
+      ]),
+      extra('Opis prac instalacyjnych', 'works'),
+      ...ready('Ograniczenia przy pomiarach', 'limitations', const [
+        'Brak dostępu do części pomieszczeń.',
+        'Nie odłączano urządzeń wrażliwych.',
+      ]),
+      extra('Niezgodności z normami', 'deviations'),
+      const Divider(),
+      SignatureTile(
+        p,
+        onSign: sign,
+        onRemove: () => change(() => p.signature = ''),
+      ),
+    ],
   );
 }

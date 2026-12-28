@@ -313,6 +313,10 @@ class _MeasurementsState extends State<Measurements> {
                 'Punkt ${numbers[c.id]} ${c.name}, wynik nietypowy. $why',
               ),
             ),
+            TextButton(
+              onPressed: () => widget.change(() => keepReading(widget.p, c)),
+              child: const Text('Zostaw, zmierzyłem tak'),
+            ),
           ],
         ),
       );

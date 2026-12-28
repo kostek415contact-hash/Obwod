@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.46.0
+
+- Protokół w 6 krokach: Dane, Oględziny, Pomiary, Inne pomiary, Zdjęcia, Podsumowanie, z postępem przy nazwach i przyciskami Wstecz i Dalej.
+- Podsumowanie: ocena z wyników, usterki, braki (kliknięcie prowadzi do miejsca), orzeczenie, podpis i PDF.
+- Lista punktów ze starego protokołu do pliku CSV.
+- „Zostaw, zmierzyłem tak” przy ostrzeżeniu o nietypowym wyniku.
+- Skróty: Ctrl+1–6 (kroki), Ctrl+P (PDF).
+
 ## 0.45.0
 
 - Szybkie wpisywanie od nowa: duże cyfry, własna klawiatura na telefonie, pasek z dopuszczalną wartością, przełączanie badania, cofanie do poprzedniego punktu.

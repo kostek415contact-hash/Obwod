@@ -30,11 +30,18 @@ Circuit? previousPoint(Protocol p, Circuit c, List<Protocol> older) {
   return null;
 }
 
+/// „Zostaw, zmierzyłem tak”: pamiętany jest potwierdzony odczyt, więc po jego
+/// zmianie ostrzeżenie może wrócić.
+String oddKey(Circuit c) => 'odd.${c.id}';
+
+void keepReading(Protocol p, Circuit c) =>
+    p.forms[oddKey(c)] = formatNumber(c.zs, 3);
+
 /// Uwaga o nietypowym Zs albo null. To podpowiedź do sprawdzenia odczytu: nie
 /// zmienia oceny i nie wynika z normy.
 String? unusualZs(Protocol p, Circuit c, {double? previous}) {
   final z = c.zs;
-  if (z == null) return null;
+  if (z == null || p.forms[oddKey(c)] == formatNumber(z, 3)) return null;
   bool far(double from) => from > 0 && z > from * 2 && z - from > 0.3;
   final near = [
     for (final o in p.circuits)
@@ -92,4 +99,40 @@ List<Circuit> copyPoints(Protocol from, Protocol to, Set<String> places) {
     );
   }
   return added;
+}
+
+/// Lista punktów do arkusza (CSV ze średnikami), bez odczytów.
+String pointList(Protocol p) {
+  String cell(String v) {
+    // arkusz nie może potraktować nazwy jak formuły
+    final safe = v.startsWith(RegExp(r'[=+\-@\t\r]')) ? "'$v" : v;
+    return safe.contains(RegExp('[;"\r\n]'))
+        ? '"${safe.replaceAll('"', '""')}"'
+        : safe;
+  }
+
+  String line(List<String> cells) => cells.map(cell).join(';');
+  return [
+    line(const [
+      'Lp.',
+      'Piętro',
+      'Pomieszczenie',
+      'Punkt',
+      'Obwód',
+      'Zabezpieczenie',
+      'RCD',
+      'Układ',
+    ]),
+    for (final (i, c) in p.ordered.indexed)
+      line([
+        '${i + 1}',
+        c.floor,
+        c.room,
+        c.name,
+        c.symbol,
+        protectionLabel(c.type, formatNumber(c.amps ?? c.ia)),
+        c.hasRcd ? '${c.rcdMa} mA ${c.rcdType}' : '',
+        p.networkOf(c),
+      ]),
+  ].join('\r\n');
 }
