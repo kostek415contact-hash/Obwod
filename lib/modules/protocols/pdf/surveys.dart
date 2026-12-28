@@ -17,47 +17,24 @@ List<pw.Widget> surveysSection(PdfContext x) {
       ..add(x.mark('survey:${s.id}'))
       ..add(x.bar(s.title, size: 10));
     if (s.table) {
-      final rows = earthRows(p);
+      result.add(s.id == 'cables' ? _cables(x) : _earth(x));
+      result.add(pw.SizedBox(height: 4));
       result.add(
-        x.grid(
-          ['Lp.', 'Uziom', 'RE [Ω]', 'Kp', 'R [Ω]', 'Ra [Ω]', 'Ocena'],
-          [
-            for (final (n, r) in rows.indexed)
-              [
-                '${n + 1}',
-                r.name,
-                r.get('r'),
-                r.get('kp'),
-                formatNumber(r.corrected),
-                r.get('ra'),
-                switch (r.verdict) {
-                  Verdict.ok => 'Pozytywna',
-                  Verdict.fail => 'NEGATYWNA',
-                  Verdict.incomplete => 'Brak danych',
-                },
-              ],
-          ],
-          widths: const {
-            0: pw.FixedColumnWidth(20),
-            1: pw.FlexColumnWidth(3),
-            2: pw.FlexColumnWidth(1),
-            3: pw.FlexColumnWidth(1),
-            4: pw.FlexColumnWidth(1),
-            5: pw.FlexColumnWidth(1),
-            6: pw.FlexColumnWidth(1.4),
-          },
-          left: 1,
+        pw.Text(
+          s.id == 'cables'
+              ? 'U: napięcie probiercze; Ra: wartość wymagana. Ocena pozytywna, '
+                    'gdy każdy wynik jest nie mniejszy niż Ra.'
+              : 'RE: zmierzona rezystancja uziemienia; Kp: współczynnik '
+                    'sezonowych zmian rezystywności gruntu; R = RE × Kp; Ra: '
+                    'wartość wymagana. Ocena pozytywna, gdy R ≤ Ra.',
+          style: small,
         ),
       );
-      result
-        ..add(pw.SizedBox(height: 4))
-        ..add(
-          pw.Text(
-            'RE: zmierzona rezystancja uziemienia; Kp: współczynnik poprawkowy; '
-            'R = RE × Kp; Ra: wartość wymagana. Ocena pozytywna, gdy R ≤ Ra.',
-            style: small,
-          ),
-        );
+      if (s.id == 'earth') {
+        if (p.forms['earth.soil'] case final soil?) {
+          result.add(x.labelled('Stan gruntu w czasie pomiaru', soil));
+        }
+      }
       for (final f in s.fields) {
         if (p.forms['${s.id}.${f.key}'] case final value?) {
           result.add(x.labelled(f.label, value));
@@ -123,3 +100,66 @@ List<pw.Widget> surveysSection(PdfContext x) {
   }
   return result;
 }
+
+String _ocena(Verdict v) => switch (v) {
+  Verdict.ok => 'Pozytywna',
+  Verdict.fail => 'NEGATYWNA',
+  Verdict.incomplete => 'Brak danych',
+};
+
+pw.Widget _earth(PdfContext x) => x.grid(
+  ['Lp.', 'Uziom', 'Wykonanie', 'RE [Ω]', 'Kp', 'R [Ω]', 'Ra [Ω]', 'Ocena'],
+  [
+    for (final (n, r) in earthRows(x.protocol).indexed)
+      [
+        '${n + 1}',
+        r.name,
+        electrodes[r.get('typ')] ?? '',
+        r.get('r'),
+        r.kp,
+        formatNumber(r.corrected),
+        r.get('ra'),
+        _ocena(r.verdict),
+      ],
+  ],
+  widths: const {
+    0: pw.FixedColumnWidth(18),
+    1: pw.FlexColumnWidth(2.2),
+    2: pw.FlexColumnWidth(2.2),
+    3: pw.FlexColumnWidth(1),
+    4: pw.FlexColumnWidth(0.8),
+    5: pw.FlexColumnWidth(1),
+    6: pw.FlexColumnWidth(1),
+    7: pw.FlexColumnWidth(1.6),
+  },
+  left: 1,
+);
+
+pw.Widget _cables(PdfContext x) => x.grid(
+  ['Lp.', 'Kabel', 'Typ', 'U [V]', 'Wyniki [MΩ]', 'Ra [MΩ]', 'Ocena'],
+  [
+    for (final (n, r) in cableRows(x.protocol).indexed)
+      [
+        '${n + 1}',
+        r.name,
+        r.get('typ'),
+        r.get('u'),
+        [
+          for (final pair in r.pairs)
+            '$pair: ${r.get(pair).isEmpty ? '-' : r.get(pair)}',
+        ].join(', '),
+        r.get('ra'),
+        _ocena(r.verdict),
+      ],
+  ],
+  widths: const {
+    0: pw.FixedColumnWidth(18),
+    1: pw.FlexColumnWidth(2),
+    2: pw.FlexColumnWidth(1.6),
+    3: pw.FlexColumnWidth(0.8),
+    4: pw.FlexColumnWidth(4),
+    5: pw.FlexColumnWidth(0.9),
+    6: pw.FlexColumnWidth(1.5),
+  },
+  left: 1,
+);

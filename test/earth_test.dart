@@ -32,6 +32,41 @@ void main() {
     expect(surveyFaults(p).single, contains('Uziom 2'));
   });
 
+  test('Kp z rodzaju uziomu i stanu gruntu', () {
+    final p = Protocol()..forms['earth'] = '1';
+    final r = addEarthRow(p, 'a')
+      ..set('typ', 'poziomy')
+      ..set('r', '5')
+      ..set('ra', '10');
+    expect(r.verdict, Verdict.incomplete);
+    p.forms['earth.soil'] = 'suchy';
+    expect([r.kp, r.corrected], ['1,4', 7.0]);
+    p.forms['earth.soil'] = 'mokry';
+    expect([r.kp, r.verdict], ['3,0', Verdict.fail]);
+    r.set('kp', '1,5');
+    expect(r.verdict, Verdict.ok);
+    expect(tableKp('mieszany', 'suchy'), '');
+  });
+
+  test('kable: pary według żył i ocena', () {
+    final p = Protocol()..forms['cables'] = '1';
+    final a = addCableRow(p, 'a');
+    expect(a.pairs.length, 10);
+    a.set('zyly', '4');
+    expect(a.pairs.length, 6);
+    a.set('zyly', '3');
+    for (final pair in a.pairs) {
+      a.set(pair, '>999');
+    }
+    expect(p.verdict, Verdict.ok);
+    a.set('L-PE', '0,4');
+    expect(p.verdict, Verdict.fail);
+    expect(surveyFaults(p).single, contains('Kabel 1'));
+    expect(addCableRow(p, 'b').get('L-PE'), '');
+    a.remove();
+    expect(cableRows(p).length, 1);
+  });
+
   test('PDF z uziomami', () async {
     final p = Protocol(number: '1')..forms['earth'] = '1';
     addEarthRow(p, 'a')
@@ -39,6 +74,13 @@ void main() {
       ..set('r', '7')
       ..set('kp', '1,4')
       ..set('ra', '10');
+    p.forms
+      ..['cables'] = '1'
+      ..['earth.soil'] = 'wilgotny';
+    addCableRow(p, 'k')
+      ..set('name', 'ZK - RG')
+      ..set('typ', 'YKY 5x10')
+      ..set('L1-PE', '500');
     ByteData font(String name) =>
         File('assets/fonts/$name').readAsBytesSync().buffer.asByteData();
     final pdf = await buildProtocolPdf(

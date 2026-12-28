@@ -1,29 +1,46 @@
 import 'package:obwod/modules/protocols/data/circuit.dart';
 import 'package:obwod/modules/protocols/data/protocol.dart';
+import 'package:obwod/modules/protocols/data/rows.dart';
 
-/// Pomiar jednego uziomu. Leży w [Protocol.forms] pod „earth.row.<id>.<pole>”,
-/// więc przy synchronizacji łączy się pole po polu.
-class EarthRow {
-  EarthRow(this.p, this.id);
-  final Protocol p;
-  final String id;
+/// Sposób wykonania uziomu.
+const electrodes = {
+  'poziomy': 'poziomy (bednarka, otok), 0,6–1 m',
+  'pionowy': 'pionowy 2,5–5 m',
+  'gleboki': 'pionowy ponad 5 m',
+  'mieszany': 'mieszany lub fundamentowy',
+};
 
-  static const prefix = 'earth.row.';
+/// Stan gruntu w czasie pomiaru.
+const soils = {'suchy': 'suchy', 'wilgotny': 'wilgotny', 'mokry': 'mokry'};
 
-  String get(String field) => p.forms['$prefix$id.$field'] ?? '';
-  void set(String field, String value) => value.isEmpty
-      ? p.forms.remove('$prefix$id.$field')
-      : p.forms['$prefix$id.$field'] = value;
+/// Współczynniki sezonowych zmian rezystywności gruntu z literatury (za
+/// K. Wołkowińskim). Dla układu mieszanego tablica nie daje wartości.
+const _kp = {
+  'poziomy': {'suchy': '1,4', 'wilgotny': '2,2', 'mokry': '3,0'},
+  'pionowy': {'suchy': '1,2', 'wilgotny': '1,6', 'mokry': '2,0'},
+  'gleboki': {'suchy': '1,1', 'wilgotny': '1,2', 'mokry': '1,3'},
+};
 
-  String get name => get('name');
+String tableKp(String electrode, String soil) => _kp[electrode]?[soil] ?? '';
+
+class EarthRow extends MeasureRow {
+  EarthRow(Protocol p, String id) : super(p, 'earth', id);
+
+  /// Kp wpisany ręcznie wygrywa z tablicą.
+  String get kp => get('kp').isNotEmpty
+      ? get('kp')
+      : tableKp(get('typ'), p.forms['earth.soil'] ?? '');
 
   /// Rezystancja po poprawce sezonowej: R = RE × Kp.
   double? get corrected {
     final re = parseNumber(get('r'));
-    final kp = parseNumber(get('kp'));
-    return re == null || kp == null || re < 0 || kp <= 0 ? null : re * kp;
+    final factor = parseNumber(kp);
+    return re == null || factor == null || re < 0 || factor <= 0
+        ? null
+        : re * factor;
   }
 
+  @override
   Verdict get verdict {
     final r = corrected;
     final required = parseNumber(get('ra'));
@@ -32,27 +49,16 @@ class EarthRow {
   }
 }
 
-/// Uziomy w kolejności dodania.
-List<EarthRow> earthRows(Protocol p) {
-  final ids = <String>{
-    for (final key in p.forms.keys)
-      if (key.startsWith(EarthRow.prefix))
-        key.substring(EarthRow.prefix.length).split('.').first,
-  };
-  final rows = [for (final id in ids) EarthRow(p, id)];
-  int order(EarthRow r) => int.tryParse(r.get('n')) ?? 0;
-  return rows..sort((a, b) {
-    final by = order(a) - order(b);
-    return by != 0 ? by : a.id.compareTo(b.id);
-  });
-}
+List<EarthRow> earthRows(Protocol p) => [
+  for (final id in rowIds(p, 'earth')) EarthRow(p, id),
+];
 
-/// Nowy wiersz: Kp i wartość wymagana jak w poprzednim, odczyt pusty.
+/// Nowy wiersz: rodzaj, Kp i wartość wymagana jak w poprzednim, odczyt pusty.
 EarthRow addEarthRow(Protocol p, String id) {
   final last = earthRows(p).lastOrNull;
-  final row = EarthRow(p, id)
-    ..set('n', '${(int.tryParse(last?.get('n') ?? '') ?? 0) + 1}')
+  return EarthRow(p, id)
+    ..set('n', nextOrder(p, 'earth'))
+    ..set('typ', last?.get('typ') ?? '')
     ..set('kp', last?.get('kp') ?? '')
     ..set('ra', last?.get('ra') ?? '');
-  return row;
 }

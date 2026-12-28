@@ -1,5 +1,7 @@
 import 'package:obwod/modules/protocols/data/circuit.dart';
+import 'package:obwod/modules/protocols/data/cables.dart';
 import 'package:obwod/modules/protocols/data/earth.dart';
+import 'package:obwod/modules/protocols/data/rows.dart';
 import 'package:obwod/modules/protocols/data/protocol.dart';
 
 /// Badania dokładane do protokołu obok pomiarów punktów. Treść trzyma płaska
@@ -23,7 +25,7 @@ class Survey {
 
   bool get isChecklist => items.isNotEmpty;
 
-  /// Tabela pomiarów uziomów ([earthRows]); [fields] to opis pod nią.
+  /// Tabela pomiarów ([tableRows]); [fields] to opis pod nią.
   final bool table;
 }
 
@@ -81,12 +83,19 @@ const surveys = <Survey>[
     fields: [
       SurveyField(
         'grunt',
-        'Stan gruntu i pogoda',
-        picks: ['grunt suchy', 'grunt wilgotny', 'grunt mokry'],
+        'Pogoda i uwagi o gruncie',
+        picks: ['bez opadów', 'po opadach', 'mróz'],
       ),
       SurveyField('metoda', 'Metoda pomiaru', picks: ['3-biegunowa', 'cęgowa']),
       SurveyField('uwagi', 'Uwagi', lines: 4),
     ],
+  ),
+  Survey(
+    'cables',
+    'Pomiary',
+    'Izolacja kabli',
+    table: true,
+    fields: [SurveyField('uwagi', 'Uwagi', lines: 4)],
   ),
   Survey(
     'lightningVisual',
@@ -261,9 +270,12 @@ List<(String, String)> surveyItems(Protocol p, Survey s) {
   return [...s.items, ...own];
 }
 
+List<MeasureRow> tableRows(Protocol p, String survey) =>
+    survey == 'cables' ? cableRows(p) : earthRows(p);
+
 int unrated(Protocol p, Survey s) {
   if (s.table) {
-    final rows = earthRows(p);
+    final rows = tableRows(p, s.id);
     // sama tabela bez wierszy to też brak
     return rows.isEmpty
         ? 1
@@ -278,7 +290,7 @@ int unrated(Protocol p, Survey s) {
 /// Ocena listy; pola opisowe nie mają oceny.
 Verdict? surveyVerdict(Protocol p, Survey s) {
   if (s.table) {
-    final rows = [for (final r in earthRows(p)) r.verdict];
+    final rows = [for (final r in tableRows(p, s.id)) r.verdict];
     if (rows.contains(Verdict.fail)) return Verdict.fail;
     return unrated(p, s) > 0 ? Verdict.incomplete : Verdict.ok;
   }
@@ -292,6 +304,11 @@ Verdict? surveyVerdict(Protocol p, Survey s) {
 
 /// Niezgodności z list, do usterek w PDF.
 List<String> surveyFaults(Protocol p) => [
+  if (p.forms['cables'] != null)
+    for (final (i, r) in cableRows(p).indexed)
+      if (r.verdict == Verdict.fail)
+        'Kabel ${i + 1}${r.name.isEmpty ? '' : ' ${r.name}'}: izolacja '
+            '${r.weakest} MΩ, wymagane ${r.get('ra')} MΩ',
   if (p.forms['earth'] != null)
     for (final (i, r) in earthRows(p).indexed)
       if (r.verdict == Verdict.fail)

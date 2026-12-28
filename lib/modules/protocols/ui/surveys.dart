@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/quick_picks.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/ui/tables.dart';
 
 /// Zakładka „Badania”: oględziny, ocena stanu i opisy dokładane do protokołu.
 class SurveysTab extends StatelessWidget {
@@ -292,115 +292,6 @@ class _SurveyScreenState extends State<SurveyScreen> {
     input('${s.id}.remarks', 'Uwagi', lines: 6),
   ];
 
-  Widget earthField(
-    EarthRow r,
-    String field,
-    String label, {
-    bool number = true,
-  }) => TextFormField(
-    key: ValueKey('${r.id}.$field#$picked'),
-    initialValue: r.get(field),
-    keyboardType: number
-        ? const TextInputType.numberWithOptions(decimal: true)
-        : null,
-    inputFormatters: number
-        ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))]
-        : null,
-    decoration: InputDecoration(labelText: label, isDense: true),
-    // ocena pod polami liczy się od razu
-    onChanged: (v) => change(() => r.set(field, v.trim())),
-  );
-
-  Widget earthCard(int number, EarthRow r) {
-    final verdict = r.verdict;
-    final color = switch (verdict) {
-      Verdict.ok => Colors.green,
-      Verdict.fail => Theme.of(context).colorScheme.error,
-      Verdict.incomplete => Theme.of(context).colorScheme.outline,
-    };
-    return Card(
-      key: ValueKey(r.id),
-      margin: const EdgeInsets.only(bottom: 10),
-      clipBehavior: Clip.antiAlias,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(left: BorderSide(color: color, width: 5)),
-        ),
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: earthField(
-                    r,
-                    'name',
-                    'Uziom $number: nazwa lub miejsce',
-                    number: false,
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Usuń uziom $number',
-                  onPressed: () async {
-                    if (!await confirm(context, 'Usunąć uziom $number?')) {
-                      return;
-                    }
-                    change(
-                      () => p.forms.removeWhere(
-                        (k, _) => k.startsWith('${EarthRow.prefix}${r.id}.'),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(child: earthField(r, 'r', 'RE [Ω]')),
-                const SizedBox(width: 8),
-                Expanded(child: earthField(r, 'kp', 'Kp')),
-                const SizedBox(width: 8),
-                Expanded(child: earthField(r, 'ra', 'Ra [Ω]')),
-              ],
-            ),
-            QuickPicks(
-              const ['10', '30', '100'],
-              (v) => change(() {
-                r.set('ra', v);
-                picked++;
-              }),
-              label: 'Ra',
-            ),
-            Text(
-              r.corrected == null
-                  ? 'Wpisz RE i Kp.'
-                  : 'R = RE × Kp = ${formatNumber(r.corrected)} Ω'
-                        '${verdict == Verdict.incomplete ? '' : ' · ocena ${verdict.label}'}',
-              style: TextStyle(color: color, fontWeight: FontWeight.w600),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<Widget> earthTable() => [
-    for (final (i, r) in earthRows(p).indexed) earthCard(i + 1, r),
-    Align(
-      alignment: Alignment.centerLeft,
-      child: FilledButton.icon(
-        onPressed: () => change(() => addEarthRow(p, newId())),
-        icon: const Icon(Icons.add),
-        label: const Text('Dodaj uziom'),
-      ),
-    ),
-    const SizedBox(height: 14),
-    ...form(),
-  ];
-
   List<Widget> form() => [
     if (s.id == 'supply') ...[
       Text('Układ sieci z pomiarów: ${p.usedNetworks.join(', ')}'),
@@ -442,7 +333,11 @@ class _SurveyScreenState extends State<SurveyScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: s.table
-              ? earthTable()
+              ? [
+                  MeasureRows(p, s.id, change: widget.change),
+                  const SizedBox(height: 14),
+                  ...form(),
+                ]
               : s.isChecklist
               ? checklist()
               : form(),

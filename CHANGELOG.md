@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.38.0
+
+- program na komputerze otwiera się w zmaksymalizowanym oknie
+- uziemienia: wybierasz sposób wykonania uziomu i stan gruntu, a Kp wstawia się sam z tablicy (można go nadpisać)
+- nowe badanie „Izolacja kabli”: 3, 4 lub 5 żył, pola na każdą parę, ocena i tabela w PDF
+- przed otwarciem protokołu na drugim urządzeniu zaktualizuj aplikację
+
 ## 0.37.0
 
 - „Dodaj badanie” → „Uziemienia”: tabela uziomów, R = RE × Kp liczone samo, ocena względem wartości wymaganej (Ra), wyniki i usterki w PDF
