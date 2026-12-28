@@ -9,40 +9,15 @@ const cableCores = {
   '5': '5 żył (3L, N, PE)',
 };
 
-class CableRow extends MeasureRow {
+class CableRow extends InsulationRow {
   CableRow(Protocol p, String id) : super(p, 'cables', id);
 
+  @override
   List<String> get pairs => switch (get('zyly')) {
     '3' => isolationPairs(1, 'TN-S'),
     '4' => isolationPairs(3, 'TN-C'),
     _ => isolationPairs(3, 'TN-S'),
   };
-
-  @override
-  Verdict get verdict {
-    final required = parseNumber(get('ra'));
-    final values = [for (final pair in pairs) parseInsulation(get(pair))];
-    if (required != null && values.nonNulls.any((v) => v < required)) {
-      return Verdict.fail;
-    }
-    return required == null || values.contains(null)
-        ? Verdict.incomplete
-        : Verdict.ok;
-  }
-
-  /// Najsłabszy z wpisanych wyników.
-  String get weakest {
-    String result = '';
-    double? low;
-    for (final pair in pairs) {
-      final v = parseInsulation(get(pair));
-      if (v != null && (low == null || v < low)) {
-        low = v;
-        result = '${get(pair)} ($pair)';
-      }
-    }
-    return result;
-  }
 }
 
 List<CableRow> cableRows(Protocol p) => [

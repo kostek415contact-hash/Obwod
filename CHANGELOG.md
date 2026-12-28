@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.42.0
+
+- Badania izolacji silników, styczników, wyłączników i transformatorów.
+
 ## 0.41.0
 
 - Producent i model zabezpieczenia oraz RCD w punktach, serii, tabeli i PDF.

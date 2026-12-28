@@ -50,6 +50,38 @@ const List<Instruction> instructions = [
     ],
   ),
   (
+    id: 'motors',
+    title: 'Izolacja silników',
+    steps: [
+      'Wyłącz zasilanie, zabezpiecz przed załączeniem i sprawdź brak napięcia.',
+      'Odłącz przewody zasilające i urządzenia pomocnicze.',
+      'Rozładuj badane uzwojenie (uziemienie, dla silników do 1 kV około minuty).',
+      'Mierz uzwojenia względem obudowy, a gdy są rozdzielone, także między sobą.',
+      'Po pomiarze ponownie rozładuj uzwojenie.',
+    ],
+  ),
+  (
+    id: 'switches',
+    title: 'Styczniki i wyłączniki',
+    steps: [
+      'Wyłącz zasilanie po obu stronach aparatu i sprawdź brak napięcia.',
+      'Odłącz obwody elektroniczne, które napięcie próby mogłoby uszkodzić.',
+      'Przy zamkniętych torach mierz między biegunami i względem obudowy.',
+      'Przy otwartym aparacie mierz każdy tor (wejście–wyjście).',
+      'Dla stycznika zmierz też cewkę względem obudowy (A1-PE).',
+    ],
+  ),
+  (
+    id: 'transformers',
+    title: 'Transformatory',
+    steps: [
+      'Wyłącz i uziem obie strony, sprawdź brak napięcia i odłącz przewody.',
+      'Oczyść i osusz izolatory.',
+      'Mierz GN–DN, GN–obudowa i DN–obudowa; pozostałe uzwojenia uziem.',
+      'Po każdym pomiarze rozładuj uzwojenie.',
+    ],
+  ),
+  (
     id: 'insulation',
     title: 'Rezystancja izolacji',
     steps: [

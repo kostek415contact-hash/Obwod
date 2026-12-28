@@ -23,6 +23,42 @@ abstract class MeasureRow {
       p.forms.removeWhere((k, _) => k.startsWith('${prefix(survey)}$id.'));
 }
 
+/// Wiersz z kilkoma pomiarami izolacji ocenianymi względem jednego minimum.
+abstract class InsulationRow extends MeasureRow {
+  InsulationRow(super.p, super.survey, super.id);
+
+  List<String> get pairs;
+
+  /// Najmniejsza wymagana wartość [MΩ], tekstem.
+  String get required => get('ra');
+
+  @override
+  Verdict get verdict {
+    final min = parseNumber(required);
+    final values = [for (final pair in pairs) parseInsulation(get(pair))];
+    if (min != null && values.nonNulls.any((v) => v < min)) {
+      return Verdict.fail;
+    }
+    return min == null || values.contains(null)
+        ? Verdict.incomplete
+        : Verdict.ok;
+  }
+
+  /// Najsłabszy z wpisanych wyników.
+  String get weakest {
+    String result = '';
+    double? low;
+    for (final pair in pairs) {
+      final v = parseInsulation(get(pair));
+      if (v != null && (low == null || v < low)) {
+        low = v;
+        result = '${get(pair)} ($pair)';
+      }
+    }
+    return result;
+  }
+}
+
 /// Identyfikatory wierszy w kolejności dodania.
 List<String> rowIds(Protocol p, String survey) {
   final prefix = MeasureRow.prefix(survey);

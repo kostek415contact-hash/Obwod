@@ -1,6 +1,7 @@
 import 'package:obwod/modules/protocols/data/circuit.dart';
 import 'package:obwod/modules/protocols/data/cables.dart';
 import 'package:obwod/modules/protocols/data/earth.dart';
+import 'package:obwod/modules/protocols/data/machines.dart';
 import 'package:obwod/modules/protocols/data/rows.dart';
 import 'package:obwod/modules/protocols/data/protocol.dart';
 
@@ -94,6 +95,27 @@ const surveys = <Survey>[
     'cables',
     'Pomiary',
     'Izolacja kabli',
+    table: true,
+    fields: [SurveyField('uwagi', 'Uwagi', lines: 4)],
+  ),
+  Survey(
+    'motors',
+    'Pomiary',
+    'Izolacja silników',
+    table: true,
+    fields: [SurveyField('uwagi', 'Uwagi', lines: 4)],
+  ),
+  Survey(
+    'switches',
+    'Pomiary',
+    'Styczniki i wyłączniki (izolacja)',
+    table: true,
+    fields: [SurveyField('uwagi', 'Uwagi', lines: 4)],
+  ),
+  Survey(
+    'transformers',
+    'Pomiary',
+    'Transformatory (izolacja)',
     table: true,
     fields: [SurveyField('uwagi', 'Uwagi', lines: 4)],
   ),
@@ -270,8 +292,19 @@ List<(String, String)> surveyItems(Protocol p, Survey s) {
   return [...s.items, ...own];
 }
 
-List<MeasureRow> tableRows(Protocol p, String survey) =>
-    survey == 'cables' ? cableRows(p) : earthRows(p);
+List<MeasureRow> tableRows(Protocol p, String survey) => switch (survey) {
+  'cables' => cableRows(p),
+  'earth' => earthRows(p),
+  _ => machineRows(p, survey),
+};
+
+/// Nazwa pojedynczego wiersza w opisach i usterkach.
+const rowNames = {
+  'cables': 'Kabel',
+  'motors': 'Silnik',
+  'switches': 'Aparat',
+  'transformers': 'Transformator',
+};
 
 int unrated(Protocol p, Survey s) {
   if (s.table) {
@@ -304,11 +337,12 @@ Verdict? surveyVerdict(Protocol p, Survey s) {
 
 /// Niezgodności z list, do usterek w PDF.
 List<String> surveyFaults(Protocol p) => [
-  if (p.forms['cables'] != null)
-    for (final (i, r) in cableRows(p).indexed)
-      if (r.verdict == Verdict.fail)
-        'Kabel ${i + 1}${r.name.isEmpty ? '' : ' ${r.name}'}: izolacja '
-            '${r.weakest} MΩ, wymagane ${r.get('ra')} MΩ',
+  for (final MapEntry(key: survey, value: what) in rowNames.entries)
+    if (p.forms[survey] != null)
+      for (final (i, r) in tableRows(p, survey).cast<InsulationRow>().indexed)
+        if (r.verdict == Verdict.fail)
+          '$what ${i + 1}${r.name.isEmpty ? '' : ' ${r.name}'}: izolacja '
+              '${r.weakest} MΩ, wymagane ${r.required} MΩ',
   if (p.forms['earth'] != null)
     for (final (i, r) in earthRows(p).indexed)
       if (r.verdict == Verdict.fail)

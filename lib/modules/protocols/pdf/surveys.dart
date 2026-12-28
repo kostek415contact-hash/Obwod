@@ -17,11 +17,15 @@ List<pw.Widget> surveysSection(PdfContext x) {
       ..add(x.mark('survey:${s.id}'))
       ..add(x.bar(s.title, size: 10));
     if (s.table) {
-      result.add(s.id == 'cables' ? _cables(x) : _earth(x));
+      result.add(switch (s.id) {
+        'cables' => _cables(x),
+        'earth' => _earth(x),
+        _ => _machines(x, s.id),
+      });
       result.add(pw.SizedBox(height: 4));
       result.add(
         pw.Text(
-          s.id == 'cables'
+          s.id != 'earth'
               ? 'U: napięcie probiercze; Ra: wartość wymagana. Ocena pozytywna, '
                     'gdy każdy wynik jest nie mniejszy niż Ra.'
               : 'RE: zmierzona rezystancja uziemienia; Kp: współczynnik '
@@ -161,6 +165,38 @@ pw.Widget _cables(PdfContext x) => x.grid(
     4: pw.FlexColumnWidth(4),
     5: pw.FlexColumnWidth(0.9),
     6: pw.FlexColumnWidth(1.5),
+  },
+  left: 1,
+);
+
+pw.Widget _machines(PdfContext x, String survey) => x.grid(
+  ['Lp.', 'Urządzenie', 'Rodzaj, typ', 'U [V]', 'Wyniki [MΩ]', 'Ra', 'Ocena'],
+  [
+    for (final (n, r) in machineRows(x.protocol, survey).indexed)
+      [
+        '${n + 1}',
+        r.name,
+        [
+          machineKinds[survey]![r.kind]!,
+          r.get('typ'),
+        ].where((s) => s.isNotEmpty).join(', '),
+        r.voltage,
+        [
+          for (final pair in r.pairs)
+            '$pair: ${r.get(pair).isEmpty ? '-' : r.get(pair)}',
+        ].join(', '),
+        r.required,
+        _ocena(r.verdict),
+      ],
+  ],
+  widths: const {
+    0: pw.FixedColumnWidth(18),
+    1: pw.FlexColumnWidth(1.6),
+    2: pw.FlexColumnWidth(1.8),
+    3: pw.FlexColumnWidth(0.8),
+    4: pw.FlexColumnWidth(4),
+    5: pw.FlexColumnWidth(0.6),
+    6: pw.FlexColumnWidth(1.4),
   },
   left: 1,
 );

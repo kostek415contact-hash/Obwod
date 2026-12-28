@@ -4,9 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:obwod/core/ui/quick_picks.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/data/rows.dart';
 import 'package:obwod/core/data/database.dart';
 
-/// Wiersze pomiarów uziomów albo kabli.
+/// Wiersze pomiarów uziomów, kabli i urządzeń.
 class MeasureRows extends StatefulWidget {
   const MeasureRows(this.p, this.survey, {required this.change, super.key});
   final Protocol p;
@@ -218,23 +219,7 @@ class _MeasureRowsState extends State<MeasureRows> {
         picks(r, 'u', const ['500', '1000', '2500'], 'U'),
         const Text('Izolacja [MΩ], np. 500 lub >999'),
         const SizedBox(height: 6),
-        LayoutBuilder(
-          builder: (context, size) {
-            final perRow = size.maxWidth < 420 ? 3 : 5;
-            final width = (size.maxWidth - 6 * (perRow - 1)) / perRow;
-            return Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final pair in r.pairs)
-                  SizedBox(
-                    width: width,
-                    child: field(r, pair, pair, allowed: r'[0-9.,> ]'),
-                  ),
-              ],
-            );
-          },
-        ),
+        readings(r),
         result(
           r,
           r.weakest.isEmpty
@@ -242,6 +227,97 @@ class _MeasureRowsState extends State<MeasureRows> {
               : 'Najsłabszy wynik: ${r.weakest} MΩ',
         ),
       ]);
+
+  Widget machine(int number, MachineRow r) {
+    final what = rowNames[r.survey]!;
+    final motor = r.survey == 'motors';
+    return frame(
+      r,
+      '$what $number: nazwa lub miejsce',
+      'Usuń: ${what.toLowerCase()} $number',
+      [
+        chips(machineKinds[r.survey]!, r.kind, (v) {
+          r.set('rodzaj', v);
+          // nowy rodzaj: wartości znowu domyślne
+          r
+            ..set('ra', '')
+            ..set('u', '');
+        }),
+        const SizedBox(height: 8),
+        field(
+          r,
+          'typ',
+          motor
+              ? 'Typ i moc [kW]'
+              : r.survey == 'transformers'
+              ? 'Typ i moc [kVA]'
+              : 'Producent i typ',
+          number: false,
+        ),
+        if (motor) ...[
+          const SizedBox(height: 8),
+          chips(
+            const {'odbiorcze': 'odbiorcze', 'okresowe': 'okresowe'},
+            r.get('tryb').isEmpty ? 'odbiorcze' : r.get('tryb'),
+            (v) => r
+              ..set('tryb', v)
+              ..set('ra', ''),
+          ),
+          if (r.get('tryb') == 'okresowe') ...[
+            const SizedBox(height: 8),
+            field(r, 'un', 'Napięcie znamionowe [V]', hint: '400'),
+            picks(r, 'un', const ['230', '400', '690'], 'Un'),
+          ],
+        ],
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: field(r, 'u', 'U próby [V]', hint: r.voltage)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: field(
+                r,
+                'ra',
+                'Ra [MΩ]',
+                hint: r.suggested.isEmpty ? null : r.suggested,
+              ),
+            ),
+          ],
+        ),
+        picks(r, 'u', const ['500', '1000', '2500'], 'U'),
+        const Text('Izolacja [MΩ], np. 500 lub >999'),
+        const SizedBox(height: 6),
+        readings(r),
+        result(
+          r,
+          r.required.isEmpty
+              ? 'Wpisz wartość wymaganą (z dokumentacji producenta).'
+              : r.weakest.isEmpty
+              ? 'Wpisz wyniki.'
+              : 'Najsłabszy wynik: ${r.weakest} MΩ',
+        ),
+      ],
+    );
+  }
+
+  /// Pola na wyniki: trzy w rzędzie na telefonie, pięć na szerszym ekranie.
+  Widget readings(InsulationRow r) => LayoutBuilder(
+    builder: (context, size) {
+      final perRow = size.maxWidth < 420 ? 3 : 5;
+      final width = (size.maxWidth - 6 * (perRow - 1)) / perRow;
+      return Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final pair in r.pairs)
+            SizedBox(
+              width: width,
+              child: field(r, pair, pair, allowed: r'[0-9.,> ]'),
+            ),
+        ],
+      );
+    },
+  );
 
   Widget addButton(String label, void Function(String id) add) => Align(
     alignment: Alignment.centerLeft,
@@ -255,32 +331,40 @@ class _MeasureRowsState extends State<MeasureRows> {
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: widget.survey == 'earth'
-        ? [
-            for (final (i, r) in earthRows(p).indexed) earth(i + 1, r),
-            addButton('Dodaj uziom', (id) => addEarthRow(p, id)),
-            const SizedBox(height: 16),
-            const Text('Stan gruntu w czasie pomiaru'),
-            const SizedBox(height: 4),
-            chips(
-              soils,
-              p.forms['earth.soil'] ?? '',
-              (v) => v.isEmpty
-                  ? p.forms.remove('earth.soil')
-                  : p.forms['earth.soil'] = v,
-            ),
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
-              child: Text(
-                'Suchy to zwykle czerwiec–wrzesień, poza 3 dniami po długich, '
-                'obfitych opadach.',
-                style: TextStyle(fontSize: 12),
-              ),
-            ),
-          ]
-        : [
-            for (final (i, r) in cableRows(p).indexed) cable(i + 1, r),
-            addButton('Dodaj kabel', (id) => addCableRow(p, id)),
-          ],
+    children: switch (widget.survey) {
+      'earth' => [
+        for (final (i, r) in earthRows(p).indexed) earth(i + 1, r),
+        addButton('Dodaj uziom', (id) => addEarthRow(p, id)),
+        const SizedBox(height: 16),
+        const Text('Stan gruntu w czasie pomiaru'),
+        const SizedBox(height: 4),
+        chips(
+          soils,
+          p.forms['earth.soil'] ?? '',
+          (v) => v.isEmpty
+              ? p.forms.remove('earth.soil')
+              : p.forms['earth.soil'] = v,
+        ),
+        const Padding(
+          padding: EdgeInsets.only(top: 6),
+          child: Text(
+            'Suchy to zwykle czerwiec–wrzesień, poza 3 dniami po długich, '
+            'obfitych opadach.',
+            style: TextStyle(fontSize: 12),
+          ),
+        ),
+      ],
+      'cables' => [
+        for (final (i, r) in cableRows(p).indexed) cable(i + 1, r),
+        addButton('Dodaj kabel', (id) => addCableRow(p, id)),
+      ],
+      final survey => [
+        for (final (i, r) in machineRows(p, survey).indexed) machine(i + 1, r),
+        addButton(
+          'Dodaj: ${rowNames[survey]!.toLowerCase()}',
+          (id) => addMachineRow(p, survey, id),
+        ),
+      ],
+    },
   );
 }
