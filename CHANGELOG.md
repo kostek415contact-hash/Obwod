@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.33.0
+
+- AI na własnym komputerze (Ollama): Ustawienia → AI, instrukcja w docs/AI.md
+- protokół: punkty z opisu słowami albo ze zdjęcia rozdzielnicy, do zatwierdzenia przed dodaniem; odczytów AI nie wpisuje
+- protokół: propozycja zaleceń z wykrytych usterek (zakładka „Dane”)
+- paragony i faktury: przycisk „Zdjęcie (AI)”
+
 ## 0.32.0
 
 - „Szybkie wpisywanie”: kolejne punkty bez wyniku, odczyt i Enter

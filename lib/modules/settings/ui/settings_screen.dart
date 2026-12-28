@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/ui/basics.dart';
+import 'package:obwod/modules/ai/ui/ai_settings.dart';
 import 'package:obwod/modules/settings/ui/look_screen.dart';
 import 'package:obwod/core/version.dart';
 import 'package:obwod/modules/updates/ui/update_dialog.dart';
@@ -99,6 +100,12 @@ class SettingsScreen extends StatelessWidget {
               ),
               entry(
                 context,
+                'AI',
+                'model na Twoim komputerze',
+                (_) => AiSettings(app),
+              ),
+              entry(
+                context,
                 'Kopia zapasowa',
                 'zapis i przywracanie',
                 (_) => BackupPanel(app),
@@ -130,6 +137,7 @@ class SettingsScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     section('Wygląd', LookPanel(app)),
+                    section('AI', AiSettings(app)),
                     section('Kopia zapasowa', BackupPanel(app)),
                   ],
                 ),

@@ -18,6 +18,7 @@ class Measurements extends StatefulWidget {
     this.app,
     this.p, {
     required this.onQuick,
+    required this.onAi,
     required this.onPictures,
     required this.onData,
     required this.change,
@@ -31,7 +32,7 @@ class Measurements extends StatefulWidget {
   });
   final AppData app;
   final Protocol p;
-  final VoidCallback onPictures, onData;
+  final VoidCallback onPictures, onData, onAi;
   final void Function(Test) onQuick;
   final void Function(VoidCallback) change;
   final void Function(Circuit) onEdit, onDuplicate, onRemove;
@@ -133,6 +134,11 @@ class _MeasurementsState extends State<Measurements> {
             onPressed: () => widget.onSeries(floor ?? '', room ?? ''),
             icon: const Icon(Icons.playlist_add),
             label: const Text('Seria'),
+          ),
+          OutlinedButton.icon(
+            onPressed: widget.onAi,
+            icon: const Icon(Icons.auto_awesome),
+            label: const Text('Z opisu (AI)'),
           ),
           if (wide) ...[
             OutlinedButton.icon(

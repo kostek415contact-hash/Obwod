@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:obwod/core/util/dates.dart';
+import 'package:obwod/modules/ai/data/ollama.dart';
+import 'package:obwod/modules/ai/data/points.dart';
+import 'package:obwod/modules/ai/ui/ai_points_screen.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/util/files.dart';
 import 'package:obwod/core/ui/widgets.dart';
@@ -168,6 +171,48 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     final added = await askSeries(context, p, floor: floor, room: room);
     if (added != null && mounted) change(() => p.circuits.addAll(added));
   }
+
+  Future<void> fromAi() async {
+    final groups = await Navigator.push<List<PointGroup>>(
+      context,
+      MaterialPageRoute(builder: (_) => AiPointsScreen(widget.app)),
+    );
+    if (groups != null && mounted) {
+      change(() => p.circuits.addAll(buildPoints(groups, p)));
+    }
+  }
+
+  bool advising = false;
+
+  /// Propozycja zaleceń z wyliczonych usterek; dopisuje się po zatwierdzeniu.
+  Future<void> advise() async {
+    final found = faults(p);
+    final messenger = ScaffoldMessenger.of(context);
+    void message(String text) =>
+        messenger.showSnackBar(SnackBar(content: Text(text)));
+    if (found.isEmpty) return message('Protokół nie ma usterek.');
+    setState(() => advising = true);
+    String? text;
+    try {
+      text = await adviceFor(Ollama.of(widget.app), found);
+    } on AiException catch (e) {
+      if (mounted) message(e.message);
+    }
+    if (!mounted) return;
+    setState(() => advising = false);
+    if (text == null) return;
+    final v = await askFields(context, 'Zalecenia: sprawdź i popraw', {
+      'Dopisze się do uwag do orzeczenia': text,
+    }, lines: 10);
+    if (v == null || !mounted || v[0].isEmpty) return;
+    change(() {
+      p.notes = p.notes.isEmpty ? v[0] : '${p.notes}\n${v[0]}';
+      notesFilled++;
+    });
+  }
+
+  /// Odświeża pole uwag po dopisaniu zaleceń.
+  int notesFilled = 0;
 
   void duplicate(Circuit c) => change(() {
     final at = p.circuits.indexOf(c);
@@ -398,6 +443,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     widget.app,
     p,
     onQuick: quick,
+    onAi: fromAi,
     onPictures: () => tabs.animateTo(1),
     onData: () => tabs.animateTo(2),
     change: change,
@@ -468,7 +514,23 @@ class _ProtocolEditorState extends State<ProtocolEditor>
               ),
           ],
         ),
-        field('Uwagi do orzeczenia', p.notes, (v) => p.notes = v, lines: 6),
+        field(
+          'Uwagi do orzeczenia',
+          p.notes,
+          (v) => p.notes = v,
+          lines: 6,
+          key: ValueKey('notes$notesFilled'),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: advising ? null : advise,
+            icon: const Icon(Icons.auto_awesome),
+            label: Text(
+              advising ? 'Model pisze…' : 'Zaproponuj zalecenia (AI)',
+            ),
+          ),
+        ),
         extra('Opis prac instalacyjnych', 'works'),
         extra('Ograniczenia przy pomiarach', 'limitations'),
         extra('Niezgodności z normami', 'deviations'),
