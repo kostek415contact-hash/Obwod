@@ -254,6 +254,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
       const SizedBox(height: 8),
       TextFormField(
         initialValue: q.title,
+        textCapitalization: TextCapitalization.sentences,
         decoration: const InputDecoration(labelText: 'Nazwa / adres zlecenia'),
         onChanged: (v) => change(() => q.title = v),
       ),

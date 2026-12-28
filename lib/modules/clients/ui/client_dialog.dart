@@ -102,7 +102,10 @@ class _ClientDialogState extends State<_ClientDialog> {
     keyboardType: keyboard,
     textCapitalization: words
         ? TextCapitalization.words
+        : lines > 1
+        ? TextCapitalization.sentences
         : TextCapitalization.none,
+    autocorrect: keyboard != TextInputType.emailAddress,
     inputFormatters: formatters,
     minLines: 1,
     maxLines: lines,

@@ -73,6 +73,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: custom,
+              textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(labelText: 'Inne'),
               onSubmitted: (v) => Navigator.pop(c, v.trim()),
             ),

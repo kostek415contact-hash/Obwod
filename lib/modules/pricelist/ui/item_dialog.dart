@@ -131,6 +131,11 @@ class _ItemDialogState extends State<_ItemDialog> {
     keyboardType: number || money
         ? const TextInputType.numberWithOptions(decimal: true)
         : null,
+    // w kodach autokorekta tylko przeszkadza
+    autocorrect: c != code,
+    textCapitalization: c == name
+        ? TextCapitalization.sentences
+        : TextCapitalization.none,
     inputFormatters: number || money ? decimalInput : null,
     style: money
         ? const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)

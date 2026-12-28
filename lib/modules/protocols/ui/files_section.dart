@@ -66,6 +66,10 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
     child: TextFormField(
       key: ValueKey(key),
       initialValue: widget.app.settings.get(key),
+      textCapitalization: key.endsWith('Cert')
+          ? TextCapitalization.characters
+          : TextCapitalization.words,
+      autocorrect: false,
       decoration: InputDecoration(labelText: label),
       onChanged: (v) => widget.app.settings.set(key, v.trim()),
     ),

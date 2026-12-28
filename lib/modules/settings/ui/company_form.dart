@@ -39,6 +39,12 @@ class _CompanyFormState extends State<CompanyForm> {
           'email' => TextInputType.emailAddress,
           _ => null,
         },
+        textCapitalization: switch (key) {
+          'company' || 'address' => TextCapitalization.words,
+          'footer' => TextCapitalization.sentences,
+          _ => TextCapitalization.none,
+        },
+        autocorrect: key != 'email',
         inputFormatters: switch (key) {
           'phone' => phoneInput,
           'nip' => nipInput,

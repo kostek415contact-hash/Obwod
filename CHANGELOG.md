@@ -1,5 +1,8 @@
 # Zmiany
 
+## 0.28.1
+- właściwa klawiatura we wszystkich polach: liczby, telefon, e-mail, adres serwera, data; wielkie litery w nazwiskach i adresach, przycisk szukania w wyszukiwarkach
+
 ## 0.28.0
 - synchronizacja na żywo: serwer sam daje znać o zmianach; odłożone zmiany wchodzą zaraz po zamknięciu edycji
 - koszt dopisany do wyceny stoi w tabeli „Robocizna” (bez rabatu albo z rabatem)

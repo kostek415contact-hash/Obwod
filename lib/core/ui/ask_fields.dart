@@ -89,6 +89,15 @@ class _FieldsDialogState extends State<_FieldsDialog> {
         : const TextInputType.numberWithOptions(decimal: true);
   }
 
+  /// Nazwiska i adresy od wielkich liter, reszta tekstu zdaniami.
+  TextCapitalization capitals(int i) {
+    final l = label(i).toLowerCase();
+    if (widget.lines > 1 || keyboard(i) != null) return TextCapitalization.none;
+    return ['imię', 'adres'].any(l.startsWith)
+        ? TextCapitalization.words
+        : TextCapitalization.sentences;
+  }
+
   InputDecoration decoration(int i) =>
       InputDecoration(labelText: label(i), suffixText: money(i) ? 'zł' : null);
 
@@ -98,9 +107,8 @@ class _FieldsDialogState extends State<_FieldsDialog> {
     maxLines: widget.lines,
     keyboardType: keyboard(i),
     inputFormatters: formatters(i),
-    textCapitalization: ['imię', 'adres'].any(label(i).toLowerCase().startsWith)
-        ? TextCapitalization.words
-        : TextCapitalization.none,
+    textCapitalization: capitals(i),
+    autocorrect: keyboard(i) != TextInputType.emailAddress,
     style: money(i)
         ? const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)
         : null,

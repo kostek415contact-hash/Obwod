@@ -19,10 +19,16 @@ class _CircuitEditorState extends State<CircuitEditor> {
   /// Kopia: wyjście bez zapisu niczego nie zmienia.
   late final c = Circuit.fromJson(widget.circuit.toJson());
 
-  Widget text(String label, String value, ValueChanged<String> set) => Padding(
+  Widget text(
+    String label,
+    String value,
+    ValueChanged<String> set, {
+    TextCapitalization capitals = TextCapitalization.sentences,
+  }) => Padding(
     padding: const EdgeInsets.only(top: 10),
     child: TextFormField(
       initialValue: value,
+      textCapitalization: capitals,
       decoration: InputDecoration(
         labelText: label,
         border: const OutlineInputBorder(),
@@ -96,6 +102,8 @@ class _CircuitEditorState extends State<CircuitEditor> {
                     child: TextFormField(
                       key: ValueKey('$pair $filled'),
                       initialValue: c.iso[pair] ?? '',
+                      // cyfry i znak „>” na jednej klawiaturze
+                      keyboardType: TextInputType.visiblePassword,
                       inputFormatters: insulationInput,
                       textInputAction: TextInputAction.next,
                       autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -176,11 +184,17 @@ class _CircuitEditorState extends State<CircuitEditor> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   text('Nazwa obwodu / punkt', c.name, (v) => c.name = v),
-                  text('Symbol (np. F1)', c.symbol, (v) => c.symbol = v),
+                  text(
+                    'Symbol (np. F1)',
+                    c.symbol,
+                    (v) => c.symbol = v,
+                    capitals: TextCapitalization.characters,
+                  ),
                   text(
                     'Wyłącznik (np. S 301)',
                     c.breaker,
                     (v) => c.breaker = v,
+                    capitals: TextCapitalization.characters,
                   ),
                   text(
                     'Pomieszczenie / rozdzielnica',

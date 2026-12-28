@@ -92,6 +92,10 @@ class _DeviceEditorState extends State<DeviceEditor> {
       children: [
         TextField(
           controller: controller,
+          autocorrect: false,
+          textCapitalization: controller == maker
+              ? TextCapitalization.words
+              : TextCapitalization.characters,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
             labelText: label,
@@ -157,6 +161,7 @@ class _DeviceEditorState extends State<DeviceEditor> {
         padding: const EdgeInsets.only(top: 8),
         child: TextField(
           controller: cable,
+          autocorrect: false,
           onChanged: (_) => setState(() {}),
           decoration: const InputDecoration(
             labelText: 'Przewód (z listy lub wpisz)',

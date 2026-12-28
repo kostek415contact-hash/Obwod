@@ -262,7 +262,7 @@ class _JobEditorState extends State<JobEditor> {
               ),
               TextField(
                 controller: time,
-                keyboardType: TextInputType.datetime,
+                keyboardType: TextInputType.number,
                 inputFormatters: timeInput,
                 decoration: const InputDecoration(
                   labelText: 'Godzina (opcjonalnie)',

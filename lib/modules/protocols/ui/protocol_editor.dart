@@ -65,6 +65,13 @@ class _ProtocolEditorState extends State<ProtocolEditor> {
       initialValue: value,
       minLines: 1,
       maxLines: lines,
+      keyboardType: label.startsWith('Data') ? TextInputType.datetime : null,
+      // nazwiska i adres od wielkich liter
+      textCapitalization: ['Kto', 'Adres', 'Sprawd'].any(label.startsWith)
+          ? TextCapitalization.words
+          : label.startsWith('Numer')
+          ? TextCapitalization.characters
+          : TextCapitalization.sentences,
       decoration: InputDecoration(
         labelText: label,
         border: const OutlineInputBorder(),

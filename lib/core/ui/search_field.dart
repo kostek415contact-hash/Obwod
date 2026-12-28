@@ -44,6 +44,8 @@ class _SearchFieldState extends State<SearchField> {
     padding: const EdgeInsets.all(12),
     child: TextField(
       controller: controller,
+      textInputAction: TextInputAction.search,
+      autocorrect: false,
       onChanged: widget.onChanged,
       onSubmitted: widget.onCode == null ? null : code,
       decoration: InputDecoration(

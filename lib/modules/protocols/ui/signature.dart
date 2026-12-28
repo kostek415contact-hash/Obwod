@@ -193,6 +193,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
     TextField(
       controller: name,
       textInputAction: TextInputAction.done,
+      textCapitalization: TextCapitalization.words,
       onChanged: (_) => setState(() {}),
       decoration: const InputDecoration(
         labelText: 'Imię i nazwisko podpisującego',
