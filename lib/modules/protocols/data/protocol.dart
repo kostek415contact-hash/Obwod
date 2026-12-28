@@ -155,7 +155,9 @@ class Protocol {
       if (missingShared(circuits).isNotEmpty) Verdict.incomplete,
     ]);
     // same oględziny bez pomiarów nie dają orzeczenia
-    return result == Verdict.ok && circuits.isEmpty
+    return result == Verdict.ok &&
+            circuits.isEmpty &&
+            !surveysOf(this).any((s) => s.table)
         ? Verdict.incomplete
         : result;
   }

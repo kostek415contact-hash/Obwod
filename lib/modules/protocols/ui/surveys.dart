@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/core/ui/basics.dart';
@@ -50,7 +51,9 @@ class SurveysTab extends StatelessWidget {
                   margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                   child: ListTile(
                     leading: Icon(
-                      s.items.isEmpty
+                      s.table
+                          ? Icons.table_rows_outlined
+                          : s.items.isEmpty
                           ? Icons.description_outlined
                           : Icons.checklist,
                     ),
@@ -78,9 +81,12 @@ class SurveysTab extends StatelessWidget {
   }
 
   String status(Survey s) => switch (surveyVerdict(p, s)) {
-    Verdict.ok => 'wszystko zgodne',
-    Verdict.fail => 'są niezgodności',
-    Verdict.incomplete => 'nieocenione: ${unrated(p, s)}',
+    Verdict.ok => s.table ? 'wszystkie pozytywne' : 'wszystko zgodne',
+    Verdict.fail => s.table ? 'są wyniki negatywne' : 'są niezgodności',
+    Verdict.incomplete =>
+      s.table
+          ? 'brakuje pomiarów: ${unrated(p, s)}'
+          : 'nieocenione: ${unrated(p, s)}',
     null => 'opis',
   };
 
@@ -96,8 +102,8 @@ class SurveysTab extends StatelessWidget {
               padding: EdgeInsets.only(bottom: 12),
               child: Text(
                 'Pomiary punktów są w zakładce „Pomiary”. Tutaj dodasz '
-                'oględziny, ocenę stanu technicznego, charakterystykę '
-                'zasilania i metrykę odgromową.',
+                'oględziny, uziemienia, ocenę stanu technicznego, '
+                'charakterystykę zasilania i metrykę odgromową.',
               ),
             ),
           for (final s in added)
@@ -286,6 +292,115 @@ class _SurveyScreenState extends State<SurveyScreen> {
     input('${s.id}.remarks', 'Uwagi', lines: 6),
   ];
 
+  Widget earthField(
+    EarthRow r,
+    String field,
+    String label, {
+    bool number = true,
+  }) => TextFormField(
+    key: ValueKey('${r.id}.$field#$picked'),
+    initialValue: r.get(field),
+    keyboardType: number
+        ? const TextInputType.numberWithOptions(decimal: true)
+        : null,
+    inputFormatters: number
+        ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))]
+        : null,
+    decoration: InputDecoration(labelText: label, isDense: true),
+    // ocena pod polami liczy się od razu
+    onChanged: (v) => change(() => r.set(field, v.trim())),
+  );
+
+  Widget earthCard(int number, EarthRow r) {
+    final verdict = r.verdict;
+    final color = switch (verdict) {
+      Verdict.ok => Colors.green,
+      Verdict.fail => Theme.of(context).colorScheme.error,
+      Verdict.incomplete => Theme.of(context).colorScheme.outline,
+    };
+    return Card(
+      key: ValueKey(r.id),
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: color, width: 5)),
+        ),
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: earthField(
+                    r,
+                    'name',
+                    'Uziom $number: nazwa lub miejsce',
+                    number: false,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Usuń uziom $number',
+                  onPressed: () async {
+                    if (!await confirm(context, 'Usunąć uziom $number?')) {
+                      return;
+                    }
+                    change(
+                      () => p.forms.removeWhere(
+                        (k, _) => k.startsWith('${EarthRow.prefix}${r.id}.'),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(child: earthField(r, 'r', 'RE [Ω]')),
+                const SizedBox(width: 8),
+                Expanded(child: earthField(r, 'kp', 'Kp')),
+                const SizedBox(width: 8),
+                Expanded(child: earthField(r, 'ra', 'Ra [Ω]')),
+              ],
+            ),
+            QuickPicks(
+              const ['10', '30', '100'],
+              (v) => change(() {
+                r.set('ra', v);
+                picked++;
+              }),
+              label: 'Ra',
+            ),
+            Text(
+              r.corrected == null
+                  ? 'Wpisz RE i Kp.'
+                  : 'R = RE × Kp = ${formatNumber(r.corrected)} Ω'
+                        '${verdict == Verdict.incomplete ? '' : ' · ocena ${verdict.label}'}',
+              style: TextStyle(color: color, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> earthTable() => [
+    for (final (i, r) in earthRows(p).indexed) earthCard(i + 1, r),
+    Align(
+      alignment: Alignment.centerLeft,
+      child: FilledButton.icon(
+        onPressed: () => change(() => addEarthRow(p, newId())),
+        icon: const Icon(Icons.add),
+        label: const Text('Dodaj uziom'),
+      ),
+    ),
+    const SizedBox(height: 14),
+    ...form(),
+  ];
+
   List<Widget> form() => [
     if (s.id == 'supply') ...[
       Text('Układ sieci z pomiarów: ${p.usedNetworks.join(', ')}'),
@@ -326,7 +441,11 @@ class _SurveyScreenState extends State<SurveyScreen> {
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: s.isChecklist ? checklist() : form(),
+          children: s.table
+              ? earthTable()
+              : s.isChecklist
+              ? checklist()
+              : form(),
         ),
       ),
     ),

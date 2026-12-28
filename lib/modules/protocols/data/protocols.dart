@@ -10,3 +10,4 @@ export 'package:obwod/modules/protocols/data/shared.dart';
 export 'package:obwod/modules/protocols/data/explain.dart';
 export 'package:obwod/modules/protocols/data/gaps.dart';
 export 'package:obwod/modules/protocols/data/forms.dart';
+export 'package:obwod/modules/protocols/data/earth.dart';

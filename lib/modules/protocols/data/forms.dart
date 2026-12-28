@@ -1,4 +1,5 @@
 import 'package:obwod/modules/protocols/data/circuit.dart';
+import 'package:obwod/modules/protocols/data/earth.dart';
 import 'package:obwod/modules/protocols/data/protocol.dart';
 
 /// Badania dokładane do protokołu obok pomiarów punktów. Treść trzyma płaska
@@ -12,6 +13,7 @@ class Survey {
     this.title, {
     this.items = const [],
     this.fields = const [],
+    this.table = false,
   });
   final String id, group, title;
 
@@ -20,6 +22,9 @@ class Survey {
   final List<SurveyField> fields;
 
   bool get isChecklist => items.isNotEmpty;
+
+  /// Tabela pomiarów uziomów ([earthRows]); [fields] to opis pod nią.
+  final bool table;
 }
 
 class SurveyField {
@@ -66,6 +71,21 @@ const surveys = <Survey>[
       ('emc', 'Ochrona przed zakłóceniami elektromagnetycznymi'),
       ('uziemienie', 'Uziemienie części przewodzących dostępnych'),
       ('trasy', 'Dobór i montaż przewodów oraz tras kablowych'),
+    ],
+  ),
+  Survey(
+    'earth',
+    'Pomiary',
+    'Uziemienia (R = RE × Kp)',
+    table: true,
+    fields: [
+      SurveyField(
+        'grunt',
+        'Stan gruntu i pogoda',
+        picks: ['grunt suchy', 'grunt wilgotny', 'grunt mokry'],
+      ),
+      SurveyField('metoda', 'Metoda pomiaru', picks: ['3-biegunowa', 'cęgowa']),
+      SurveyField('uwagi', 'Uwagi', lines: 4),
     ],
   ),
   Survey(
@@ -241,13 +261,27 @@ List<(String, String)> surveyItems(Protocol p, Survey s) {
   return [...s.items, ...own];
 }
 
-int unrated(Protocol p, Survey s) => surveyItems(
-  p,
-  s,
-).where((i) => !ratings.containsKey(p.forms['${s.id}.${i.$1}'])).length;
+int unrated(Protocol p, Survey s) {
+  if (s.table) {
+    final rows = earthRows(p);
+    // sama tabela bez wierszy to też brak
+    return rows.isEmpty
+        ? 1
+        : rows.where((r) => r.verdict == Verdict.incomplete).length;
+  }
+  return surveyItems(
+    p,
+    s,
+  ).where((i) => !ratings.containsKey(p.forms['${s.id}.${i.$1}'])).length;
+}
 
 /// Ocena listy; pola opisowe nie mają oceny.
 Verdict? surveyVerdict(Protocol p, Survey s) {
+  if (s.table) {
+    final rows = [for (final r in earthRows(p)) r.verdict];
+    if (rows.contains(Verdict.fail)) return Verdict.fail;
+    return unrated(p, s) > 0 ? Verdict.incomplete : Verdict.ok;
+  }
   if (!s.isChecklist) return null;
   final values = [
     for (final i in surveyItems(p, s)) p.forms['${s.id}.${i.$1}'],
@@ -258,6 +292,11 @@ Verdict? surveyVerdict(Protocol p, Survey s) {
 
 /// Niezgodności z list, do usterek w PDF.
 List<String> surveyFaults(Protocol p) => [
+  if (p.forms['earth'] != null)
+    for (final (i, r) in earthRows(p).indexed)
+      if (r.verdict == Verdict.fail)
+        'Uziom ${i + 1}${r.name.isEmpty ? '' : ' ${r.name}'}: rezystancja '
+            '${formatNumber(r.corrected)} Ω przekracza ${r.get('ra')} Ω',
   for (final s in surveysOf(p))
     for (final (key, text) in surveyItems(p, s))
       if (p.forms['${s.id}.$key'] == 'NC')

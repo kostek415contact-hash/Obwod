@@ -21,8 +21,12 @@ List<Gap> gaps(Protocol p) {
     if (p.supervisor.isNotEmpty && expired(p, 'supervisorValid'))
       data('Uprawnienia sprawdzającego wygasły przed pomiarami'),
     for (final s in surveysOf(p))
-      if (s.isChecklist && unrated(p, s) > 0)
-        data('${s.title}: nieocenione punkty (${unrated(p, s)})'),
+      if ((s.isChecklist || s.table) && unrated(p, s) > 0)
+        data(
+          s.table
+              ? '${s.title}: brakuje pomiarów (${unrated(p, s)})'
+              : '${s.title}: nieocenione punkty (${unrated(p, s)})',
+        ),
     for (final m in missingShared(p.circuits)) data(m),
     for (final (i, c) in p.ordered.indexed)
       if (missingReadings(p, c) case final missing when missing.isNotEmpty)

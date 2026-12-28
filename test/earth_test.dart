@@ -1,0 +1,89 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:obwod/core/app.dart';
+import 'package:obwod/core/data/database.dart';
+import 'package:obwod/main.dart';
+import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/pdf/protocol_pdf.dart';
+
+import 'support/nav.dart';
+
+Survey get earth => surveys.firstWhere((s) => s.id == 'earth');
+
+void main() {
+  test('R = RE × Kp, ocena i nowy wiersz bez odczytu', () {
+    final p = Protocol()..forms['earth'] = '1';
+    expect(p.verdict, Verdict.incomplete);
+    final a = addEarthRow(p, 'b')
+      ..set('r', '7,5')
+      ..set('kp', '1,2')
+      ..set('ra', '10');
+    expect(a.corrected, closeTo(9, 0.001));
+    expect(p.verdict, Verdict.ok);
+    final b = addEarthRow(p, 'a');
+    expect([b.get('kp'), b.get('ra'), b.get('r')], ['1,2', '10', '']);
+    expect([for (final r in earthRows(p)) r.id], ['b', 'a']);
+    expect(p.verdict, Verdict.incomplete);
+    b.set('r', '9');
+    expect(p.verdict, Verdict.fail);
+    expect(surveyFaults(p).single, contains('Uziom 2'));
+  });
+
+  test('PDF z uziomami', () async {
+    final p = Protocol(number: '1')..forms['earth'] = '1';
+    addEarthRow(p, 'a')
+      ..set('name', 'Uziom otokowy')
+      ..set('r', '7')
+      ..set('kp', '1,4')
+      ..set('ra', '10');
+    ByteData font(String name) =>
+        File('assets/fonts/$name').readAsBytesSync().buffer.asByteData();
+    final pdf = await buildProtocolPdf(
+      protocol: p,
+      client: null,
+      setting: (_) => '',
+      regular: font('DejaVuSans.ttf'),
+      bold: font('DejaVuSans-Bold.ttf'),
+    );
+    expect(pdf.length, greaterThan(10000));
+    if (Platform.environment['PDF_OUT'] case final dir?) {
+      File('$dir/uziom.pdf').writeAsBytesSync(pdf);
+    }
+  });
+
+  for (final size in const [Size(360, 740), Size(1280, 800)]) {
+    testWidgets('uziom na ekranie ${size.width.toInt()}', (t) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final app = AppData(openDatabase(null), '.');
+      await t.pumpWidget(ObwodApp(app));
+      await openModule(t, 'Protokoły');
+      await t.tap(find.text('Nowy protokół'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Badania'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Dodaj badanie'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text(earth.title));
+      await t.pumpAndSettle();
+      await t.tap(find.text(earth.title));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Dodaj uziom'));
+      await t.pumpAndSettle();
+      for (final (label, value) in [
+        ('RE [Ω]', '8'),
+        ('Kp', '1,5'),
+        ('Ra [Ω]', '10'),
+      ]) {
+        await t.enterText(find.widgetWithText(TextFormField, label), value);
+        await t.pumpAndSettle();
+      }
+      expect(find.textContaining('= 12 Ω'), findsOneWidget);
+      expect(app.protocols.all().single.verdict, Verdict.fail);
+    });
+  }
+}

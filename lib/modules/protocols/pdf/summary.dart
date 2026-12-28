@@ -183,7 +183,7 @@ List<pw.Widget> deadlinesSection(PdfContext x) {
       ('1. Obiekt', 0.0),
       for (final t in titles) ('- $t', 14.0),
       for (final s in surveysOf(x.protocol))
-        if (s.isChecklist) ('- ${s.title}', 14.0),
+        if (s.isChecklist || s.table) ('- ${s.title}', 14.0),
     ])
       pw.Padding(
         padding: pw.EdgeInsets.only(left: indent, bottom: 2),

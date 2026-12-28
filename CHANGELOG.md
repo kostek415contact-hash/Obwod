@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.37.0
+
+- „Dodaj badanie” → „Uziemienia”: tabela uziomów, R = RE × Kp liczone samo, ocena względem wartości wymaganej (Ra), wyniki i usterki w PDF
+- nowy uziom przejmuje Kp i wartość wymaganą z poprzedniego; odczyt zostaje pusty
+- przed otwarciem protokołu na drugim urządzeniu zaktualizuj aplikację
+
 ## 0.36.3
 
 - oględziny i ocena stanu: każdy punkt w osobnej ramce z kolorem oceny
