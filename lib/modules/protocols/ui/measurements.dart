@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/photos/ui/photo_thumbnail.dart';
 
-import 'package:obwod/modules/protocols/data/explain.dart';
+import 'package:obwod/modules/protocols/data/history.dart';
+import 'package:obwod/modules/protocols/ui/instructions_screen.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/ui/circuit_list.dart';
 import 'package:obwod/modules/protocols/ui/circuit_table.dart';
@@ -57,6 +59,12 @@ class _MeasurementsState extends State<Measurements> {
   /// RCD i izolację mierzy się raz na wyłącznik i obwód, więc domyślnie widać
   /// tylko punkty z pomiarem.
   bool everyPoint = false;
+
+  /// Na dużym ekranie domyślnie arkusz: wszystkie pomiary w jednym wierszu.
+  bool sheet = true;
+
+  /// Starsze protokoły klienta do ostrzeżeń o nietypowym wyniku.
+  late final older = earlier(widget.p, widget.app.protocols.all());
 
   bool measured(Circuit c) => switch (test) {
     Test.rcd => c.testsRcd,
@@ -185,6 +193,18 @@ class _MeasurementsState extends State<Measurements> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (!wide) chips(),
+          if (wide)
+            Tooltip(
+              message:
+                  'Wszystkie pomiary punktu w jednym wierszu. Enter i strzałki '
+                  'chodzą po wierszach, Ctrl+N nowy punkt, Ctrl+Shift+N seria, '
+                  'Ctrl+D powiela, F1 instrukcja.',
+              child: FilterChip(
+                label: const Text('Arkusz'),
+                selected: sheet,
+                onSelected: (v) => setState(() => sheet = v),
+              ),
+            ),
           FilledButton.tonalIcon(
             onPressed: () => widget.onQuick(test),
             icon: const Icon(Icons.bolt),
@@ -240,7 +260,7 @@ class _MeasurementsState extends State<Measurements> {
     padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
     child: Text(
       [
-            test.label,
+            sheet ? 'Arkusz' : test.label,
             if (floor?.isNotEmpty ?? false) floor!,
             if (room?.isNotEmpty ?? false) room!,
           ].join(' › ') +
@@ -266,6 +286,34 @@ class _MeasurementsState extends State<Measurements> {
         child: Text(
           'Punkt ${numbers[c.id]} ${c.name}: ${why.join('; ')}',
           style: TextStyle(color: error),
+        ),
+      );
+    }
+    return null;
+  }
+
+  /// Podpowiedź o nietypowym Zs: zaznaczony punkt albo pierwszy taki.
+  Widget? odd(List<CircuitGroup> visible, Map<String, int> numbers) {
+    final points = [?current, for (final g in visible) ...g.circuits];
+    for (final c in points) {
+      final why = unusualZs(
+        widget.p,
+        c,
+        previous: previousPoint(widget.p, c, older)?.zs,
+      );
+      if (why == null) continue;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+        child: Row(
+          children: [
+            Icon(Icons.warning_amber, color: Colors.amber.shade700),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Punkt ${numbers[c.id]} ${c.name}, wynik nietypowy. $why',
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -362,8 +410,11 @@ class _MeasurementsState extends State<Measurements> {
     final numbers = {for (final (i, c) in p.ordered.indexed) c.id: i + 1};
     return LayoutBuilder(
       builder: (context, size) {
-        final visible = narrowed(groups.where(shows).toList());
-        if (size.maxWidth < 900) {
+        final wide = size.maxWidth >= 900;
+        final visible = wide && sheet
+            ? groups.where(shows).toList()
+            : narrowed(groups.where(shows).toList());
+        if (!wide) {
           return CircuitList(
             p,
             narrowed(groups),
@@ -389,7 +440,8 @@ class _MeasurementsState extends State<Measurements> {
           );
         }
         final why = problem(visible, numbers);
-        return Row(
+        final unusual = odd(visible, numbers);
+        final layout = Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
@@ -402,6 +454,8 @@ class _MeasurementsState extends State<Measurements> {
                 room: room,
                 pictures: p.pictures.length,
                 onSelect: (t, f, r) => setState(() {
+                  // wybór badania w drzewie pokazuje jego pełne kolumny
+                  if (t != test) sheet = false;
                   test = t;
                   floor = f;
                   room = r;
@@ -419,14 +473,15 @@ class _MeasurementsState extends State<Measurements> {
                   toolbar(wide: true),
                   path(),
                   missing(),
-                  hidden(),
-                  if (test == Test.continuity) limit(),
+                  if (!sheet) hidden(),
+                  if (sheet || test == Test.continuity) limit(),
                   Expanded(
                     child: CircuitTable(
                       p,
                       own: ownProtections([...widget.app.protocols.all(), p]),
                       visible,
                       test,
+                      sheet: sheet,
                       numbers: numbers,
                       selected: selected,
                       onSelect: (c) {
@@ -439,12 +494,31 @@ class _MeasurementsState extends State<Measurements> {
                     ),
                   ),
                   ?why,
+                  ?unusual,
                   // na niskim oknie miejsce zostaje dla tabeli
                   if (size.maxHeight > 520) pictures(),
                 ],
               ),
             ),
           ],
+        );
+        return CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.keyN, control: true): () =>
+                widget.onAdd(floor ?? '', room ?? ''),
+            const SingleActivator(
+              LogicalKeyboardKey.keyN,
+              control: true,
+              shift: true,
+            ): () =>
+                widget.onSeries(floor ?? '', room ?? ''),
+            const SingleActivator(LogicalKeyboardKey.keyD, control: true): () {
+              if (current case final c?) widget.onDuplicate(c);
+            },
+            const SingleActivator(LogicalKeyboardKey.f1): () =>
+                InstructionsScreen.show(context, widget.app, test.name),
+          },
+          child: Focus(autofocus: true, child: layout),
         );
       },
     );

@@ -24,6 +24,7 @@ import 'package:obwod/modules/protocols/ui/signature_tile.dart';
 import 'package:obwod/modules/protocols/ui/measurements.dart';
 import 'package:obwod/modules/protocols/ui/pictures.dart';
 import 'package:obwod/modules/protocols/ui/quick_entry.dart';
+import 'package:obwod/modules/protocols/ui/old_points.dart';
 import 'package:obwod/modules/protocols/ui/instructions_screen.dart';
 import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/series_dialog.dart';
@@ -251,6 +252,14 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     if (groups != null && mounted) {
       change(() => p.circuits.addAll(buildPoints(groups, p)));
     }
+  }
+
+  Future<void> oldPoints() async {
+    final added = await Navigator.push<List<Circuit>>(
+      context,
+      MaterialPageRoute(builder: (_) => OldPointsScreen(widget.app, p)),
+    );
+    if (added != null && mounted) change(() => p.circuits.addAll(added));
   }
 
   /// Zalecenia z usterek; dopisują się po sprawdzeniu i tylko raz.
@@ -532,6 +541,11 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     onDuplicate: duplicate,
     onRemove: removePoint,
     imports: [
+      OutlinedButton.icon(
+        onPressed: oldPoints,
+        icon: const Icon(Icons.history),
+        label: const Text('Ze starego protokołu'),
+      ),
       OutlinedButton.icon(
         onPressed: () => importFromBoard(context, widget.app, p, change),
         icon: const Icon(Icons.electrical_services),

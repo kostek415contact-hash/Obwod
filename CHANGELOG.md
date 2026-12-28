@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.45.0
+
+- Szybkie wpisywanie od nowa: duże cyfry, własna klawiatura na telefonie, pasek z dopuszczalną wartością, przełączanie badania, cofanie do poprzedniego punktu.
+- Arkusz na dużym ekranie: wszystkie pomiary punktu w jednym wierszu, Enter i strzałki chodzą po wierszach.
+- Ostrzeżenie o nietypowym Zs (porównanie z sąsiednimi punktami i poprzednim badaniem). Nie zmienia oceny.
+- „Ze starego protokołu”: przenosi punkty i zabezpieczenia bez odczytów.
+- Skróty: Ctrl+N, Ctrl+Shift+N, Ctrl+D, F1.
+
 ## 0.44.0
 
 - Wykaz norm w nowych protokołach uzupełniony o obowiązujące zmiany (A1, A11, A12, A13).

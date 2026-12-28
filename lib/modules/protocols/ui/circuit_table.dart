@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:obwod/modules/protocols/data/shared.dart';
 import 'package:obwod/core/util/input.dart';
@@ -44,8 +45,12 @@ class CircuitTable extends StatelessWidget {
     required this.onDuplicate,
     required this.onRemove,
     this.own = const {},
+    this.sheet = false,
     super.key,
   });
+
+  /// Arkusz: wszystkie pomiary punktu w jednym wierszu.
+  final bool sheet;
 
   /// Własne zabezpieczenia do listy rodzajów.
   final Map<String, double> own;
@@ -77,22 +82,142 @@ class CircuitTable extends StatelessWidget {
     TextInputType? keyboard,
     bool number = false,
     bool insulation = false,
-  }) => TextFormField(
-    key: ValueKey('${identityHashCode(c)} $column'),
-    initialValue: value,
-    keyboardType: number
-        ? const TextInputType.numberWithOptions(decimal: true)
-        : keyboard,
-    inputFormatters: number
-        ? decimalInput
-        : insulation
-        ? insulationInput
-        : null,
-    textInputAction: TextInputAction.next,
-    style: const TextStyle(fontSize: 14),
-    decoration: _dense,
-    onChanged: (v) => change(() => set(v.trim())),
+  }) => CallbackShortcuts(
+    bindings: {
+      for (final key in [
+        LogicalKeyboardKey.enter,
+        LogicalKeyboardKey.numpadEnter,
+        LogicalKeyboardKey.arrowDown,
+      ])
+        SingleActivator(key): () => _move(TraversalDirection.down),
+      const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+          _move(TraversalDirection.up),
+    },
+    child: TextFormField(
+      key: ValueKey('${identityHashCode(c)} $column'),
+      initialValue: value,
+      keyboardType: number
+          ? const TextInputType.numberWithOptions(decimal: true)
+          : keyboard,
+      inputFormatters: number
+          ? decimalInput
+          : insulation
+          ? insulationInput
+          : null,
+      textInputAction: TextInputAction.next,
+      style: const TextStyle(fontSize: 14),
+      decoration: _dense,
+      onChanged: (v) => change(() => set(v.trim())),
+    ),
   );
+
+  static void _move(TraversalDirection to) =>
+      FocusManager.instance.primaryFocus?.focusInDirection(to);
+
+  /// „z p. 3”: numer punktu, w którym zrobiono wspólny pomiar.
+  Widget _elsewhere(Circuit? source) =>
+      Center(child: Text(source == null ? '—' : 'z p. ${numbers[source.id]}'));
+
+  Circuit? _isoSource(Circuit c) => p.circuits
+      .where((o) => !o.isoShared && c.symbol.isNotEmpty && o.symbol == c.symbol)
+      .firstOrNull;
+
+  Circuit? _rcdSource(Circuit c) => !c.hasRcd
+      ? null
+      : p.circuits
+            .where(
+              (o) => o.testsRcd && o.rcdMa == c.rcdMa && o.rcdType == c.rcdType,
+            )
+            .firstOrNull;
+
+  /// Kolumny arkusza. Zabezpieczenie i RCD ustawia się w „Wszystkich polach”.
+  List<_Column> _sheetColumns(Set<String> pairs) => [
+    (
+      title: 'Badany punkt',
+      width: 190,
+      cell: (c) => _input(c, 'name', c.name, (v) => c.name = v),
+    ),
+    (
+      title: 'Zab.',
+      width: 58,
+      cell: (c) => Text(protectionLabel(c.type, formatNumber(c.amps ?? c.ia))),
+    ),
+    (
+      title: 'Zs [Ω]',
+      width: 76,
+      cell: (c) => _number(c, 'zs', c.zs, (v) => c.zs = v),
+    ),
+    (
+      title: 'Ik [A]',
+      width: 52,
+      cell: (c) => Text(formatNumber(c.shortCurrent(p.u0), 0)),
+    ),
+    (
+      title: 't [ms]',
+      width: 68,
+      cell: (c) => c.testsRcd
+          ? _number(c, 'time', c.rcdTime, (v) => c.rcdTime = v)
+          : _elsewhere(_rcdSource(c)),
+    ),
+    (
+      title: 'IΔ [mA]',
+      width: 68,
+      cell: (c) =>
+          _tested(c, () => _number(c, 'trip', c.rcdTrip, (v) => c.rcdTrip = v)),
+    ),
+    for (final pair in pairs)
+      (
+        title: pair,
+        width: 68,
+        cell: (c) =>
+            !isolationPairs(c.phases, p.networkOf(c), pen: c.pen).contains(pair)
+            ? const Center(child: Text('—'))
+            : c.isoShared
+            ? _elsewhere(_isoSource(c))
+            : _input(
+                c,
+                pair,
+                c.iso[pair] ?? '',
+                (v) => v.isEmpty ? c.iso.remove(pair) : c.iso[pair] = v,
+                keyboard: TextInputType.visiblePassword,
+                insulation: true,
+              ),
+      ),
+    (
+      title: 'R PE [Ω]',
+      width: 68,
+      cell: (c) => _number(c, 'pe', c.pe, (v) => c.pe = v),
+    ),
+    (
+      title: 'Ocena',
+      width: 130,
+      cell: (c) {
+        final a = p.assessCircuit(c);
+        final text = switch (a.verdict) {
+          Verdict.ok => 'dobra',
+          Verdict.fail => a.problems.join(', '),
+          Verdict.incomplete => 'brak pomiaru',
+        };
+        // ocena pojawia się płynnie po wpisaniu wyniku
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          child: Text(
+            text,
+            key: ValueKey(text),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: a.verdict == Verdict.incomplete
+                  ? null
+                  : verdictColor(a.verdict),
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+            ),
+          ),
+        );
+      },
+    ),
+  ];
 
   Widget _number(
     Circuit c,
@@ -129,6 +254,7 @@ class CircuitTable extends StatelessWidget {
         for (final c in g.circuits)
           ...isolationPairs(c.phases, p.networkOf(c), pen: c.pen),
     };
+    if (sheet) return _sheetColumns(pairs);
     return [
       (
         title: 'Badany punkt',
@@ -385,7 +511,9 @@ class CircuitTable extends StatelessWidget {
                     );
                   }
                   final c = row as Circuit;
-                  final verdict = test.verdict(p, c);
+                  final verdict = sheet
+                      ? p.assessCircuit(c).verdict
+                      : test.verdict(p, c);
                   return Focus(
                     key: ValueKey(c.id),
                     canRequestFocus: false,
