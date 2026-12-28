@@ -26,8 +26,19 @@ class Client {
   String get title => name.isEmpty ? noName : name;
   static const noName = 'Klient bez nazwy';
 
-  String get fullAddress =>
-      [address, '$zip $city'.trim()].where((s) => s.isNotEmpty).join(', ');
+  String get fullAddress {
+    // na wsi bez ulic sam numer: „Wieś 57”, inaczej mapy go nie znajdą
+    final street = city.isNotEmpty && _houseNumber.hasMatch(address)
+        ? '$city $address'
+        : address;
+    final code = _zipDigits.hasMatch(zip)
+        ? zip.replaceFirstMapped(_zipDigits, (m) => '${m[1]}-${m[2]}')
+        : zip;
+    return [street, '$code $city'.trim()].where((s) => s.isNotEmpty).join(', ');
+  }
+
+  static final _houseNumber = RegExp(r'^\d+ ?[a-zA-Z]?(/\d+[a-zA-Z]?)?$');
+  static final _zipDigits = RegExp(r'^(\d\d)[ .\-]?(\d{3})$');
 
   /// Po czym klienta można wyszukać.
   String get searchText => '$name $fullAddress $phone $email $notes';

@@ -21,7 +21,7 @@ class ProfitSection extends StatefulWidget {
 
 class _ProfitSectionState extends State<ProfitSection> {
   Future<void> add() async {
-    const cost = 'Koszt (bez rabatu)', labor = 'Robocizna (z rabatem)';
+    const cost = 'Bez rabatu', labor = 'Z rabatem';
     final v = await askFields(
       context,
       'Dodaj do wyceny',

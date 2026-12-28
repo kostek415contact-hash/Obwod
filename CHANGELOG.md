@@ -1,5 +1,15 @@
 # Zmiany
 
+## 0.28.0
+- synchronizacja na żywo: serwer sam daje znać o zmianach; odłożone zmiany wchodzą zaraz po zamknięciu edycji
+- koszt dopisany do wyceny stoi w tabeli „Robocizna” (bez rabatu albo z rabatem)
+- godzinę wystarczy wpisać cyframi (1518 → 15:18), kod pocztowy sam dostaje kreskę
+- adres na wsi: sam numer domu pokazuje się i prowadzi jako „Miejscowość numer”
+- klawiatura e-mail przy adresach e-mail i cyfrowa przy NIP
+- paragon: podgląd zeskanowanego zdjęcia i wyraźne ostrzeżenie o drugim przyjęciu tego samego zakupu
+- rezerwacje widoczne w wycenie i w magazynie
+- rozdzielnica: rzędy i drzewo w jednym widoku; wybrany prąd, producent i model są podświetlone
+
 ## 0.27.0
 - nowe okno klienta: osoba lub firma, e-mail, ulica, kod pocztowy, miejscowość i uwagi; żadne pole nie jest wymagane
 - „Zapisz i otwórz kartę” przy dodawaniu klienta z listy

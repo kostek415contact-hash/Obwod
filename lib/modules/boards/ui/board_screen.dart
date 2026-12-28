@@ -135,15 +135,15 @@ class _BoardScreenState extends State<BoardScreen> {
     );
   }
 
-  bool get asTree => widget.app.settings.get('board.view') != 'rows';
-
-  /// Aparaty pod swoim wyłącznikiem różnicowoprądowym.
-  List<Widget> tree(Map<String, String> marks) {
+  /// Jeden rząd jako drzewo: aparaty wcięte pod swoim RCD z tego rzędu.
+  List<Widget> tree(int row, Map<String, String> marks) {
+    final devices = board.row(row);
+    final here = {for (final d in devices) d.id};
     final out = <Widget>[];
     final seen = <String>{};
     void add(Device d, int depth) {
       if (!seen.add(d.id)) return;
-      final card = tile(d, marks[d.id]!, marks, inTree: true);
+      final card = tile(d, marks[d.id]!, marks, nested: depth > 0);
       out.add(
         depth == 0
             ? card
@@ -163,13 +163,13 @@ class _BoardScreenState extends State<BoardScreen> {
                 ),
               ),
       );
-      for (final c in board.ordered.where((c) => c.rcdId == d.id)) {
+      for (final c in devices.where((c) => c.rcdId == d.id)) {
         add(c, depth + 1);
       }
     }
 
-    for (final d in board.ordered) {
-      if (board.byId(d.rcdId) == null) add(d, 0);
+    for (final d in devices) {
+      if (!here.contains(d.rcdId)) add(d, 0);
     }
     return out;
   }
@@ -178,7 +178,7 @@ class _BoardScreenState extends State<BoardScreen> {
     Device d,
     String mark,
     Map<String, String> marks, {
-    bool inTree = false,
+    bool nested = false,
   }) {
     final behind = board.byId(d.rcdId);
     return Card(
@@ -209,8 +209,8 @@ class _BoardScreenState extends State<BoardScreen> {
         subtitle: Text(
           [
             d.spec,
-            if (inTree) 'rząd ${d.row + 1}',
-            if (!inTree && behind != null) 'za ${marks[behind.id]}',
+            // RCD z innego rzędu nie widać po wcięciu
+            if (!nested && behind != null) 'za ${marks[behind.id]}',
             d.product,
             if (d.pen) 'PEN',
             if (d.rcdOnPen) 'UWAGA: RCD przed PEN',
@@ -327,33 +327,7 @@ class _BoardScreenState extends State<BoardScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: true, label: Text('Drzewo')),
-                    ButtonSegment(value: false, label: Text('Rzędy')),
-                  ],
-                  selected: {asTree},
-                  onSelectionChanged: (s) => setState(
-                    () => widget.app.settings.set(
-                      'board.view',
-                      s.first ? 'tree' : 'rows',
-                    ),
-                  ),
-                ),
-                if (asTree) ...[
-                  const SizedBox(height: 8),
-                  ...tree(marks),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () =>
-                          edit(board.next(board.rows - 1), isNew: true),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Dodaj aparat'),
-                    ),
-                  ),
-                ],
-                for (var r = 0; !asTree && r < board.rows; r++) ...[
+                for (var r = 0; r < board.rows; r++) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(4, 16, 4, 4),
                     child: Text(
@@ -361,7 +335,7 @@ class _BoardScreenState extends State<BoardScreen> {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
-                  for (final d in board.row(r)) tile(d, marks[d.id]!, marks),
+                  ...tree(r, marks),
                   Row(
                     children: [
                       TextButton.icon(
@@ -379,12 +353,11 @@ class _BoardScreenState extends State<BoardScreen> {
                   ),
                 ],
                 const SizedBox(height: 8),
-                if (!asTree)
-                  OutlinedButton.icon(
-                    onPressed: () => change(() => board.rows++),
-                    icon: const Icon(Icons.table_rows_outlined),
-                    label: const Text('Dodaj rząd'),
-                  ),
+                OutlinedButton.icon(
+                  onPressed: () => change(() => board.rows++),
+                  icon: const Icon(Icons.table_rows_outlined),
+                  label: const Text('Dodaj rząd'),
+                ),
                 const SizedBox(height: 8),
                 FilledButton.icon(
                   onPressed: board.devices.any((d) => d.isCircuit)

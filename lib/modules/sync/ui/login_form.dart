@@ -99,6 +99,11 @@ class _LoginFormState extends State<LoginForm> {
         child: TextField(
           controller: c,
           obscureText: hidden,
+          keyboardType: c == email
+              ? TextInputType.emailAddress
+              : c == server
+              ? TextInputType.url
+              : null,
           autocorrect: false,
           enableSuggestions: false,
           decoration: InputDecoration(

@@ -33,6 +33,12 @@ class _CompanyFormState extends State<CompanyForm> {
       padding: const EdgeInsets.only(bottom: 10),
       child: TextFormField(
         initialValue: value,
+        keyboardType: switch (key) {
+          'phone' => TextInputType.phone,
+          'nip' => TextInputType.number,
+          'email' => TextInputType.emailAddress,
+          _ => null,
+        },
         inputFormatters: switch (key) {
           'phone' => phoneInput,
           'nip' => nipInput,

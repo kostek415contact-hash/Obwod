@@ -280,6 +280,20 @@ void main() {
     expect(b.clients.all().map((c) => c.name), contains('Automatycznie'));
     auto.stop();
     expect(a.sync.hasPending(), isFalse);
+
+    // serwer sam daje znać drugiemu urządzeniu, bez czekania na zegar
+    final live = AutoSync(b, idle: () => true, every: const Duration(hours: 1))
+      ..start();
+    addTearDown(live.stop);
+    await Future<void>.delayed(const Duration(seconds: 2));
+    a.clients.save(Client(name: 'Na żywo'));
+    await a.sync.run();
+    bool arrived() => b.clients.all().any((c) => c.name == 'Na żywo');
+    for (var i = 0; i < 100 && !arrived(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    expect(arrived(), isTrue);
+    live.stop();
   });
 
   test('łączenie zmian i kto edytuje', () async {

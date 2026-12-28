@@ -67,6 +67,9 @@ class AppData {
   final syncStatus = ValueNotifier('');
   bool _syncing = false, _again = false;
   bool syncProblem = false;
+
+  /// Serwer ma zmiany, ale czekają, aż użytkownik zamknie to, co edytuje.
+  bool syncWaiting = false;
   int heldDeletes = 0;
 
   Future<void> syncNow({
@@ -91,6 +94,7 @@ class AppData {
       }
       final d = DateTime.now();
       syncProblem = false;
+      syncWaiting = r.deferred;
       heldDeletes = r.held;
       syncStatus.value =
           '$r (${d.hour}:${d.minute.toString().padLeft(2, '0')})';

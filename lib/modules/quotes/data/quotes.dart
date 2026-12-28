@@ -108,6 +108,9 @@ class Quote {
   /// Dopisane koszty, bez rabatu.
   int get extra => costs.fold(0, (s, l) => s + l.value);
   int get labor => sum(ItemKind.labor);
+
+  /// To, co klient widzi jako robociznę: razem z kosztami bez rabatu.
+  int get shownLabor => labor + extra;
   int get material => sum(ItemKind.material);
   int get discount {
     final d = discountAmount > 0

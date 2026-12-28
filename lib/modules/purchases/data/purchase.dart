@@ -47,23 +47,36 @@ bool isNetSum(int sum, int total, int lines) =>
 
 const purchaseNote = 'z zakupu';
 
-/// Czy wszystkie te pozycje były już przyjęte z zakupu w ostatnich 60 dniach,
-/// czyli pewnie ten sam dokument drugi raz.
-bool alreadyReceived(AppData app, List<PurchaseRow> rows) {
+/// Czy te pozycje były już przyjęte z zakupu w ostatnich 60 dniach, czyli
+/// pewnie ten sam dokument drugi raz. Pozycja pasuje, gdy zgadza się ilość
+/// i materiał albo cena zakupu, bo drugi odczyt bywa trochę inny. Wystarczy
+/// cztery z pięciu.
+bool alreadyReceived(
+  AppData app,
+  List<PurchaseRow> rows, {
+  required bool gross,
+}) {
+  if (rows.isEmpty) return false;
   final since = now() - const Duration(days: 60).inMilliseconds;
   final earlier = app.stock
       .all()
       .where((m) => m.note == purchaseNote && m.day >= since)
       .toList();
-  if (rows.isEmpty) return false;
+  if (earlier.isEmpty) return false;
+  final prices = {for (final i in app.prices.all()) i.id: i.buyPrice};
+  var found = 0;
   for (final row in rows) {
+    final net = netPrice(row.line.unitPrice, gross: gross);
     final i = earlier.indexWhere(
-      (m) => m.itemId == row.item?.id && m.qty == row.line.qty,
+      (m) =>
+          m.qty == row.line.qty &&
+          (m.itemId == row.item?.id || prices[m.itemId] == net),
     );
-    if (i < 0) return false;
+    if (i < 0) continue;
     earlier.removeAt(i);
+    found++;
   }
-  return true;
+  return found * 5 >= rows.length * 4;
 }
 
 /// Przyjmuje pozycje na magazyn: zakłada nowe materiały, poprawia ceny zakupu

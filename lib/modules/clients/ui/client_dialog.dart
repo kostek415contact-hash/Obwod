@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/ui/sheets.dart';
@@ -92,7 +93,7 @@ class _ClientDialogState extends State<_ClientDialog> {
     TextEditingController c, {
     TextInputType? keyboard,
     bool words = false,
-    bool digits = false,
+    List<TextInputFormatter>? formatters,
     bool autofocus = false,
     int lines = 1,
   }) => TextField(
@@ -102,7 +103,7 @@ class _ClientDialogState extends State<_ClientDialog> {
     textCapitalization: words
         ? TextCapitalization.words
         : TextCapitalization.none,
-    inputFormatters: digits ? phoneInput : null,
+    inputFormatters: formatters,
     minLines: 1,
     maxLines: lines,
     onSubmitted: (_) => submit(ClientSaved.done),
@@ -190,15 +191,20 @@ class _ClientDialogState extends State<_ClientDialog> {
               'Telefon',
               phone,
               keyboard: TextInputType.phone,
-              digits: true,
+              formatters: phoneInput,
             ),
             field('E-mail', email, keyboard: TextInputType.emailAddress),
           ),
           gap,
-          field('Ulica i numer', street, words: true),
+          field('Ulica i numer (na wsi sam numer)', street, words: true),
           gap,
           pair(
-            field('Kod pocztowy', zip, keyboard: TextInputType.number),
+            field(
+              'Kod pocztowy',
+              zip,
+              keyboard: TextInputType.number,
+              formatters: zipInput,
+            ),
             field('Miejscowość', city, words: true),
             second: 3,
           ),

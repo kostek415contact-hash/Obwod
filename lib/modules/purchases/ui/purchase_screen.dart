@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:obwod/modules/purchases/ui/receipt_photos.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/util/money.dart';
 import 'package:obwod/core/util/units.dart';
@@ -26,6 +27,9 @@ class PurchaseScreen extends StatefulWidget {
 
 class _PurchaseScreenState extends State<PurchaseScreen> {
   final rows = <PurchaseRow>[];
+
+  /// Zdjęcia, z których pochodzą pozycje, do porównania z odczytem.
+  final photos = <String>[];
   int? documentTotal;
 
   /// Paragon ma ceny brutto, faktura zwykle netto.
@@ -75,7 +79,10 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
       );
       if (f != null) {
         final text = await readRows(f.path);
-        if (mounted) load(text);
+        if (mounted) {
+          setState(() => photos.add(f.path));
+          load(text);
+        }
       }
     } catch (e) {
       if (mounted) message('Nie udało się odczytać zdjęcia: $e');
@@ -221,7 +228,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
         if (r.item != null && r.item!.unit != r.line.unit)
           '\n• ${r.item!.name}: ${r.line.unit} zamiast ${r.item!.unit}',
     ];
-    final again = alreadyReceived(widget.app, rows);
+    final again = alreadyReceived(widget.app, rows, gross: gross);
     if (!await confirm(
       context,
       [
@@ -312,6 +319,29 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                   selected: {gross},
                   onSelectionChanged: (v) => setState(() => gross = v.first),
                 ),
+                if (photos.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: ReceiptPhotos(photos),
+                  ),
+                if (alreadyReceived(widget.app, rows, gross: gross))
+                  Card(
+                    color: Theme.of(context).colorScheme.errorContainer,
+                    child: ListTile(
+                      leading: Icon(
+                        Icons.warning_amber,
+                        color: Theme.of(context).colorScheme.onErrorContainer,
+                      ),
+                      title: Text(
+                        'Te pozycje były już przyjęte na magazyn. Czy to nie '
+                        'ten sam dokument?',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onErrorContainer,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
                 if (rows.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),

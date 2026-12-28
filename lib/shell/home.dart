@@ -40,7 +40,7 @@ class _HomeState extends State<Home> {
     super.initState();
     final sync = auto = AutoSync(widget.app, idle: idle)..start();
     WidgetsBinding.instance.addPostFrameCallback((_) => sync.now());
-    lifecycle = AppLifecycleListener(onResume: sync.now, onHide: sync.flush);
+    lifecycle = AppLifecycleListener(onResume: sync.resume, onHide: sync.flush);
     // po włączeniu bazy testowej i przy starcie na niej
     if (widget.app.databases case final databases? when databases.isTest) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

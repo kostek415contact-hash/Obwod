@@ -64,6 +64,15 @@ Future<Uint8List> buildQuotePdf({
           formatMoney(l.price),
           formatMoney(l.value),
         ],
+      // koszty bez rabatu stoją w tej samej tabeli co robocizna
+      if (kind == ItemKind.labor)
+        for (final l in quote.costs)
+          [
+            quote.discount > 0 ? '${l.name} (bez rabatu)' : l.name,
+            '${formatQty(l.qty)} ${l.unit}',
+            formatMoney(l.price),
+            formatMoney(l.value),
+          ],
     ],
     headerStyle: boldStyle,
     headerDecoration: const pw.BoxDecoration(color: PdfColors.grey200),
@@ -120,34 +129,18 @@ Future<Uint8List> buildQuotePdf({
             ].where((s) => s.isNotEmpty).join(', '),
           ),
         for (final k in ItemKind.values)
-          if (quote.linesOf(k).isNotEmpty) ...[
+          if (quote.linesOf(k).isNotEmpty ||
+              k == ItemKind.labor && quote.costs.isNotEmpty) ...[
             pw.SizedBox(height: 12),
             table(k),
           ],
-        if (quote.costs.isNotEmpty) ...[
-          pw.SizedBox(height: 12),
-          pw.TableHelper.fromTextArray(
-            headers: ['Koszty dodatkowe', 'Wartość netto'],
-            data: [
-              for (final l in quote.costs) [l.name, formatMoney(l.value)],
-            ],
-            headerStyle: boldStyle,
-            headerDecoration: const pw.BoxDecoration(color: PdfColors.grey200),
-            columnWidths: const {
-              0: pw.FlexColumnWidth(7),
-              1: pw.FlexColumnWidth(1.8),
-            },
-            cellAlignments: const {1: pw.Alignment.centerRight},
-          ),
-        ],
         pw.SizedBox(height: 14),
-        if (quote.labor > 0) row('Robocizna netto', formatMoney(quote.labor)),
+        if (quote.shownLabor > 0)
+          row('Robocizna netto', formatMoney(quote.shownLabor)),
         if (quote.discount > 0)
           row('Rabat na robociznę', formatMoney(-quote.discount)),
         if (quote.material > 0)
           row('Materiały netto', formatMoney(quote.material)),
-        if (quote.extra > 0)
-          row('Koszty dodatkowe netto', formatMoney(quote.extra)),
         row('Razem netto', formatMoney(quote.net)),
         row('VAT ${quote.vat}%', formatMoney(quote.vatValue)),
         row('Razem brutto', formatMoney(quote.gross), strong: true),

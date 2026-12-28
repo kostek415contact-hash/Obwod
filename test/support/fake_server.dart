@@ -21,6 +21,21 @@ class FakeServer {
   };
   var _clock = 0;
 
+  /// Otwarte połączenia realtime i te, które poprosiły o zmiany rekordów.
+  final _live = <String, HttpResponse>{};
+  final subscribed = <String>{};
+
+  void _event(HttpResponse to, String name, Object data) {
+    to.write('event:$name\ndata:${jsonEncode(data)}\n\n');
+    to.flush().ignore();
+  }
+
+  void _changed(Map<String, dynamic> record) {
+    for (final id in subscribed) {
+      _event(_live[id]!, 'records/*', {'record': record});
+    }
+  }
+
   String get url => 'http://127.0.0.1:${http.port}';
 
   Future<void> start() async {
@@ -31,6 +46,16 @@ class FakeServer {
   Future<void> _handle(HttpRequest req) async {
     final raw = await req.fold<List<int>>([], (all, part) => all..addAll(part));
     final path = req.uri.path;
+    if (path == '/api/realtime' && req.method == 'GET') {
+      final id = 'c${_live.length + 1}';
+      _live[id] = req.response..bufferOutput = false;
+      req.response.headers.set(
+        'content-type',
+        'text/event-stream; charset=utf-8',
+      );
+      _event(req.response, 'PB_CONNECT', {'clientId': id});
+      return;
+    }
     if (path.startsWith('/api/files/') && !path.endsWith('token')) {
       final file = files
           .where((f) => f['id'] == path.split('/')[4])
@@ -79,6 +104,9 @@ class FakeServer {
       status = 400;
     } else if (me == null) {
       status = 401;
+    } else if (path == '/api/realtime') {
+      subscribed.add(body['clientId'] as String);
+      reply = <String, dynamic>{};
     } else if (path.endsWith('auth-refresh')) {
       reply = session(me);
     } else if (path == '/api/files/token') {
@@ -190,6 +218,7 @@ class FakeServer {
         };
         records.add(r);
         reply = r;
+        _changed(r);
       }
     } else {
       final r = records.where((r) => r['id'] == path.split('/').last);
@@ -206,6 +235,7 @@ class FakeServer {
       } else {
         r.first.addAll({...body, 'updated': _stamp()});
         reply = r.first;
+        _changed(r.first);
       }
     }
     req.response

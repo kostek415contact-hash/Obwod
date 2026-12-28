@@ -11,9 +11,13 @@ class QuoteLineCard extends StatelessWidget {
     required this.onRemove,
     required this.onStep,
     required this.onQty,
+    this.note,
     super.key,
   });
   final QuoteLine l;
+
+  /// Wyróżniona informacja pod pozycją, np. o rezerwacji.
+  final String? note;
   final VoidCallback onRemove, onQty;
   final void Function(int) onStep;
 
@@ -75,6 +79,23 @@ class QuoteLineCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (note case final text?)
+              Row(
+                children: [
+                  Icon(
+                    Icons.bookmark_added,
+                    size: 18,
+                    color: Palette.of(context).accent,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      text,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
       ),

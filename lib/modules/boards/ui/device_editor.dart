@@ -102,9 +102,10 @@ class _DeviceEditorState extends State<DeviceEditor> {
           spacing: 6,
           children: [
             for (final o in options)
-              ActionChip(
+              ChoiceChip(
                 label: Text(o),
-                onPressed: () => setState(() => controller.text = o),
+                selected: controller.text.trim() == o,
+                onSelected: (_) => setState(() => controller.text = o),
               ),
           ],
         ),
@@ -249,9 +250,10 @@ class _DeviceEditorState extends State<DeviceEditor> {
                       spacing: 6,
                       children: [
                         for (final a in [6, 10, 16, 20, 25, 32, 40, 63])
-                          ActionChip(
+                          ChoiceChip(
                             label: Text('$a'),
-                            onPressed: () => setState(() => amps.text = '$a'),
+                            selected: parseNumber(amps.text) == a,
+                            onSelected: (_) => setState(() => amps.text = '$a'),
                           ),
                       ],
                     ),

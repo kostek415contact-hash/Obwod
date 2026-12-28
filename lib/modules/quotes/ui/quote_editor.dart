@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:obwod/modules/stock/data/stock.dart';
 import 'package:obwod/modules/protocols/data/protocol_files.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/util/files.dart';
@@ -125,8 +126,27 @@ class _QuoteEditorState extends State<QuoteEditor> {
     if (v != null && mounted) change(() => l.qty = parseQty(v[0])!);
   }
 
+  /// Pozycje wyceny, które mają czynną rezerwację w magazynie.
+  Set<String> get reserved {
+    final moves = widget.app.stock.all();
+    final byId = {for (final m in moves) m.id: m};
+    bool active(StockMove m) =>
+        m.qty > 0 &&
+        levelOf(
+              moves.where(
+                (x) => x.itemId == m.itemId && x.clientId == m.clientId,
+              ),
+            ).reserved >
+            0;
+    return {
+      for (final l in q.lines)
+        if (byId['r${l.id}'] case final m? when active(m)) l.id,
+    };
+  }
+
   void reserve() {
     final r = widget.app.stock.reserveQuote(q, widget.app.prices.all());
+    setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -238,43 +258,49 @@ class _QuoteEditorState extends State<QuoteEditor> {
         onChanged: (v) => change(() => q.title = v),
       ),
       for (final k in ItemKind.values)
-        if (q.linesOf(k).isNotEmpty) ...[
-          SectionLabel(k.label, value: formatMoney(q.sum(k))),
+        if (q.linesOf(k).isNotEmpty ||
+            k == ItemKind.labor && q.costs.isNotEmpty) ...[
+          SectionLabel(
+            k.label,
+            value: formatMoney(k == ItemKind.labor ? q.shownLabor : q.sum(k)),
+          ),
           for (final l in q.linesOf(k))
             QuoteLineCard(
               l,
+              note: reserved.contains(l.id)
+                  ? 'Zarezerwowane w magazynie'
+                  : null,
               onRemove: () => change(() => q.lines.remove(l)),
               onStep: (by) => change(() => l.qty += by),
               onQty: () => editQty(l),
             ),
-        ],
-      if (q.costs.isNotEmpty) ...[
-        SectionLabel('Koszty dodatkowe', value: formatMoney(q.extra)),
-        for (final l in q.costs)
-          Card(
-            child: ListTile(
-              title: Text(l.name),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    formatMoney(l.value),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
+          if (k == ItemKind.labor)
+            for (final l in q.costs)
+              Card(
+                child: ListTile(
+                  title: Text(l.name),
+                  subtitle: const Text('bez rabatu'),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        formatMoney(l.value),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                      if (!isWorker)
+                        IconButton(
+                          icon: const Icon(Icons.close, size: 18),
+                          tooltip: 'Usuń pozycję',
+                          onPressed: () => change(() => q.lines.remove(l)),
+                        ),
+                    ],
                   ),
-                  if (!isWorker)
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 18),
-                      tooltip: 'Usuń pozycję',
-                      onPressed: () => change(() => q.lines.remove(l)),
-                    ),
-                ],
+                ),
               ),
-            ),
-          ),
-      ],
+        ],
       const SizedBox(height: 8),
       OutlinedButton.icon(
         onPressed: addItems,
@@ -298,7 +324,13 @@ class _QuoteEditorState extends State<QuoteEditor> {
           OutlinedButton.icon(
             onPressed: reserve,
             icon: const Icon(Icons.warehouse_outlined),
-            label: const Text('Zarezerwuj w magazynie'),
+            label: Text(
+              q.lines
+                      .where((l) => l.kind == ItemKind.material)
+                      .every((l) => reserved.contains(l.id))
+                  ? 'Zarezerwowane ✓ (zarezerwuj ponownie)'
+                  : 'Zarezerwuj w magazynie',
+            ),
           ),
         ],
       ],

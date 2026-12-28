@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:obwod/core/app.dart';
+import 'package:obwod/modules/sync/data/live.dart';
 
 /// Tabele, których zmiana oznacza coś do wysłania.
 const _watched = {
@@ -18,21 +19,23 @@ const _watched = {
   'stock_moves',
 };
 
-/// Synchronizacja po każdej zmianie i co pewien czas.
+/// Synchronizacja po każdej zmianie, po sygnale z serwera i co pewien czas.
 class AutoSync {
   AutoSync(
     this.app, {
     required this.idle,
-    this.delay = const Duration(seconds: 5),
-    this.every = const Duration(minutes: 2),
+    this.delay = const Duration(seconds: 2),
+    this.every = const Duration(minutes: 1),
+    this.check = const Duration(seconds: 3),
   });
   final AppData app;
 
   /// false, gdy użytkownik coś edytuje: wtedy tylko wysyłamy.
   final bool Function() idle;
-  final Duration delay, every;
-  Timer? _timer, _debounce;
+  final Duration delay, every, check;
+  Timer? _timer, _ticker, _debounce, _remote;
   StreamSubscription<Object?>? _changes;
+  LiveUpdates? _live;
 
   bool get enabled => app.sync.loggedIn && app.settings.get('sync.auto') != '0';
 
@@ -46,6 +49,39 @@ class AutoSync {
           _debounce = Timer(delay, _changed);
         });
     _timer = Timer.periodic(every, (_) => now());
+    _ticker = Timer.periodic(check, (_) => _tick());
+    _connect();
+  }
+
+  void _tick() {
+    _connect();
+    // odłożone zmiany z serwera wchodzą od razu po zamknięciu edycji
+    if (app.syncWaiting && idle()) now();
+  }
+
+  /// Stałe połączenie zgodne z ustawieniami: logowanie i wyłącznik mogą się
+  /// zmienić w trakcie pracy.
+  void _connect() {
+    if (_live?.server == app.sync.server && enabled) return;
+    _live?.stop();
+    _live = null;
+    if (!enabled) return;
+    _live = LiveUpdates(
+      app.sync.server,
+      () => app.settings.get('sync.token'),
+      () {
+        _remote?.cancel();
+        _remote = Timer(const Duration(milliseconds: 700), now);
+      },
+    )..start();
+  }
+
+  /// Po powrocie z tła stare połączenie bywa martwe.
+  void resume() {
+    _live?.stop();
+    _live = null;
+    _connect();
+    now();
   }
 
   /// Zapis pobranych danych też zmienia bazę: wtedy nie ma czego wysyłać.
@@ -66,8 +102,12 @@ class AutoSync {
   }
 
   void stop() {
+    _live?.stop();
+    _live = null;
     _timer?.cancel();
+    _ticker?.cancel();
     _debounce?.cancel();
+    _remote?.cancel();
     _changes?.cancel();
   }
 }

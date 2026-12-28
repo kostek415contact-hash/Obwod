@@ -109,12 +109,26 @@ class _StockScreenState extends State<StockScreen> {
                       final i = rows[n];
                       return ListTile(
                         title: Text(i.name),
-                        subtitle: Text(
-                          [
-                            levelOf(moves[i.id] ?? []).describe(i.unit),
-                            if (i.minQty != null)
-                              'minimum ${formatQty(i.minQty!)}',
-                          ].join(' · '),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              [
+                                levelOf(moves[i.id] ?? []).describe(i.unit),
+                                if (i.minQty != null)
+                                  'minimum ${formatQty(i.minQty!)}',
+                              ].join(' · '),
+                            ),
+                            if (levelOf(moves[i.id] ?? []).reserved > 0)
+                              Chip(
+                                avatar: const Icon(Icons.bookmark_added),
+                                label: Text(
+                                  'Zarezerwowane '
+                                  '${formatQty(levelOf(moves[i.id]!).reserved)} '
+                                  '${i.unit}',
+                                ),
+                              ),
+                          ],
                         ),
                         trailing: low(i, levelOf(moves[i.id] ?? []))
                             ? Icon(

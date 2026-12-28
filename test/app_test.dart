@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+import 'package:obwod/core/util/input.dart';
 import 'package:obwod/modules/sync/data/documents.dart';
 
 import 'dart:io';
@@ -190,6 +192,33 @@ void main() {
       expect(find.text(Client.noName), findsOneWidget);
       expect(t.takeException(), isNull);
     }
+  });
+
+  test('godzina i kod pocztowy z klawiatury liczbowej, adres na wsi', () {
+    String typed(List<TextInputFormatter> f, String keys) {
+      var value = TextEditingValue.empty;
+      for (final k in keys.split('')) {
+        var next = TextEditingValue(text: value.text + k);
+        for (final one in f) {
+          next = one.formatEditUpdate(value, next);
+        }
+        value = next;
+      }
+      return value.text;
+    }
+
+    expect(typed(timeInput, '1518'), '15:18');
+    expect(typed(timeInput, '915'), '9:15');
+    expect(typed(timeInput, '8:30'), '8:30');
+    expect(typed(zipInput, '00123'), '00-123');
+    expect(
+      Client(address: '57', zip: '00.000', city: 'Wieś').fullAddress,
+      'Wieś 57, 00-000 Wieś',
+    );
+    expect(
+      Client(address: 'Polna 3', city: 'Miasto').fullAddress,
+      'Polna 3, Miasto',
+    );
   });
 
   test('klient: nowe pola przechodzą przez dokument synchronizacji', () {

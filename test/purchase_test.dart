@@ -125,12 +125,15 @@ void main() {
         ..create = true,
     ];
     final first = rows();
-    expect(alreadyReceived(app, first), isFalse);
+    expect(alreadyReceived(app, first, gross: true), isFalse);
     receive(app, first, gross: false);
     final again = rows()..first.item = app.prices.all().single;
-    expect(alreadyReceived(app, again), isTrue);
+    expect(alreadyReceived(app, again, gross: true), isTrue);
+    // drugi odczyt dał inną nazwę i nie wskazano materiału
+    final misread = rows()..first.line.name = 'Puszko';
+    expect(alreadyReceived(app, misread, gross: false), isTrue);
     again.first.line.qty = 20000;
-    expect(alreadyReceived(app, again), isFalse);
+    expect(alreadyReceived(app, again, gross: true), isFalse);
   });
 
   test('przekrzywione zdjęcie: kolumny sklejają się w wiersze', () {
