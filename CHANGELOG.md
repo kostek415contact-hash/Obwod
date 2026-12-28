@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.43.0
+
+- Wycena pomiarów prosto z protokołu: ilości liczą się z wyników, ceny z cennika.
+
 ## 0.42.0
 
 - Badania izolacji silników, styczników, wyłączników i transformatorów.

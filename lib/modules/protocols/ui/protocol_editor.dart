@@ -14,6 +14,7 @@ import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/modules/clients/ui/client_picker.dart';
 import 'package:obwod/modules/sync/data/presence.dart';
 import 'package:obwod/modules/protocols/ui/circuit_editor.dart';
+import 'package:obwod/modules/protocols/ui/costing_screen.dart';
 import 'package:obwod/modules/protocols/data/protocol_files.dart';
 import 'package:obwod/modules/protocols/pdf/protocol_pdf.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
@@ -469,6 +470,17 @@ class _ProtocolEditorState extends State<ProtocolEditor>
             icon: const Icon(Icons.menu_book_outlined),
             tooltip: 'Instrukcje pomiarów',
           ),
+          if (widget.app.sync.role != 'viewer')
+            IconButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => CostingScreen(widget.app, p),
+                ),
+              ),
+              icon: const Icon(Icons.request_quote_outlined),
+              tooltip: 'Wycena pomiarów',
+            ),
           IconButton(
             onPressed: pdf,
             icon: const Icon(Icons.picture_as_pdf),
