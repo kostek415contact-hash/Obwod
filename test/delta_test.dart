@@ -34,7 +34,10 @@ void main() {
       'lib/app.so': 'nowa wersja',
       'data/nowy': 'n',
     });
-    Process.runSync('chmod', ['755', '${next.path}/obwod']);
+    // prawa pliku są tylko na Linuksie, gdzie ta aktualizacja działa
+    if (!Platform.isWindows) {
+      Process.runSync('chmod', ['755', '${next.path}/obwod']);
+    }
     final (manifest, pack) = buildPack(next);
     final entries = parseManifest(manifest);
     expect(
@@ -63,7 +66,9 @@ void main() {
     expect(File('${out.path}/lib/app.so').readAsStringSync(), 'nowa wersja');
     expect(File('${out.path}/lib/engine.so').readAsStringSync(), 'silnik');
     expect(File('${out.path}/zbedny').existsSync(), isFalse);
-    expect(File('${out.path}/obwod').statSync().mode & 0x49, isNot(0));
+    if (!Platform.isWindows) {
+      expect(File('${out.path}/obwod').statSync().mode & 0x49, isNot(0));
+    }
   });
 
   test('uszkodzony plik i ścieżka poza katalogiem są odrzucane', () async {

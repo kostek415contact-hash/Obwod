@@ -54,14 +54,18 @@ List<Entry> parseManifest(String text) {
 
 /// Tworzy spis i paczkę z katalogu programu.
 (String, List<int>) buildPack(Directory bundle) {
+  // w spisie zawsze „/”, także gdy test idzie na Windowsie
+  String inside(File file) => file.path
+      .substring(bundle.path.length + 1)
+      .replaceAll(Platform.pathSeparator, '/');
   final files = bundle.listSync(recursive: true).whereType<File>().toList()
-    ..sort((a, b) => a.path.compareTo(b.path));
+    ..sort((a, b) => inside(a).compareTo(inside(b)));
   final manifest = StringBuffer('$_header\n');
   final pack = BytesBuilder(copy: false);
   for (final file in files) {
     final bytes = file.readAsBytesSync();
     final packed = gzip.encode(bytes);
-    final path = file.path.substring(bundle.path.length + 1);
+    final path = inside(file);
     final flag = file.statSync().mode & 0x49 != 0 ? 'x' : '-';
     manifest.writeln(
       '${_sumOf(bytes)} ${pack.length} ${packed.length} $flag $path',
@@ -99,7 +103,7 @@ Future<void> assemble(
     final file = File('${out.path}/${e.path}');
     file.parent.createSync(recursive: true);
     file.writeAsBytesSync(bytes, flush: true);
-    if (e.executable) {
+    if (e.executable && !Platform.isWindows) {
       final r = Process.runSync('chmod', ['755', file.path]);
       if (r.exitCode != 0) throw FileSystemException('${r.stderr}', e.path);
     }
