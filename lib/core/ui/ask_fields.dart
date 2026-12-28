@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import 'package:obwod/core/util/input.dart';
 import 'package:obwod/core/ui/sheets.dart';
 
 /// Okno z polami tekstowymi; zwraca wartości albo null po anulowaniu.
@@ -14,6 +16,7 @@ Future<List<String>?> askFields(
 }) => showSheet<List<String>>(
   context,
   (_) => _FieldsDialog(title, fields, validate, lines, choices),
+  width: 620,
 );
 
 class _FieldsDialog extends StatefulWidget {
@@ -62,15 +65,28 @@ class _FieldsDialogState extends State<_FieldsDialog> {
   String label(int i) => widget.fields.keys.elementAt(i);
   bool money(int i) => label(i).contains('(zł');
 
+  /// Pola liczbowe rozpoznawane po nazwie nie przyjmują liter.
+  List<TextInputFormatter>? formatters(int i) {
+    final l = label(i).toLowerCase();
+    if (widget.lines > 1) return null;
+    if (l.startsWith('telefon')) return phoneInput;
+    if (l.startsWith('o ile procent')) return signedInput;
+    final number =
+        money(i) ||
+        l == 'procent' ||
+        l.contains('(%') ||
+        ['ilość', 'ile sztuk', 'minimum'].any(l.startsWith);
+    return number ? decimalInput : null;
+  }
+
   TextInputType? keyboard(int i) {
     final l = label(i).toLowerCase();
     if (widget.lines > 1) return TextInputType.multiline;
-    if (money(i) || l.startsWith('ilość') || l.contains('(%')) {
-      return const TextInputType.numberWithOptions(decimal: true);
-    }
     if (l.startsWith('telefon')) return TextInputType.phone;
     if (l.startsWith('e-mail')) return TextInputType.emailAddress;
-    return null;
+    return formatters(i) == null
+        ? null
+        : const TextInputType.numberWithOptions(decimal: true);
   }
 
   InputDecoration decoration(int i) =>
@@ -81,6 +97,10 @@ class _FieldsDialogState extends State<_FieldsDialog> {
     autofocus: i == 0,
     maxLines: widget.lines,
     keyboardType: keyboard(i),
+    inputFormatters: formatters(i),
+    textCapitalization: ['imię', 'adres'].any(label(i).toLowerCase().startsWith)
+        ? TextCapitalization.words
+        : TextCapitalization.none,
     style: money(i)
         ? const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)
         : null,

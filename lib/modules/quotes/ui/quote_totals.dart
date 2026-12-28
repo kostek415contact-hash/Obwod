@@ -5,8 +5,11 @@ import 'package:obwod/modules/quotes/data/quotes.dart';
 
 /// Netto, rabat i suma brutto nad przyciskami.
 class QuoteTotals extends StatelessWidget {
-  const QuoteTotals(this.q, {super.key});
+  const QuoteTotals(this.q, {this.paid = 0, super.key});
   final Quote q;
+
+  /// Suma zaliczek i płatności.
+  final int paid;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -16,7 +19,8 @@ class QuoteTotals extends StatelessWidget {
           Expanded(
             child: Text(
               'Netto ${formatMoney(q.net)} · VAT ${q.vat}%'
-              '${q.discount > 0 ? ' · rabat ${formatMoney(q.discount)}' : ''}',
+              '${q.discount > 0 ? ' · rabat ${formatMoney(q.discount)}' : ''}'
+              '${paid > 0 ? '\nBrutto ${formatMoney(q.gross)} · wpłacono ${formatMoney(paid)}\n${q.gross < paid ? 'Nadpłata' : 'Do zapłaty'}:' : ''}',
               style: const TextStyle(color: Color(0xFFC4C9CF), fontSize: 12),
             ),
           ),
@@ -28,7 +32,7 @@ class QuoteTotals extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: ChangingText(
-                  formatMoney(q.gross),
+                  formatMoney(paid > 0 ? (q.gross - paid).abs() : q.gross),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 24,

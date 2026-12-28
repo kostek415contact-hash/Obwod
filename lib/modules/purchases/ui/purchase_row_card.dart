@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:obwod/modules/pricelist/data/codes.dart';
 import 'package:obwod/core/util/money.dart';
 import 'package:obwod/modules/scanner/ui/scanner.dart';
 import 'package:obwod/modules/stock/data/stock.dart';
@@ -24,6 +25,7 @@ class PurchaseRowCard extends StatelessWidget {
     final theme = Theme.of(context);
     final line = row.line;
     final item = row.item;
+    final saved = [for (final c in codesOf(item?.code ?? '')) c.code];
     final level = item == null ? null : levels[item.id] ?? Level();
     final status = item != null
         ? '${level!.stock > 0 ? 'Jest w magazynie' : 'W cenniku, brak na stanie'}: '
@@ -63,8 +65,20 @@ class PurchaseRowCard extends StatelessWidget {
                 'W cenniku jednostka to ${item.unit}',
                 style: TextStyle(color: theme.colorScheme.error),
               ),
+            if (item != null && row.codes.isEmpty)
+              Text(
+                saved.isEmpty
+                    ? 'Brak zapisanego kodu'
+                    : 'Kod zapisany: ${saved.join(', ')}',
+              ),
             for (final c in row.codes)
-              Text('Kod: ${c.code}${c.pack > 1 ? ' (po ${c.pack})' : ''}'),
+              Text(
+                saved.any((s) => s.toUpperCase() == c.code.toUpperCase())
+                    ? '✓ Kod ${c.code} już jest zapisany'
+                    : 'Nowy kod ${c.code}'
+                          '${c.pack > 1 ? ' (po ${c.pack})' : ''}: '
+                          'zapisze się po przyjęciu',
+              ),
             Wrap(
               spacing: 8,
               children: [

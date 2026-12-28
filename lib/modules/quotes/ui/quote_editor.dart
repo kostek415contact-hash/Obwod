@@ -142,6 +142,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
   Future<void> pdf() async {
     final bytes = await withProgress(context, 'Tworzę PDF…', (report) async {
       final job = quotePdfJob(
+        paid: paid,
         quote: q,
         client: widget.app.clients.byId(q.clientId),
         settings: {
@@ -336,7 +337,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
     ],
     if (seesMoney(widget.app)) ...[
       const SizedBox(height: 16),
-      PaymentsSection(widget.app, q),
+      PaymentsSection(widget.app, q, onChanged: () => setState(() {})),
       const SizedBox(height: 16),
       ProfitSection(widget.app, q, change: change),
     ],
@@ -346,6 +347,8 @@ class _QuoteEditorState extends State<QuoteEditor> {
     padding: const EdgeInsets.all(12),
     children: _lockable(children),
   );
+
+  int get paid => seesMoney(widget.app) ? widget.app.payments.paid(q.id) : 0;
 
   @override
   Widget build(BuildContext context) {
@@ -381,7 +384,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
                 ]),
         ),
       ),
-      bottomNavigationBar: ActionBar(header: QuoteTotals(q), [
+      bottomNavigationBar: ActionBar(header: QuoteTotals(q, paid: paid), [
         if (!locked) BarAction('+ Dodaj', addItems, accent: true),
         if (!locked && canScan) BarAction('Skanuj', scanItem),
         // szkic pracownika nie trafia do klienta

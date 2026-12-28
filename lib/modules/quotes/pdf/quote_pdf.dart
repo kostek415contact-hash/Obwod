@@ -20,6 +20,7 @@ Future<Uint8List> buildQuotePdf({
   required ByteData bold,
   Uint8List? logo,
   Report? progress,
+  int paid = 0,
 }) async {
   progress?.call(.1);
   // pusta stopka liczy strony: raz przy układaniu i raz przy rysowaniu
@@ -150,6 +151,14 @@ Future<Uint8List> buildQuotePdf({
         row('Razem netto', formatMoney(quote.net)),
         row('VAT ${quote.vat}%', formatMoney(quote.vatValue)),
         row('Razem brutto', formatMoney(quote.gross), strong: true),
+        if (paid > 0) ...[
+          row('Wpłacono', formatMoney(-paid)),
+          row(
+            paid > quote.gross ? 'Nadpłata' : 'Pozostaje do zapłaty',
+            formatMoney((quote.gross - paid).abs()),
+            strong: true,
+          ),
+        ],
         if (setting('footer').isNotEmpty) ...[
           pw.SizedBox(height: 20),
           pw.Text(setting('footer')),
@@ -192,6 +201,7 @@ PdfJob quotePdfJob({
   required ByteData regular,
   required ByteData bold,
   required Uint8List? logo,
+  int paid = 0,
 }) =>
     (report) => buildQuotePdf(
       quote: quote,
@@ -201,4 +211,5 @@ PdfJob quotePdfJob({
       bold: bold,
       logo: logo,
       progress: report,
+      paid: paid,
     );

@@ -49,6 +49,29 @@ void main() {
     expect(symbolsIn('YDY 5x4/750V'), isEmpty);
   });
 
+  test('paragon: pomyłki skanera nie sklejają pozycji', () {
+    final r = parseReceipt([
+      'PARAGON FISKALNY',
+      'SKRZYNKA TEST 1 SZT=10.00 10.00A',
+      'OPASKA 5 SZT*0.90',
+      '4.504',
+      'WYŁ. RÖŻNICOWY 40A/O.03 1 \$ZT*20.00 20.004',
+      'PRZEWÓD PRÓBNY MB 10 MB=2.00',
+      '20.00A',
+      '0PRAWA TESTOWA 1 5ZT*7.00 7.00A',
+      'SUMA: PLN 61.50',
+    ]);
+    expect(r.lines.map((l) => l.name), [
+      'SKRZYNKA TEST',
+      'OPASKA',
+      'WYŁ. RÓŻNICOWY 40A/0.03',
+      'PRZEWÓD PRÓBNY',
+      'OPRAWA TESTOWA',
+    ]);
+    expect(r.lines.every((l) => l.consistent && l.total != null), isTrue);
+    expect(r.sum, r.total);
+  });
+
   test('faktura: jednostka przed albo po ilości, netto z wiersza', () {
     final r = parseReceipt([
       '1 Puszka fi60 głęboka szt. 10 0,85 8,50 23% 10,46',

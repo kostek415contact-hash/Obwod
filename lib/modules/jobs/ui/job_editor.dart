@@ -1,5 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
+import 'package:obwod/modules/photos/ui/photo_thumbnail.dart';
+import 'package:obwod/modules/photos/ui/add_photos.dart';
+import 'package:obwod/modules/clients/data/visits.dart';
+import 'package:obwod/core/util/input.dart';
 import 'package:obwod/core/util/dates.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/ui/widgets.dart';
@@ -24,6 +30,11 @@ class _JobEditorState extends State<JobEditor> {
   late final title = TextEditingController(text: job.title);
   late final time = TextEditingController(text: job.time);
   late final note = TextEditingController(text: job.note);
+
+  /// Opis wykonanej pracy to wpis w karcie klienta o tym samym id co zlecenie.
+  late final report = TextEditingController(
+    text: widget.app.visits.byId(job.id)?.text ?? '',
+  );
   late int day = job.day;
   late String? clientId = job.clientId;
   late String worker = job.worker;
@@ -62,6 +73,7 @@ class _JobEditorState extends State<JobEditor> {
     title.dispose();
     time.dispose();
     note.dispose();
+    report.dispose();
     super.dispose();
   }
 
@@ -83,12 +95,106 @@ class _JobEditorState extends State<JobEditor> {
       ..day = day
       ..clientId = clientId
       ..worker = worker;
+    var saved = job;
     if (exists) {
-      widget.app.jobs.replace(job, previousWorker: previous);
+      saved = widget.app.jobs.replace(job, previousWorker: previous);
     } else {
       widget.app.jobs.save(job);
     }
+    saveWork(saved.id);
     Navigator.pop(context);
+  }
+
+  /// Opis i zdjęcia idą za zleceniem, gdy zmienia klienta albo pracownika.
+  void saveWork(String id) {
+    final client = clientId;
+    if (client == null) return;
+    for (final ph in widget.app.photos.ofJob(job.id)) {
+      if (ph.clientId == client && ph.jobId == id) continue;
+      widget.app.photos.save(
+        ph
+          ..clientId = client
+          ..jobId = id,
+      );
+    }
+    final old = widget.app.visits.byId(job.id);
+    final text = report.text.trim();
+    if (old != null && (old.id != id || text.isEmpty)) {
+      widget.app.visits.delete(old);
+    }
+    if (text.isEmpty) return;
+    if (old?.id == id &&
+        old!.text == text &&
+        old.clientId == client &&
+        old.day == day) {
+      return;
+    }
+    widget.app.visits.save(
+      Visit(id: id, clientId: client, day: day, text: text),
+    );
+  }
+
+  Future<void> photo({required bool camera}) => addPhotos(
+    context,
+    widget.app,
+    clientId!,
+    '',
+    camera: camera,
+    jobId: job.id,
+    onAdded: () {
+      if (mounted) setState(() {});
+    },
+  );
+
+  List<Widget> work(BuildContext context) {
+    const border = OutlineInputBorder();
+    return [
+      const SizedBox(height: 16),
+      Text('Z pracy', style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: 8),
+      if (clientId == null)
+        const Text('Wybierz klienta, żeby dodać opis i zdjęcia.')
+      else ...[
+        TextField(
+          controller: report,
+          minLines: 3,
+          maxLines: 8,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            labelText: 'Opis wykonanej pracy',
+            alignLabelWithHint: true,
+            border: border,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final ph in widget.app.photos.ofJob(job.id))
+              PhotoThumbnail(
+                widget.app,
+                ph,
+                onClosed: () {
+                  if (mounted) setState(() {});
+                },
+              ),
+            if (Platform.isAndroid)
+              OutlinedButton.icon(
+                onPressed: () => photo(camera: true),
+                icon: const Icon(Icons.add_a_photo_outlined),
+                label: const Text('Aparat'),
+              ),
+            OutlinedButton.icon(
+              onPressed: () => photo(camera: false),
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              label: const Text('Dodaj zdjęcia'),
+            ),
+          ],
+        ),
+      ],
+    ];
   }
 
   @override
@@ -157,6 +263,7 @@ class _JobEditorState extends State<JobEditor> {
               TextField(
                 controller: time,
                 keyboardType: TextInputType.datetime,
+                inputFormatters: timeInput,
                 decoration: const InputDecoration(
                   labelText: 'Godzina (opcjonalnie)',
                   border: border,
@@ -187,6 +294,7 @@ class _JobEditorState extends State<JobEditor> {
                   border: border,
                 ),
               ),
+              ...work(context),
               if (error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),

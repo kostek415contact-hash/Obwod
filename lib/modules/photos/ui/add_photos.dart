@@ -11,10 +11,11 @@ Future<void> addPhotos(
   String room, {
   required bool camera,
   VoidCallback? onAdded,
+  String? jobId,
 }) async {
   final picker = ImagePicker();
   Future<void> keep(XFile f) async {
-    await app.photos.add(clientId, room, f.path);
+    await app.photos.add(clientId, room, f.path, jobId: jobId);
     onAdded?.call();
   }
 

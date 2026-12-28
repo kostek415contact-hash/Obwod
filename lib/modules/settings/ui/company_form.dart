@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/util/input.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/ui/theme.dart';
 import 'package:obwod/modules/settings/data/settings.dart';
@@ -32,6 +33,11 @@ class _CompanyFormState extends State<CompanyForm> {
       padding: const EdgeInsets.only(bottom: 10),
       child: TextFormField(
         initialValue: value,
+        inputFormatters: switch (key) {
+          'phone' => phoneInput,
+          'nip' => nipInput,
+          _ => null,
+        },
         decoration: InputDecoration(
           labelText: SettingsRepo.fields[key],
           errorText: problem(key, value),

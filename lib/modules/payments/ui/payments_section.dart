@@ -23,9 +23,10 @@ String balance(int gross, int paid) {
 
 /// Zaliczki i płatności pod wyceną.
 class PaymentsSection extends StatefulWidget {
-  const PaymentsSection(this.app, this.quote, {super.key});
+  const PaymentsSection(this.app, this.quote, {this.onChanged, super.key});
   final AppData app;
   final Quote quote;
+  final VoidCallback? onChanged;
   @override
   State<PaymentsSection> createState() => _PaymentsSectionState();
 }
@@ -54,6 +55,7 @@ class _PaymentsSectionState extends State<PaymentsSection> {
       ),
     );
     setState(() {});
+    widget.onChanged?.call();
   }
 
   @override
@@ -80,6 +82,7 @@ class _PaymentsSectionState extends State<PaymentsSection> {
                 if (!await confirm(context, 'Usunąć tę wpłatę?')) return;
                 widget.app.payments.delete(p.id);
                 if (mounted) setState(() {});
+                widget.onChanged?.call();
               },
             ),
           ),

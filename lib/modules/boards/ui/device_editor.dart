@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/util/input.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/sync/data/presence.dart';
 import 'package:obwod/modules/boards/data/boards.dart';
@@ -233,6 +234,7 @@ class _DeviceEditorState extends State<DeviceEditor> {
                       padding: const EdgeInsets.only(top: 12),
                       child: TextField(
                         controller: amps,
+                        inputFormatters: decimalInput,
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),

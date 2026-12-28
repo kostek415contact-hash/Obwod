@@ -149,6 +149,7 @@ const _migrations = <List<String>>[
     'ALTER TABLE payments ADD COLUMN cost INTEGER',
     "DELETE FROM settings WHERE key='sync.cursor'",
   ],
+  ['ALTER TABLE photos ADD COLUMN job_id TEXT'],
 ];
 
 /// Indeksy nie zmieniają danych, więc nie podnoszą wersji bazy: starszy

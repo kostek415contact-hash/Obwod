@@ -19,8 +19,13 @@ class Photo {
     required this.createdAt,
     this.room = '',
     this.note = '',
+    this.jobId,
   });
-  final String id, clientId, ext;
+  final String id, ext;
+  String clientId;
+
+  /// Zlecenie, przy którym zrobiono zdjęcie.
+  String? jobId;
   final int createdAt;
   String room, note;
   String get fileName => '$id.$ext';
@@ -47,17 +52,24 @@ class PhotoRepo {
           createdAt: r['created_at'] as int,
           room: r['room'] as String,
           note: r['note'] as String,
+          jobId: r['job_id'] as String?,
         ),
       )
       .toList();
 
   List<Photo> ofClient(String clientId) =>
       _query('deleted=0 AND client_id=?', [clientId]);
+  List<Photo> ofJob(String jobId) => _query('deleted=0 AND job_id=?', [jobId]);
   List<Photo> all() => _query('deleted=0', []);
   List<Photo> removed() => _query('deleted=1', []);
 
   /// Kopiuje plik do katalogu programu.
-  Future<Photo> add(String clientId, String room, String source) async {
+  Future<Photo> add(
+    String clientId,
+    String room,
+    String source, {
+    String? jobId,
+  }) async {
     var ext = p.extension(source).replaceFirst('.', '').toLowerCase();
     if (ext.isEmpty) ext = 'jpg';
     if (!photoTypes.contains(ext)) {
@@ -69,6 +81,7 @@ class PhotoRepo {
       ext: ext,
       createdAt: now(),
       room: room,
+      jobId: jobId,
     );
     await file(photo).parent.create(recursive: true);
     await File(source).copy(file(photo).path);
@@ -77,8 +90,17 @@ class PhotoRepo {
   }
 
   void save(Photo ph) => db.execute(
-    'INSERT OR REPLACE INTO photos(id,client_id,room,note,ext,created_at,updated_at,deleted) VALUES(?,?,?,?,?,?,?,0)',
-    [ph.id, ph.clientId, ph.room, ph.note, ph.ext, ph.createdAt, now()],
+    'INSERT OR REPLACE INTO photos(id,client_id,room,note,ext,created_at,job_id,updated_at,deleted) VALUES(?,?,?,?,?,?,?,?,0)',
+    [
+      ph.id,
+      ph.clientId,
+      ph.room,
+      ph.note,
+      ph.ext,
+      ph.createdAt,
+      ph.jobId,
+      now(),
+    ],
   );
 
   void delete(Photo ph) {

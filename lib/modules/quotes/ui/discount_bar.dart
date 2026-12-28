@@ -66,6 +66,12 @@ class DiscountBar extends StatelessWidget {
             q.discountAmount > 0 || ![0, 5, 10].contains(q.discountPercent),
         onSelected: (_) => customDiscount(context),
       ),
+      if ((q.discountPercent > 0 || q.discountAmount > 0) && q.labor == 0)
+        Text(
+          'Rabat nic nie odejmuje: w wycenie nie ma robocizny, '
+          'a koszty dodatkowe są bez rabatu.',
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
     ],
   );
 }

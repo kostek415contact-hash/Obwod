@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/util/input.dart';
 import 'package:obwod/core/ui/sheets.dart';
 import 'package:obwod/core/util/money.dart';
 import 'package:obwod/core/util/units.dart';
@@ -130,6 +131,7 @@ class _ItemDialogState extends State<_ItemDialog> {
     keyboardType: number || money
         ? const TextInputType.numberWithOptions(decimal: true)
         : null,
+    inputFormatters: number || money ? decimalInput : null,
     style: money
         ? const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)
         : null,

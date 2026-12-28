@@ -38,13 +38,14 @@ class Receipt {
   int get sum => lines.fold(0, (s, l) => s + (l.total ?? l.computed));
 }
 
-const _units = r'(szt|sztuk|mb|m|kpl|opk|op|opak|kg|l|rol)';
+// skaner czyta S w „SZT” także jako $ albo 5
+const _units = r'([s$5]zt|sztuk|mb|m|kpl|opk|op|opak|kg|l|rol)';
 // od tysiąca kwota bywa ze spacją: 1 234,56
 const _money = r'(\d{1,3}(?: \d{3})+[.,]\d{2}|\d{1,6}[.,]\d{2})';
 
 /// Paragon: ilość jednostka * cena.
 final _times = RegExp(
-  '(?<![\\d.,])(\\d{1,5}(?:[.,]\\d{1,3})?)\\s*$_units\\.?\\s*[*x×«]\\s*$_money',
+  '(?<![\\d.,])(\\d{1,5}(?:[.,]\\d{1,3})?)\\s*$_units\\.?\\s*[*x×«=•·]\\s*$_money',
   caseSensitive: false,
 );
 
@@ -58,8 +59,10 @@ final _qtyUnit = RegExp(
   caseSensitive: false,
 );
 
-final _onlyTotal = RegExp('^$_money\\s*[A-G]?\$');
-final _trailing = RegExp('$_money\\s*[A-G]?\\s*\$');
+// litera stawki VAT po kwocie bywa czytana jako cyfra: A jako 4, B jako 8
+const _tax = r'\s*[A-G48]?';
+final _onlyTotal = RegExp('^$_money$_tax\$');
+final _trailing = RegExp('$_money$_tax\\s*\$');
 final _start = RegExp(r'PARAGON\s+FISKALNY', caseSensitive: false);
 final _end = RegExp(
   r'^(sprzeda[żz]\s+opod|suma\b|razem\b|do\s+zap[łl]aty|kwota\s+ptu)',
@@ -87,11 +90,21 @@ String unitName(String raw) => switch (raw.toLowerCase()) {
   _ => 'szt.',
 };
 
-String _cleanName(String s) => s
-    .replaceFirst(RegExp(r'^\s*\d{1,3}[.)]\s+'), '')
-    .replaceFirst(RegExp('\\s+$_units\\.?\\s*\$', caseSensitive: false), '')
-    .replaceAll(RegExp(r'\s+'), ' ')
-    .trim();
+/// Typowe pomyłki skanera w nazwach.
+String _fixOcr(String s) => s
+    .replaceAll('Ö', 'Ó')
+    .replaceAll('ö', 'ó')
+    // zero na początku słowa z liter to „O”
+    .replaceAll(RegExp(r'(?<![\w.,/])0(?=[A-ZĄĆĘŁŃÓŚŹŻ]{3})'), 'O')
+    // „A/O.03” to „A/0.03”
+    .replaceAll(RegExp(r'/[Oo](?=[.,]\d)'), '/0');
+
+String _cleanName(String s) =>
+    _fixOcr(s)
+        .replaceFirst(RegExp(r'^\s*\d{1,3}[.)]\s+'), '')
+        .replaceFirst(RegExp('\\s+$_units\\.?\\s*\$', caseSensitive: false), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
 
 Receipt parseReceipt(List<String> rows) {
   final text = [

@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.26.0
+- „Dodaj koszt”: można wybrać robociznę, od której liczy się rabat; ostrzeżenie, gdy rabat nie ma od czego się liczyć
+- zaliczki i płatności odejmują się od kwoty na dole wyceny i są na PDF („Pozostaje do zapłaty”)
+- w polach liczbowych i telefonu nie da się wpisać liter; szersze okno klienta i pozostałe okna
+- zlecenie: opis wykonanej pracy i zdjęcia (widoczne też w karcie klienta)
+- paragon: lepszy odczyt, gdy skaner myli znaki; widać, czy kod jest już zapisany
+- rozdzielnica: widok drzewa (aparaty pod swoim RCD) obok widoku rzędów
+
 ## 0.25.2
 - cennik: nowe, szersze okno dodawania i edycji usługi oraz materiału: jednostki na przyciskach, cena netto obok brutto (VAT 23%), „Zapisz i dodaj następną”
 

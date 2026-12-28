@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:obwod/modules/jobs/ui/job_editor.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/data/database.dart';
@@ -158,6 +159,37 @@ void main() {
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
     }
+  });
+
+  testWidgets('zlecenie: opis trafia do karty klienta; pole bez liter', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(400, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = AppData(openDatabase(null), '.');
+    final client = Client(name: 'Testowy');
+    app.clients.save(client);
+    final job = Job(title: 'Montaż', day: dayStart(DateTime.now()))
+      ..clientId = client.id;
+    await t.pumpWidget(MaterialApp(home: JobEditor(app, job)));
+    await t.enterText(
+      find.widgetWithText(TextField, 'Opis wykonanej pracy'),
+      'Zrobione dwa punkty',
+    );
+    await t.tap(find.text('Zapisz'));
+    await t.pumpAndSettle();
+    expect(app.visits.ofClient(client.id).single.text, 'Zrobione dwa punkty');
+
+    await t.pumpWidget(ObwodApp(app, key: UniqueKey()));
+    await openModule(t, 'Klienci');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Dodaj klienta'));
+    await t.pumpAndSettle();
+    final phone = find.widgetWithText(TextField, 'Telefon');
+    await t.enterText(phone, '600abc100200');
+    expect(t.widget<TextField>(phone).controller!.text, '600100200');
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('cennik: narzut liczy cenę, a z cennika widać ilość', (t) async {

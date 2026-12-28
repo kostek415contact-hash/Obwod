@@ -30,6 +30,18 @@ class VisitRepo {
       )
       .toList();
 
+  Visit? byId(String id) {
+    final r = db.select('SELECT * FROM visits WHERE deleted=0 AND id=?', [id]);
+    return r.isEmpty
+        ? null
+        : Visit(
+            id: id,
+            clientId: r.first['client_id'] as String,
+            day: r.first['day'] as int,
+            text: r.first['text'] as String,
+          );
+  }
+
   void save(Visit v) => db.execute(
     'INSERT OR REPLACE INTO visits(id,client_id,day,text,updated_at,deleted) VALUES(?,?,?,?,?,0)',
     [v.id, v.clientId, v.day, v.text, now()],

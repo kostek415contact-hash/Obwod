@@ -82,7 +82,10 @@ const _columns = {
     ['client_id', 'name', 'unit', 'qty', 'done', 'done_at', 'archived'],
   ),
 };
-const _photo = ('photos', ['client_id', 'room', 'note', 'ext', 'created_at']);
+const _photo = (
+  'photos',
+  ['client_id', 'room', 'note', 'ext', 'created_at', 'job_id'],
+);
 const _optional = {
   'done_at',
   'archived',
@@ -90,6 +93,7 @@ const _optional = {
   'min_qty',
   'signature',
   'cost',
+  'job_id',
 };
 const _line = ['id', 'kind', 'name', 'unit', 'price', 'qty', 'buy_price'];
 
@@ -151,6 +155,7 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
   if (kind == 'photo' && !safePhoto(id, d['ext'] as String)) {
     throw const FormatException('photo');
   }
+  if (kind == 'photo') (d['job_id'] as String?,);
   if (kind == 'item') {
     (d['name'] as String, d['price'] as int, d['min_qty'] as int?);
     if (!['labor', 'material'].contains(d['kind'])) {

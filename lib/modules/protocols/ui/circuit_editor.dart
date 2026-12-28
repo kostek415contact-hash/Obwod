@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/util/input.dart';
 import 'package:obwod/modules/sync/data/presence.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/ui/protocols_screen.dart';
@@ -37,6 +38,7 @@ class _CircuitEditorState extends State<CircuitEditor> {
           key: ValueKey(label),
           initialValue: formatNumber(value, 3),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: decimalInput,
           textInputAction: TextInputAction.next,
           autovalidateMode: AutovalidateMode.onUserInteraction,
           validator: (v) => v!.trim().isEmpty || parseNumber(v) != null
@@ -94,6 +96,7 @@ class _CircuitEditorState extends State<CircuitEditor> {
                     child: TextFormField(
                       key: ValueKey('$pair $filled'),
                       initialValue: c.iso[pair] ?? '',
+                      inputFormatters: insulationInput,
                       textInputAction: TextInputAction.next,
                       autovalidateMode: AutovalidateMode.onUserInteraction,
                       validator: (v) =>
