@@ -21,7 +21,8 @@ enum Test {
       Test.loop => a.loop,
       Test.rcd => a.rcd,
       Test.insulation => a.insulation,
-      Test.continuity => c.pe == null ? Verdict.incomplete : Verdict.ok,
+      Test.continuity =>
+        c.pe == null ? Verdict.incomplete : a.continuity ?? Verdict.ok,
     };
   }
 }

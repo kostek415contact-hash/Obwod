@@ -114,7 +114,8 @@ pw.Widget _earth(PdfContext x) => x.grid(
       [
         '${n + 1}',
         r.name,
-        electrodes[r.get('typ')] ?? '',
+        '${electrodes[r.get('typ')] ?? ''}'
+            '${r.asHorizontal ? ' (Kp jak dla poziomego)' : ''}',
         r.get('r'),
         r.kp,
         formatNumber(r.corrected),

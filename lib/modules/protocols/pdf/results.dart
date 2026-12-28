@@ -163,10 +163,22 @@ List<pw.Widget> resultsSection(PdfContext x) {
       ...byRoom(
         continuity,
         (rows) => grid(
-          ['Lp.', 'Symbol', 'Badany punkt', 'R [Ω]'],
+          [
+            'Lp.',
+            'Symbol',
+            'Badany punkt',
+            'R [Ω]',
+            if (x.protocol.peMax != null) 'Ocena',
+          ],
           [
             for (final r in rows)
-              [r.lp, r.c.symbol, r.c.name, formatNumber(r.c.pe)],
+              [
+                r.lp,
+                r.c.symbol,
+                r.c.name,
+                formatNumber(r.c.pe),
+                if (r.a.continuity case final v?) rating(v),
+              ],
           ],
           widths: nameWidths,
         ),

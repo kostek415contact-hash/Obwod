@@ -83,7 +83,7 @@ const surveys = <Survey>[
     fields: [
       SurveyField(
         'grunt',
-        'Pogoda i uwagi o gruncie',
+        'Pogoda w dniu pomiaru',
         picks: ['bez opadów', 'po opadach', 'mróz'],
       ),
       SurveyField('metoda', 'Metoda pomiaru', picks: ['3-biegunowa', 'cęgowa']),

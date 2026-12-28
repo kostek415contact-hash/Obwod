@@ -48,6 +48,30 @@ void main() {
     expect(tableKp('mieszany', 'suchy'), '');
   });
 
+  test('uziom fundamentowy: Kp tylko na wyraźny wybór', () {
+    final p = Protocol()
+      ..forms['earth'] = '1'
+      ..forms['earth.soil'] = 'suchy';
+    final r = addEarthRow(p, 'a')..set('typ', 'fundamentowy');
+    expect(r.kp, '');
+    r.set('jak', '1');
+    expect(r.kp, '1,4');
+    p.forms['earth.soil'] = 'mokry';
+    expect(r.kp, '3,0');
+  });
+
+  test('ciągłość: ocena dopiero po przyjęciu granicy', () {
+    final p = Protocol();
+    final c = Circuit(pe: 1.4);
+    expect(p.assessCircuit(c).continuity, isNull);
+    p.forms['limit.pe'] = '1';
+    expect(p.assessCircuit(c).continuity, Verdict.fail);
+    expect(p.assessCircuit(c).problems.join(), contains('przewodu ochronnego'));
+    p.forms['limit.pe'] = '2';
+    expect(p.assessCircuit(c).continuity, Verdict.ok);
+    expect(p.assessCircuit(Circuit()).continuity, isNull);
+  });
+
   test('kable: pary według żył i ocena', () {
     final p = Protocol()..forms['cables'] = '1';
     final a = addCableRow(p, 'a');
@@ -81,6 +105,8 @@ void main() {
       ..set('name', 'ZK - RG')
       ..set('typ', 'YKY 5x10')
       ..set('L1-PE', '500');
+    p.forms['limit.pe'] = '1';
+    p.circuits.add(Circuit(name: 'Gniazdo kuchnia', pe: 0.4));
     ByteData font(String name) =>
         File('assets/fonts/$name').readAsBytesSync().buffer.asByteData();
     final pdf = await buildProtocolPdf(

@@ -285,6 +285,44 @@ class _MeasurementsState extends State<Measurements> {
     );
   }
 
+  /// Granica dla ciągłości: bez niej odczyty są tylko zapisane.
+  Widget limit() {
+    final p = widget.p;
+    void set(String v) => widget.change(
+      () => v.isEmpty ? p.forms.remove('limit.pe') : p.forms['limit.pe'] = v,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Text('Dopuszczalne R PE:'),
+          for (final v in const ['0,5', '1', '2'])
+            ChoiceChip(
+              label: Text('$v Ω'),
+              selected: p.forms['limit.pe'] == v,
+              onSelected: (on) => set(on ? v : ''),
+            ),
+          ActionChip(
+            label: Text(
+              const [null, '0,5', '1', '2'].contains(p.forms['limit.pe'])
+                  ? 'inna'
+                  : '${p.forms['limit.pe']} Ω',
+            ),
+            onPressed: () async {
+              final v = await askFields(context, 'Dopuszczalne R PE', {
+                'Ω (puste: bez oceny)': p.forms['limit.pe'] ?? '',
+              });
+              if (v != null && mounted) set(v[0].trim());
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget pictures() {
     final place = placeName(floor ?? '', room ?? '');
     final photos = protocolPhotos(
@@ -342,6 +380,7 @@ class _MeasurementsState extends State<Measurements> {
               ),
               missing(),
               hidden(),
+              if (test == Test.continuity) limit(),
             ],
             onEdit: widget.onEdit,
             onAdd: widget.onAdd,
@@ -381,6 +420,7 @@ class _MeasurementsState extends State<Measurements> {
                   path(),
                   missing(),
                   hidden(),
+                  if (test == Test.continuity) limit(),
                   Expanded(
                     child: CircuitTable(
                       p,

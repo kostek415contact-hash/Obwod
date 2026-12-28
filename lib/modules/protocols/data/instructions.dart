@@ -28,6 +28,28 @@ const List<Instruction> instructions = [
     ],
   ),
   (
+    id: 'earth',
+    title: 'Uziemienia',
+    steps: [
+      'Odłącz uziom od instalacji (zacisk probierczy), gdy to możliwe i bezpieczne.',
+      'Metoda 3-biegunowa: sondę prądową wbij daleko od uziomu, napięciową mniej więcej w 62% tej odległości, w linii.',
+      'Przesuń sondę napięciową o kilka metrów w obie strony; wyniki powinny być zbliżone.',
+      'Gdy uziomu nie można odłączyć, użyj cęgów, o ile układ uziomów tworzy zamkniętą pętlę prądu.',
+      'Zapisz stan gruntu i pogodę; program policzy R = RE × Kp.',
+    ],
+  ),
+  (
+    id: 'cables',
+    title: 'Izolacja kabli',
+    steps: [
+      'Wyłącz kabel spod napięcia, zabezpiecz przed załączeniem i sprawdź brak napięcia.',
+      'Rozładuj kabel i odłącz odbiory oraz aparaty na obu końcach.',
+      'Dobierz napięcie probiercze do kabla i mierz każdą parę żył.',
+      'Poczekaj na ustalenie się wskazania, zwłaszcza przy długim kablu.',
+      'Po każdym pomiarze rozładuj badane żyły.',
+    ],
+  ),
+  (
     id: 'insulation',
     title: 'Rezystancja izolacji',
     steps: [

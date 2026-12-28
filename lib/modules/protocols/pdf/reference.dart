@@ -1,5 +1,6 @@
 import 'package:pdf/widgets.dart' as pw;
 
+import 'package:obwod/modules/protocols/data/circuit.dart';
 import 'package:obwod/modules/protocols/pdf/context.dart';
 
 /// Tablica 41.1 (PN-HD 60364-4-41): najdłuższe czasy wyłączenia w sekundach.
@@ -56,7 +57,12 @@ List<pw.Widget> legendSection(PdfContext x) {
       'Ocena pozytywna, gdy każdy wynik jest nie mniejszy niż Ra',
     ]),
     if (continuity.isNotEmpty)
-      ...part(peTitle, ['R [Ω]: zmierzona rezystancja przewodu ochronnego']),
+      ...part(peTitle, [
+        'R [Ω]: zmierzona rezystancja przewodu ochronnego',
+        if (x.protocol.peMax case final limit?)
+          'Ocena pozytywna, gdy R ≤ ${formatNumber(limit)} Ω (wartość '
+              'przyjęta przez wykonującego pomiary)',
+      ]),
   ];
 }
 

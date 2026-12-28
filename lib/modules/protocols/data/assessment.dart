@@ -1,7 +1,14 @@
 import 'package:obwod/modules/protocols/data/circuit.dart';
 
 class Assessment {
-  Assessment(this.loop, this.insulation, this.rcd, this.problems, {this.zsMax});
+  Assessment(
+    this.loop,
+    this.insulation,
+    this.rcd,
+    this.problems, {
+    this.continuity,
+    this.zsMax,
+  });
   final Verdict loop;
 
   /// null, gdy izolację obwodu mierzy się w innym punkcie.
@@ -10,9 +17,12 @@ class Assessment {
   /// null, gdy w punkcie nie bada się RCD.
   final Verdict? rcd;
   final List<String> problems;
+
+  /// null bez odczytu albo bez przyjętej wartości dopuszczalnej.
+  final Verdict? continuity;
   final double? zsMax;
 
-  Verdict get verdict => combine([loop, ?insulation, ?rcd]);
+  Verdict get verdict => combine([loop, ?insulation, ?rcd, ?continuity]);
 }
 
 Verdict combine(Iterable<Verdict> all) {
@@ -34,6 +44,7 @@ Assessment assess(
   required String network,
   required double u0,
   bool strict = false,
+  double? peMax,
 }) {
   final problems = <String>[];
 
@@ -87,5 +98,20 @@ Assessment assess(
         : Verdict.ok;
   }
 
-  return Assessment(loop, insulation, rcd, problems, zsMax: zsMax);
+  Verdict? continuity;
+  if (c.pe != null && peMax != null) {
+    continuity = c.pe! <= peMax ? Verdict.ok : Verdict.fail;
+    if (continuity == Verdict.fail) {
+      problems.add('za duża rezystancja przewodu ochronnego');
+    }
+  }
+
+  return Assessment(
+    loop,
+    insulation,
+    rcd,
+    problems,
+    continuity: continuity,
+    zsMax: zsMax,
+  );
 }

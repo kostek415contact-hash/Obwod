@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.39.0
+
+- Uziemienia: stan gruntu wybiera się pod uziomami, przy pogodzie.
+- Uziom fundamentowy jako osobny rodzaj (Kp własne albo jak dla poziomego).
+- Ciągłość PE: ocena po wpisaniu dopuszczalnej rezystancji.
+- Instrukcje pomiaru uziemień i izolacji kabli.
+
 ## 0.38.0
 
 - program na komputerze otwiera się w zmaksymalizowanym oknie

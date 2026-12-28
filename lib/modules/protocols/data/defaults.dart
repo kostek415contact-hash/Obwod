@@ -80,6 +80,8 @@ Protocol blankProtocol(AppData app) {
         '${thisYear.length + 1}/${d.month.toString().padLeft(2, '0')}/${d.year}',
     meter: 'Sonel MPI-520',
   );
+  // przyjęta granica ciągłości przechodzi do następnych protokołów
+  if (last?.forms['limit.pe'] case final limit?) p.forms['limit.pe'] = limit;
   final seeded = app.settings.get('proto.seeded') == '1';
   for (final key in _keys) {
     var v = app.settings.get('proto.$key');

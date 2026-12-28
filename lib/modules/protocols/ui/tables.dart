@@ -145,7 +145,8 @@ class _MeasureRowsState extends State<MeasureRows> {
   );
 
   Widget earth(int number, EarthRow r) {
-    final auto = tableKp(r.get('typ'), p.forms['earth.soil'] ?? '');
+    final soil = p.forms['earth.soil'] ?? '';
+    final auto = tableKp(r.asHorizontal ? 'poziomy' : r.get('typ'), soil);
     return frame(r, 'Uziom $number: nazwa lub miejsce', 'Usuń uziom $number', [
       const Text('Sposób wykonania'),
       const SizedBox(height: 4),
@@ -153,7 +154,28 @@ class _MeasureRowsState extends State<MeasureRows> {
         r.set('typ', v);
         // nowy rodzaj: Kp znowu z tablicy
         r.set('kp', '');
+        r.set('jak', '');
       }),
+      if (r.get('typ') == 'fundamentowy') ...[
+        const SizedBox(height: 6),
+        const Text(
+          'Tablica nie daje Kp dla uziomu fundamentowego. Wpisz własne albo '
+          'przyjmij jak dla poziomego.',
+          style: TextStyle(fontSize: 12),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilterChip(
+            label: const Text('Kp jak dla poziomego'),
+            selected: r.asHorizontal,
+            onSelected: (on) => change(() {
+              r.set('jak', on ? '1' : '');
+              r.set('kp', '');
+              picked++;
+            }),
+          ),
+        ),
+      ],
       const SizedBox(height: 10),
       Row(
         children: [
@@ -171,7 +193,8 @@ class _MeasureRowsState extends State<MeasureRows> {
         r,
         r.corrected == null
             ? r.kp.isEmpty
-                  ? 'Wybierz sposób wykonania i stan gruntu albo wpisz Kp.'
+                  ? 'Wybierz sposób wykonania i stan gruntu (pod uziomami) '
+                        'albo wpisz Kp.'
                   : 'Kp ${r.kp}. Wpisz RE i Ra.'
             : 'R = RE × Kp (${r.kp}) = ${formatNumber(r.corrected)} Ω',
       ),
@@ -234,6 +257,9 @@ class _MeasureRowsState extends State<MeasureRows> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: widget.survey == 'earth'
         ? [
+            for (final (i, r) in earthRows(p).indexed) earth(i + 1, r),
+            addButton('Dodaj uziom', (id) => addEarthRow(p, id)),
+            const SizedBox(height: 16),
             const Text('Stan gruntu w czasie pomiaru'),
             const SizedBox(height: 4),
             chips(
@@ -244,16 +270,13 @@ class _MeasureRowsState extends State<MeasureRows> {
                   : p.forms['earth.soil'] = v,
             ),
             const Padding(
-              padding: EdgeInsets.only(top: 6, bottom: 12),
+              padding: EdgeInsets.only(top: 6),
               child: Text(
-                'Za suchy przyjmuje się zwykle okres od czerwca do września, '
-                'poza 3 dniami po długich, obfitych opadach. Kp z tablicy '
-                'możesz nadpisać.',
+                'Suchy to zwykle czerwiec–wrzesień, poza 3 dniami po długich, '
+                'obfitych opadach.',
                 style: TextStyle(fontSize: 12),
               ),
             ),
-            for (final (i, r) in earthRows(p).indexed) earth(i + 1, r),
-            addButton('Dodaj uziom', (id) => addEarthRow(p, id)),
           ]
         : [
             for (final (i, r) in cableRows(p).indexed) cable(i + 1, r),

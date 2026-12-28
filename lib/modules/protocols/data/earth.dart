@@ -7,14 +7,16 @@ const electrodes = {
   'poziomy': 'poziomy (bednarka, otok), 0,6–1 m',
   'pionowy': 'pionowy 2,5–5 m',
   'gleboki': 'pionowy ponad 5 m',
-  'mieszany': 'mieszany lub fundamentowy',
+  'fundamentowy': 'fundamentowy',
+  'mieszany': 'mieszany',
 };
 
 /// Stan gruntu w czasie pomiaru.
 const soils = {'suchy': 'suchy', 'wilgotny': 'wilgotny', 'mokry': 'mokry'};
 
 /// Współczynniki sezonowych zmian rezystywności gruntu z literatury (za
-/// K. Wołkowińskim). Dla układu mieszanego tablica nie daje wartości.
+/// K. Wołkowińskim). Dla uziomu fundamentowego i mieszanego tablica nie daje
+/// wartości.
 const _kp = {
   'poziomy': {'suchy': '1,4', 'wilgotny': '2,2', 'mokry': '3,0'},
   'pionowy': {'suchy': '1,2', 'wilgotny': '1,6', 'mokry': '2,0'},
@@ -29,7 +31,14 @@ class EarthRow extends MeasureRow {
   /// Kp wpisany ręcznie wygrywa z tablicą.
   String get kp => get('kp').isNotEmpty
       ? get('kp')
-      : tableKp(get('typ'), p.forms['earth.soil'] ?? '');
+      : tableKp(
+          asHorizontal ? 'poziomy' : get('typ'),
+          p.forms['earth.soil'] ?? '',
+        );
+
+  /// Uziom fundamentowy, dla którego przyjęto Kp jak dla poziomego. To wybór
+  /// wykonującego pomiar, nie wartość z tablicy.
+  bool get asHorizontal => get('typ') == 'fundamentowy' && get('jak') == '1';
 
   /// Rezystancja po poprawce sezonowej: R = RE × Kp.
   double? get corrected {
@@ -60,5 +69,6 @@ EarthRow addEarthRow(Protocol p, String id) {
     ..set('n', nextOrder(p, 'earth'))
     ..set('typ', last?.get('typ') ?? '')
     ..set('kp', last?.get('kp') ?? '')
+    ..set('jak', last?.get('jak') ?? '')
     ..set('ra', last?.get('ra') ?? '');
 }

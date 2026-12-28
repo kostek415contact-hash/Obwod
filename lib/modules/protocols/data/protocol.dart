@@ -146,7 +146,11 @@ class Protocol {
   }
 
   Assessment assessCircuit(Circuit c) =>
-      assess(c, network: networkOf(c), u0: u0, strict: strict);
+      assess(c, network: networkOf(c), u0: u0, strict: strict, peMax: peMax);
+
+  /// Przyjęta przez wykonującego największa rezystancja przewodu ochronnego;
+  /// norma nie podaje jednej liczby, więc bez wpisu nie ma oceny.
+  double? get peMax => parseNumber(forms['limit.pe'] ?? '');
 
   Verdict get verdict {
     final result = combine([
