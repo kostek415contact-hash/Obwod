@@ -546,7 +546,7 @@ void main() {
     final next = board.next(0);
     expect((next.maker, next.pen, next.rcdId), ('Fael', true, null));
     final circuit = board.circuits({}).single;
-    expect((circuit.breaker, circuit.pen), ('Fael S191', true));
+    expect((circuit.breakerProduct, circuit.pen), ('Fael S191', true));
     expect(isolationPairs(1, 'TN-C-S', pen: circuit.pen), ['L-PEN']);
     expect(isolationPairs(1, 'TN-C-S'), ['L-N', 'L-PE', 'N-PE']);
     final spd = Device(kind: 'spd', poles: 4, spdClass: 'T1+T2', amps: 16);

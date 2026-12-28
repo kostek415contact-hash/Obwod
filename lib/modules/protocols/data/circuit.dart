@@ -47,6 +47,9 @@ class Circuit {
     String? id,
     this.name = '',
     this.breaker = '',
+    this.maker = '',
+    this.rcdMaker = '',
+    this.rcdModel = '',
     this.symbol = '',
     this.room = '',
     this.floor = '',
@@ -79,6 +82,15 @@ class Circuit {
   final String id;
 
   String name, breaker, symbol, room, type, rcdType, note;
+
+  /// Producent zabezpieczenia ([breaker] to jego model) oraz producent i model
+  /// wyłącznika różnicowoprądowego.
+  String maker, rcdMaker, rcdModel;
+
+  String get breakerProduct => _product(maker, breaker);
+  String get rcdProduct => _product(rcdMaker, rcdModel);
+  static String _product(String maker, String model) =>
+      [maker, model].where((s) => s.isNotEmpty).join(' ');
 
   /// Piętro albo część budynku: wyższy poziom drzewa niż [room].
   String floor;
@@ -130,6 +142,9 @@ class Circuit {
     floor: floor,
     room: room,
     breaker: breaker,
+    maker: maker,
+    rcdMaker: rcdMaker,
+    rcdModel: rcdModel,
     pen: pen,
     network: network,
     selv: selv,
@@ -150,6 +165,9 @@ class Circuit {
     'id': id,
     'name': name,
     'breaker': breaker,
+    if (maker.isNotEmpty) 'maker': maker,
+    if (rcdMaker.isNotEmpty) 'rcdMaker': rcdMaker,
+    if (rcdModel.isNotEmpty) 'rcdModel': rcdModel,
     'symbol': symbol,
     'room': room,
     'type': type,
@@ -184,6 +202,9 @@ class Circuit {
       id: j['id'] as String? ?? oldId,
       name: s('name'),
       breaker: s('breaker'),
+      maker: s('maker'),
+      rcdMaker: s('rcdMaker'),
+      rcdModel: s('rcdModel'),
       symbol: s('symbol'),
       room: s('room'),
       floor: s('floor'),

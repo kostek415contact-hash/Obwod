@@ -29,6 +29,9 @@ List<String> explain(Protocol p, Circuit c) {
 void copySettings(Circuit from, Circuit to) {
   to
     ..breaker = from.breaker
+    ..maker = from.maker
+    ..rcdMaker = from.rcdMaker
+    ..rcdModel = from.rcdModel
     ..type = from.type
     ..amps = from.amps
     ..ia = from.ia

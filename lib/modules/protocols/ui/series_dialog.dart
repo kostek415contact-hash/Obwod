@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'package:obwod/core/ui/widgets.dart';
+import 'package:obwod/modules/boards/data/device.dart' show makers;
+import 'package:obwod/modules/protocols/data/products.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 
 /// Seria jednakowych punktów. Odczyty zostają puste: wpisuje się tylko to, co
@@ -36,6 +38,10 @@ Future<List<Circuit>?> askSeries(
       'Ilość obwodów (pomiary izolacji)': '1',
       'Obwód': '1-fazowy',
       'Układ sieci': last == null ? p.network : p.networkOf(last),
+      'Producent zabezpieczenia': last?.maker ?? '',
+      'Model zabezpieczenia': last?.breaker ?? '',
+      'Producent RCD': last?.rcdMaker ?? '',
+      'Model RCD': last?.rcdModel ?? '',
     },
     choices: {
       4: types,
@@ -59,6 +65,16 @@ Future<List<Circuit>?> askSeries(
       5: ['6', '10', '16', '20', '25', '32', '40', '50', '63'],
       8: ['0', '1', '2'],
       9: ['1', '2', '3', '4'],
+      12: makers,
+      13: {
+        ...?breakerModels[last?.maker],
+        for (final c in p.circuits) c.breaker,
+      }.where((s) => s.isNotEmpty).toList(),
+      14: makers,
+      15: {
+        ...?rcdModels[last?.rcdMaker],
+        for (final c in p.circuits) c.rcdModel,
+      }.where((s) => s.isNotEmpty).toList(),
     },
     validate: (v) {
       final n = int.tryParse(v[0]);
@@ -88,6 +104,10 @@ Future<List<Circuit>?> askSeries(
     rcdType: v[7],
     phases: v[10].startsWith('3') ? 3 : 1,
     network: v[11],
+    maker: v[12],
+    breaker: v[13],
+    rcdMaker: v[14],
+    rcdModel: v[15],
   );
   final count = int.parse(v[0]);
   final rcds = base.hasRcd ? int.parse(v[8]) : 0;

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:obwod/core/ui/quick_picks.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/core/util/input.dart';
+import 'package:obwod/modules/boards/data/device.dart' show makers;
 import 'package:obwod/modules/sync/data/presence.dart';
+import 'package:obwod/modules/protocols/data/products.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/ui/protocols_screen.dart';
 
@@ -17,7 +19,11 @@ class CircuitEditor extends StatefulWidget {
     this.position = 0,
     this.count = 1,
     this.own = const {},
+    this.known = const [],
   });
+
+  /// Punkty z innych protokołów: z nich biorą się własne producenty i modele.
+  final List<Circuit> known;
 
   /// Własne zabezpieczenia z innych protokołów.
   final Map<String, double> own;
@@ -110,6 +116,69 @@ class _CircuitEditorState extends State<CircuitEditor> {
       ],
     ),
   );
+
+  /// Przyciski jak przy zabezpieczeniu: gotowe, użyte wcześniej i własny.
+  Widget choose(
+    String label,
+    Set<String> options,
+    String selected,
+    ValueChanged<String> set,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      chips(
+        label,
+        {
+          for (final o in {...options, selected})
+            if (o.isNotEmpty) o: o,
+        },
+        selected,
+        // drugie dotknięcie odznacza
+        (v) => set(v == selected ? '' : v),
+      ),
+      TextButton.icon(
+        onPressed: () async {
+          final v = await askFields(context, label, {label: ''});
+          if (v != null && mounted) setState(() => set(v[0].trim()));
+        },
+        icon: const Icon(Icons.add),
+        label: Text('Własny: ${label.toLowerCase()}'),
+      ),
+    ],
+  );
+
+  /// Producent i model aparatu; [of] czyta tę samą parę z innych punktów.
+  List<Widget> product(
+    String makerLabel,
+    String modelLabel,
+    Map<String, List<String>> models,
+    String maker,
+    String model,
+    (String, String) Function(Circuit) of,
+    ValueChanged<String> setMaker,
+    ValueChanged<String> setModel,
+  ) {
+    final seen = [
+      for (final o in [...widget.known, ...widget.protocol.circuits]) of(o),
+    ];
+    return [
+      choose(makerLabel, {...makers, for (final s in seen) s.$1}, maker, (v) {
+        // model innego producenta nie pasuje
+        if (v != maker) setModel('');
+        setMaker(v);
+      }),
+      choose(
+        modelLabel,
+        {
+          ...?models[maker],
+          for (final s in seen)
+            if (s.$1 == maker) s.$2,
+        },
+        model,
+        setModel,
+      ),
+    ];
+  }
 
   /// Własne: z innych protokołów, tego protokołu i właśnie dodane.
   Map<String, double> get own => {
@@ -299,12 +368,6 @@ class _CircuitEditorState extends State<CircuitEditor> {
                     capitals: TextCapitalization.characters,
                   ),
                   text(
-                    'Wyłącznik (np. S 301)',
-                    c.breaker,
-                    (v) => c.breaker = v,
-                    capitals: TextCapitalization.characters,
-                  ),
-                  text(
                     'Piętro / część budynku',
                     c.floor,
                     (v) => c.floor = v,
@@ -392,6 +455,16 @@ class _CircuitEditorState extends State<CircuitEditor> {
                       'Tego prądu nie ma w tablicy gG. Dodaj własne '
                       'zabezpieczenie z Ia od producenta.',
                     ),
+                  ...product(
+                    'Producent',
+                    'Model',
+                    breakerModels,
+                    c.maker,
+                    c.breaker,
+                    (o) => (o.maker, o.breaker),
+                    (v) => c.maker = v,
+                    (v) => c.breaker = v,
+                  ),
                   chips(
                     'Układ sieci',
                     {for (final n in networks) n: n},
@@ -459,6 +532,16 @@ class _CircuitEditorState extends State<CircuitEditor> {
                     ),
                   ],
                   if (c.testsRcd) ...[
+                    ...product(
+                      'Producent RCD',
+                      'Model RCD',
+                      rcdModels,
+                      c.rcdMaker,
+                      c.rcdModel,
+                      (o) => (o.rcdMaker, o.rcdModel),
+                      (v) => c.rcdMaker = v,
+                      (v) => c.rcdModel = v,
+                    ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Przycisk TEST działa'),

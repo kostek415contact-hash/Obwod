@@ -182,6 +182,16 @@ class CircuitTable extends StatelessWidget {
                 : _number(c, 'ia', c.ia, (v) => c.ia = v),
           ),
           (
+            title: 'Producent',
+            width: 100,
+            cell: (c) => _input(c, 'maker', c.maker, (v) => c.maker = v),
+          ),
+          (
+            title: 'Model',
+            width: 90,
+            cell: (c) => _input(c, 'breaker', c.breaker, (v) => c.breaker = v),
+          ),
+          (
             title: 'Zs [Ω]',
             width: 82,
             cell: (c) => _number(c, 'zs', c.zs, (v) => c.zs = v),
@@ -222,6 +232,22 @@ class CircuitTable extends StatelessWidget {
                     onChanged: (v) => change(() => c.rcdShared = !(v ?? true)),
                   )
                 : const Center(child: Text('—')),
+          ),
+          (
+            title: 'Producent',
+            width: 100,
+            cell: (c) => _tested(
+              c,
+              () => _input(c, 'rcdMaker', c.rcdMaker, (v) => c.rcdMaker = v),
+            ),
+          ),
+          (
+            title: 'Model',
+            width: 90,
+            cell: (c) => _tested(
+              c,
+              () => _input(c, 'rcdModel', c.rcdModel, (v) => c.rcdModel = v),
+            ),
           ),
           (
             title: 't [ms]',

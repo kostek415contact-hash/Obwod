@@ -173,6 +173,9 @@ class _ProtocolEditorState extends State<ProtocolEditor>
             p,
             circuit,
             own: ownProtections(widget.app.protocols.all()),
+            known: [
+              for (final other in widget.app.protocols.all()) ...other.circuits,
+            ],
             presence: presence,
             position: added ? order.length : at,
             count: order.length + (added ? 1 : 0),

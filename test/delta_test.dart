@@ -119,4 +119,16 @@ void main() {
     expect(ownProtections([p]), {'gG 80 A': 800});
     expect(p.circuits.first.tripCurrent, 800);
   });
+
+  test('producent i model: zapis, powielanie i opis', () {
+    final c = Circuit(
+      maker: 'Eaton',
+      breaker: 'CLS6',
+      rcdMaker: 'Hager',
+      rcdModel: 'CDC',
+    );
+    final copy = Circuit.fromJson(c.blankCopy().toJson());
+    expect(copy.breakerProduct, 'Eaton CLS6');
+    expect(copy.rcdProduct, 'Hager CDC');
+  });
 }

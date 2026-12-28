@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.41.0
+
+- Producent i model zabezpieczenia oraz RCD w punktach, serii, tabeli i PDF.
+
 ## 0.40.0
 
 - Zabezpieczenia: wkładki gG (0,4 s i 5 s) oraz własne z podanym Ia.
