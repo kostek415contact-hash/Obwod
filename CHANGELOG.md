@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.49.0
+- Menu pomocy w protokole (ikona książki): instrukcje, „Jak wypełnić ten krok”, skróty klawiszowe, szukanie punktu, cofnięcie zmiany.
+- Skróty: ? (lista), Ctrl+F (szukaj punktu), Ctrl+Z (cofnij zmianę w punktach i oględzinach), F1 z każdego kroku, 1/2/3 w oględzinach, Ctrl+Enter w szybkim wpisywaniu.
+- Instrukcje: częste błędy i schemat pomiaru uziomu.
+
 ## 0.48.0
 - Nowy protokół można zacząć jako pusty, z poprzedniego protokołu (klient, obiekt i punkty bez odczytów) albo z własnego zestawu punktów.
 - „Zapisz jako zestaw” w pomiarach (menu ⋯); zestawy nie zawierają odczytów.

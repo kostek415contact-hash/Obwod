@@ -120,3 +120,24 @@ const List<Instruction> instructions = [
     ],
   ),
 ];
+
+/// Częste błędy, po identyfikatorze rozdziału.
+const Map<String, List<String>> mistakes = {
+  'continuity': [
+    'Brak zerowania przewodów pomiarowych zawyża wynik.',
+    'Pomiar przy załączonym zasilaniu.',
+  ],
+  'insulation': [
+    'Nieodłączona elektronika: może się uszkodzić i zaniża wynik.',
+    'N nadal połączony z PE.',
+  ],
+  'loop': ['Zły styk sond.', 'Pomiar przed sprawdzeniem ciągłości PE.'],
+  'rcd': [
+    'Zły typ lub IΔn ustawiony w mierniku.',
+    'Niezałączony wyłącznik po próbach.',
+  ],
+  'earth': [
+    'Sonda napięciowa zbyt blisko uziomu lub sondy prądowej.',
+    'Brak zapisu o stanie gruntu i pogodzie.',
+  ],
+};

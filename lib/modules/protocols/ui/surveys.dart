@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:obwod/modules/protocols/ui/help.dart';
 
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/core/ui/basics.dart';
@@ -180,6 +182,32 @@ class _SurveyScreenState extends State<SurveyScreen> {
     setState(() {});
   }
 
+  /// Ramki punktów, żeby po ocenie klawiszem przewinąć do następnego.
+  final frames = <String, GlobalKey>{};
+
+  /// Klawisze 1, 2, 3 oceniają pierwszy nieoceniony punkt.
+  KeyEventResult rateByKey(FocusNode _, KeyEvent event) {
+    final rating = const {'1': 'C', '2': 'NC', '3': 'ND'}[event.character];
+    if (event is! KeyDownEvent ||
+        rating == null ||
+        s.table ||
+        !s.isChecklist ||
+        isTyping()) {
+      return KeyEventResult.ignored;
+    }
+    String? next() => [
+      for (final (id, _) in surveyItems(p, s))
+        if (p.forms['${s.id}.$id'] == null) '${s.id}.$id',
+    ].firstOrNull;
+    final key = next();
+    if (key == null) return KeyEventResult.handled;
+    change(() => p.forms[key] = rating);
+    if (frames[next()]?.currentContext case final at?) {
+      Scrollable.ensureVisible(at, alignment: .3);
+    }
+    return KeyEventResult.handled;
+  }
+
   /// Puste wartości nie zostają w protokole.
   void put(String key, String value) =>
       value.isEmpty ? p.forms.remove(key) : p.forms[key] = value;
@@ -210,6 +238,7 @@ class _SurveyScreenState extends State<SurveyScreen> {
     };
     // każdy punkt w osobnej ramce, a pasek pokazuje ocenę
     return Card(
+      key: frames.putIfAbsent(key, GlobalKey.new),
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
       child: Container(
@@ -337,25 +366,29 @@ class _SurveyScreenState extends State<SurveyScreen> {
   ];
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(s.title, maxLines: 2, style: const TextStyle(fontSize: 16)),
-    ),
-    body: Narrow(
-      // zwykła kolumna: punkty poza ekranem też zachowują wpisany tekst
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: s.table
-              ? [
-                  MeasureRows(p, s.id, change: widget.change),
-                  const SizedBox(height: 14),
-                  ...form(),
-                ]
-              : s.isChecklist
-              ? checklist()
-              : form(),
+  Widget build(BuildContext context) => Focus(
+    autofocus: true,
+    onKeyEvent: rateByKey,
+    child: Scaffold(
+      appBar: AppBar(
+        title: Text(s.title, maxLines: 2, style: const TextStyle(fontSize: 16)),
+      ),
+      body: Narrow(
+        // zwykła kolumna: punkty poza ekranem też zachowują wpisany tekst
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: s.table
+                ? [
+                    MeasureRows(p, s.id, change: widget.change),
+                    const SizedBox(height: 14),
+                    ...form(),
+                  ]
+                : s.isChecklist
+                ? checklist()
+                : form(),
+          ),
         ),
       ),
     ),

@@ -87,6 +87,16 @@ class _InstructionsScreenState extends State<InstructionsScreen> {
                       padding: const EdgeInsets.only(top: 6),
                       child: Text('${n + 1}. $step'),
                     ),
+                  if (mistakes[i.id] case final list?) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        'Częste błędy',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                    for (final m in list) Text('• $m'),
+                  ],
                   if (i.id != 'start') photos(i.id),
                 ],
               ),

@@ -49,6 +49,26 @@ class MeasurementDiagram extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (id == 'earth') {
+      return Column(
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: AspectRatio(
+              aspectRatio: 340 / 200,
+              child: CustomPaint(
+                painter: _EarthPainter(Theme.of(context).colorScheme.onSurface),
+              ),
+            ),
+          ),
+          Text(
+            'Metoda 3-biegunowa: uziom i obie sondy w jednej linii.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      );
+    }
     final setup = _setups[id];
     if (setup == null) return const SizedBox.shrink();
     return Column(
@@ -167,4 +187,53 @@ class _Painter extends CustomPainter {
 
   @override
   bool shouldRepaint(_Painter old) => old.s != s || old.ink != ink;
+}
+
+class _EarthPainter extends CustomPainter {
+  _EarthPainter(this.ink);
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 340);
+    Paint line(Color c, [double width = 2.5]) => Paint()
+      ..color = c
+      ..strokeWidth = width
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    void text(String value, Offset at) {
+      TextPainter(
+          text: TextSpan(
+            text: value,
+            style: TextStyle(
+              color: ink,
+              fontSize: 10,
+              fontFamily: 'DejaVu',
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )
+        ..layout()
+        ..paint(canvas, at)
+        ..dispose();
+    }
+
+    canvas.drawRect(const Rect.fromLTWH(120, 8, 100, 36), line(ink, 1.5));
+    text('miernik', const Offset(147, 19));
+    canvas.drawLine(const Offset(8, 110), const Offset(332, 110), line(ink, 1));
+    // uziom, sonda napięciowa w 62% odległości do prądowej
+    for (final (x, name, color, from) in [
+      (40.0, 'E · uziom', Colors.green, 135.0),
+      (200.0, 'S · ok. 62%', Colors.blue, 170.0),
+      (298.0, 'H · prądowa', Colors.red, 205.0),
+    ]) {
+      canvas.drawLine(Offset(from, 44), Offset(x, 96), line(color, 2));
+      canvas.drawLine(Offset(x, 96), Offset(x, 140), line(color, 5));
+      text(name, Offset(x - 30, 148));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_EarthPainter old) => old.ink != ink;
 }

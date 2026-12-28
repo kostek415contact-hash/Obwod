@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/ui/quick_picks.dart';
@@ -350,7 +351,7 @@ class _QuickEntryState extends State<QuickEntry> {
       ),
     );
 
-    return Scaffold(
+    final screen = Scaffold(
       appBar: AppBar(
         title: Text(test.label),
         actions: [
@@ -442,6 +443,14 @@ class _QuickEntryState extends State<QuickEntry> {
             ),
         ],
       ),
+    );
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.enter, control: true): () {
+          if (at < points.length) go(at + 1);
+        },
+      },
+      child: screen,
     );
   }
 }

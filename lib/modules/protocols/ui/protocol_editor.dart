@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:obwod/modules/protocols/ui/help.dart';
 import 'package:flutter/services.dart';
 
 import 'package:obwod/modules/protocols/data/shared.dart';
@@ -62,9 +65,19 @@ class _ProtocolEditorState extends State<ProtocolEditor>
 
   late final presence = EditPresence(widget.app, 'protocol', p.id);
 
+  /// Stan punktów i oględzin przed kolejnymi zmianami, do cofania.
+  final undoSteps = <String>[];
+  late String last;
+
+  String snapshot() => jsonEncode({
+    'circuits': [for (final c in p.circuits) c.toJson()],
+    'forms': p.forms,
+  });
+
   @override
   void initState() {
     super.initState();
+    last = snapshot();
     presence.start();
   }
 
@@ -83,7 +96,63 @@ class _ProtocolEditorState extends State<ProtocolEditor>
   void change([VoidCallback? update]) {
     setState(() => update?.call());
     widget.app.protocols.save(p);
+    final now = snapshot();
+    if (now == last) return;
+    undoSteps.add(last);
+    if (undoSteps.length > 50) undoSteps.removeAt(0);
+    last = now;
   }
+
+  void undo() {
+    if (undoSteps.isEmpty || widget.app.sync.role == 'viewer') return;
+    final was = jsonDecode(undoSteps.removeLast()) as Map<String, dynamic>;
+    setState(() {
+      p.circuits
+        ..clear()
+        ..addAll([
+          for (final c in was['circuits'] as List)
+            Circuit.fromJson(c as Map<String, dynamic>),
+        ]);
+      p.forms
+        ..clear()
+        ..addAll((was['forms'] as Map).cast<String, String>());
+    });
+    last = snapshot();
+    widget.app.protocols.save(p);
+  }
+
+  Future<void> search() async {
+    final found = await findPoint(context, p);
+    if (found == null || !mounted) return;
+    tabs.animateTo(2);
+    await edit(found);
+  }
+
+  Widget helpMenu() => PopupMenuButton<VoidCallback>(
+    tooltip: 'Pomoc i narzędzia',
+    icon: const Icon(Icons.menu_book_outlined),
+    onSelected: (action) => action(),
+    itemBuilder: (_) => [
+      PopupMenuItem(
+        value: () => InstructionsScreen.show(context, widget.app),
+        child: const Text('Instrukcje pomiarów'),
+      ),
+      PopupMenuItem(
+        value: () => showStepHelp(context, tabs.index),
+        child: const Text('Jak wypełnić ten krok'),
+      ),
+      PopupMenuItem(
+        value: () => showShortcuts(context),
+        child: const Text('Skróty klawiszowe'),
+      ),
+      PopupMenuItem(value: search, child: const Text('Szukaj punktu')),
+      PopupMenuItem(
+        value: undo,
+        enabled: undoSteps.isNotEmpty,
+        child: const Text('Cofnij zmianę'),
+      ),
+    ],
+  );
 
   Widget field(
     String label,
@@ -487,11 +556,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         title: const Text('Protokół'),
         bottom: StepBar(p, tabs),
         actions: [
-          IconButton(
-            onPressed: () => InstructionsScreen.show(context, widget.app),
-            icon: const Icon(Icons.menu_book_outlined),
-            tooltip: 'Instrukcje pomiarów',
-          ),
+          helpMenu(),
           if (widget.app.sync.role != 'viewer')
             IconButton(
               onPressed: () => Navigator.push(
@@ -554,8 +619,26 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         for (final (i, key) in digits.indexed)
           SingleActivator(key, control: true): () => tabs.animateTo(i),
         const SingleActivator(LogicalKeyboardKey.keyP, control: true): pdf,
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): search,
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true): undo,
+        const SingleActivator(LogicalKeyboardKey.f1): () =>
+            InstructionsScreen.show(
+              context,
+              widget.app,
+              tabs.index == 3 ? 'earth' : 'start',
+            ),
       },
-      child: Focus(autofocus: true, child: screen),
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: (_, event) {
+          if (event is! KeyDownEvent || event.character != '?' || isTyping()) {
+            return KeyEventResult.ignored;
+          }
+          showShortcuts(context);
+          return KeyEventResult.handled;
+        },
+        child: screen,
+      ),
     );
   }
 
