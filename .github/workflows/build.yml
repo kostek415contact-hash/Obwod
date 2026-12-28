@@ -146,6 +146,9 @@ jobs:
       - run: flutter test test/sync_test.dart
         env:
           OBWOD_TEST_SERVER: http://127.0.0.1:8090
+      - run: flutter test test/local_server_test.dart
+        env:
+          OBWOD_TEST_PB: /tmp/pb/pocketbase
       - if: failure()
         run: cat /tmp/pb/serve.log || true
 

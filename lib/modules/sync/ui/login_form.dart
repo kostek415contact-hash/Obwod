@@ -3,25 +3,41 @@ import 'package:flutter/material.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/core/util/input.dart';
+import 'package:obwod/modules/scanner/ui/scanner.dart';
 import 'package:obwod/modules/sync/data/api.dart';
+import 'package:obwod/modules/sync/data/pairing.dart';
 
 /// Logowanie do serwera albo założenie pierwszego konta właściciela.
 class LoginForm extends StatefulWidget {
-  const LoginForm(this.app, {super.key, this.onDone});
+  const LoginForm(
+    this.app, {
+    super.key,
+    this.onDone,
+    this.address,
+    this.create = false,
+  });
   final AppData app;
+
+  /// Adres wpisany z góry (serwer na tym komputerze).
+  final String? address;
+
+  /// Od razu zakładanie pierwszego konta.
+  final bool create;
   final VoidCallback? onDone;
   @override
   State<LoginForm> createState() => _LoginFormState();
 }
 
 class _LoginFormState extends State<LoginForm> {
-  late final server = TextEditingController(text: startServer());
+  late final server = TextEditingController(
+    text: widget.address ?? startServer(),
+  );
   late final email = TextEditingController(text: widget.app.sync.email);
   final password = TextEditingController();
   final repeat = TextEditingController();
 
   /// Zakładanie pierwszego konta zamiast logowania.
-  bool creating = false;
+  late bool creating = widget.create;
   bool busy = false;
 
   @override
@@ -94,6 +110,26 @@ class _LoginFormState extends State<LoginForm> {
     if (mounted) setState(() => busy = false);
   }
 
+  /// Telefon: adres i e-mail z kodu QR pokazanego na komputerze.
+  Future<void> scanPairing() async {
+    final code = await scanCode(context);
+    if (code == null || !mounted) return;
+    final found = readPairing(code);
+    if (found == null) {
+      showMessage(
+        context,
+        'Kod QR',
+        'To nie jest kod „Połącz telefon” z programu.',
+      );
+      return;
+    }
+    setState(() {
+      server.text = found.server;
+      email.text = found.email;
+      creating = false;
+    });
+  }
+
   Widget field(TextEditingController c, String label, {bool hidden = false}) =>
       Padding(
         padding: const EdgeInsets.only(top: 10),
@@ -127,6 +163,14 @@ class _LoginFormState extends State<LoginForm> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      if (canScan) ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.qr_code_scanner),
+          label: const Text('Zeskanuj kod z komputera'),
+          onPressed: busy ? null : scanPairing,
+        ),
+      ],
       field(server, 'Adres serwera, np. 192.168.1.50:8090'),
       field(email, 'E-mail'),
       field(password, 'Hasło', hidden: true),

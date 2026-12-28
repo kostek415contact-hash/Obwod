@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.54.0
+
+- Serwer synchronizacji na komputerze (Linux i Windows): Konto → „Serwer na tym komputerze”. Działa, gdy program jest otwarty. Serwer na Proxmoksie działa jak dotąd.
+- Telefon łączy się kodem QR: na komputerze „Połącz telefon”, na telefonie „Zeskanuj kod z komputera” i hasło.
+
 ## 0.53.0
 
 - Oględziny: tryb po jednym pytaniu na ekranie (ikona u góry listy).

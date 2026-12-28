@@ -95,6 +95,19 @@ PDF (pętla zwarcia, izolacja, RCD). Ocenę zawsze sprawdź sam: program nie
 zastępuje osoby z uprawnieniami.
 
 ## Synchronizacja
+
+Serwer może stać na tym komputerze albo na Proxmoksie ([docs/SERWER.md](docs/SERWER.md)).
+
+**Na komputerze** (Linux, Windows): Konto → „Serwer na tym komputerze” →
+„Pobierz i uruchom” (raz potrzebny internet), potem „Utwórz pierwsze konto
+właściciela”. Serwer działa tylko przy włączonym komputerze i otwartym
+programie. Jego dane leżą w katalogu pokazanym w tym oknie; skopiuj go czasem na
+inny dysk. Portu 8090 nie przekierowuj na routerze — poza domem używaj VPN.
+
+**Telefon:** na komputerze „Połącz telefon (kod QR)”, na telefonie przy
+logowaniu „Zeskanuj kod z komputera” i wpisz hasło. Kod zawiera tylko adres i
+e-mail.
+
 Pierwsze konto właściciela na nowym serwerze zakłada się na ekranie logowania.
 Obok bazy głównej można trzymać testową: [docs/SERWER.md](docs/SERWER.md).
 Po zalogowaniu program sam wysyła zmiany kilka sekund po edycji i co 2 minuty

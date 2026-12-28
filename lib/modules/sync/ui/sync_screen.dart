@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/util/files.dart';
 import 'package:obwod/core/ui/widgets.dart';
+import 'package:obwod/modules/server/data/local_server.dart';
+import 'package:obwod/modules/server/ui/pairing_screen.dart';
+import 'package:obwod/modules/server/ui/server_screen.dart';
 import 'package:obwod/modules/users/data/users.dart';
 import 'package:obwod/modules/users/ui/users_screen.dart';
 import 'package:obwod/modules/sync/ui/login_form.dart';
@@ -116,6 +119,33 @@ class _SyncScreenState extends State<SyncScreen> {
                 child: const Text('Wyloguj (dane zostają na urządzeniu)'),
               ),
             ],
+            if (sync.loggedIn)
+              ListTile(
+                leading: const Icon(Icons.qr_code_2),
+                title: const Text('Połącz telefon (kod QR)'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => PairingScreen(widget.app),
+                  ),
+                ),
+              ),
+            if (canRunServer)
+              ListTile(
+                leading: const Icon(Icons.dns_outlined),
+                title: const Text('Serwer na tym komputerze'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => ServerScreen(widget.app),
+                    ),
+                  );
+                  if (mounted) setState(() {});
+                },
+              ),
             const SizedBox(height: 8),
             Text(widget.app.syncStatus.value),
             if (sync.backupFiles().isNotEmpty)

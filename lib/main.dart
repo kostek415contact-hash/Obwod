@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -6,6 +8,7 @@ import 'package:obwod/core/ui/theme.dart';
 import 'package:obwod/modules/account/ui/welcome_screen.dart';
 import 'package:obwod/modules/databases/ui/database_bar.dart';
 import 'package:obwod/modules/databases/data/databases.dart';
+import 'package:obwod/modules/server/data/local_server.dart';
 import 'package:obwod/shell/home.dart';
 
 Future<void> main() async {
@@ -16,6 +19,7 @@ Future<void> main() async {
     final databases = Databases(dir.path);
     databases.current; // błąd otwarcia ma trafić do komunikatu niżej
     runApp(ObwodRoot(databases));
+    if (canRunServer) _runServer(localServer(databases.root));
   } catch (e) {
     runApp(
       MaterialApp(
@@ -24,6 +28,20 @@ Future<void> main() async {
         ),
       ),
     );
+  }
+}
+
+/// Serwer na tym komputerze: rusza z programem i gaśnie razem z nim.
+void _runServer(LocalServer server) {
+  AppLifecycleListener(
+    onExitRequested: () async {
+      await server.stop();
+      return AppExitResponse.exit;
+    },
+  );
+  if (server.autostart && server.installed) {
+    // błąd widać w oknie „Serwer na tym komputerze” po ręcznym uruchomieniu
+    server.start().catchError((Object e) => debugPrint('serwer: $e'));
   }
 }
 
