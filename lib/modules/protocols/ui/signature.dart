@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:obwod/core/util/legal.dart';
 import 'package:obwod/core/ui/widgets.dart';
@@ -116,8 +117,31 @@ class _SignatureScreenState extends State<SignatureScreen> {
   final strokes = <List<int>>[];
   int? finger;
 
+  /// Samo pole podpisu, telefon poziomo.
+  bool full = false;
+
+  void fullScreen(bool on) {
+    FocusScope.of(context).unfocus();
+    SystemChrome.setEnabledSystemUIMode(
+      on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+    );
+    SystemChrome.setPreferredOrientations(
+      on
+          ? const [
+              DeviceOrientation.landscapeLeft,
+              DeviceOrientation.landscapeRight,
+            ]
+          : const [],
+    );
+    setState(() => full = on);
+  }
+
   @override
   void dispose() {
+    if (full) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemChrome.setPreferredOrientations(const []);
+    }
     name.dispose();
     super.dispose();
   }
@@ -226,10 +250,50 @@ class _SignatureScreenState extends State<SignatureScreen> {
     );
   }
 
+  Widget fullPad() => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped) fullScreen(false);
+    },
+    child: Scaffold(
+      body: SafeArea(
+        minimum: const EdgeInsets.all(8),
+        child: Column(
+          children: [
+            Expanded(child: pad()),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                TextButton(
+                  onPressed: () => setState(strokes.clear),
+                  child: const Text('Wyczyść'),
+                ),
+                FilledButton(
+                  onPressed: () => fullScreen(false),
+                  child: const Text('Gotowe'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    if (full) return fullPad();
     return Scaffold(
-      appBar: AppBar(title: const Text('Podpis klienta')),
+      appBar: AppBar(
+        title: const Text('Podpis klienta'),
+        actions: [
+          IconButton(
+            tooltip: 'Cały ekran',
+            icon: const Icon(Icons.fullscreen),
+            onPressed: () => fullScreen(true),
+          ),
+        ],
+      ),
       // klawiatura przykrywa dół ekranu zamiast ściskać pole podpisu
       resizeToAvoidBottomInset: false,
       body: SafeArea(

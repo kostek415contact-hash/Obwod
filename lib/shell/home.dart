@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:obwod/core/app.dart';
+import 'package:obwod/modules/protocols/data/notify.dart';
 import 'package:obwod/core/ui/motion.dart';
 import 'package:obwod/core/ui/theme.dart';
 import 'package:obwod/core/ui/widgets.dart';
@@ -39,8 +40,18 @@ class _HomeState extends State<Home> {
   void initState() {
     super.initState();
     final sync = auto = AutoSync(widget.app, idle: idle)..start();
-    WidgetsBinding.instance.addPostFrameCallback((_) => sync.now());
-    lifecycle = AppLifecycleListener(onResume: sync.resume, onHide: sync.flush);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      sync.now();
+      scheduleReminders(widget.app);
+    });
+    lifecycle = AppLifecycleListener(
+      onResume: sync.resume,
+      onHide: () {
+        sync.flush();
+        // po zmianach w protokołach terminy mogły się przesunąć
+        scheduleReminders(widget.app);
+      },
+    );
     // po włączeniu bazy testowej i przy starcie na niej
     if (widget.app.databases case final databases? when databases.isTest) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

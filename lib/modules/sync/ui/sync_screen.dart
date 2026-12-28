@@ -20,6 +20,7 @@ const _kindNames = {
   'stock': 'Magazyn',
   'photo': 'Zdjęcie',
   'company': 'Dane firmy',
+  'preset': 'Zestaw punktów lub miernik',
 };
 
 class SyncScreen extends StatefulWidget {

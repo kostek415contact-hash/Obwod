@@ -11,10 +11,11 @@ import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/ui/sketch.dart';
 
 /// Zdjęcia protokołu w jego kolejności; usunięte z galerii są pomijane.
-List<Photo> protocolPhotos(AppData app, Protocol p) {
-  if (p.pictures.isEmpty) return const [];
+List<Photo> protocolPhotos(AppData app, Protocol p, [List<String>? ids]) {
+  ids ??= p.pictures;
+  if (ids.isEmpty) return const [];
   final all = {for (final ph in app.photos.all()) ph.id: ph};
-  return [for (final id in p.pictures) ?all[id]];
+  return [for (final id in ids) ?all[id]];
 }
 
 /// Aparat, plik albo rysunek dodawany do protokołu w miejscu [place].
@@ -24,8 +25,11 @@ class PictureButtons extends StatelessWidget {
     this.p, {
     required this.change,
     this.place = '',
+    this.attachment = false,
     super.key,
   });
+  final bool attachment;
+  List<String> get list => attachment ? p.attachments : p.pictures;
   final AppData app;
   final Protocol p;
   final void Function(VoidCallback) change;
@@ -40,7 +44,7 @@ class PictureButtons extends StatelessWidget {
     kept: (photo) {
       // PDF przyjmuje tylko JPG i PNG
       if (const ['jpg', 'jpeg', 'png'].contains(photo.ext)) {
-        change(() => p.pictures.add(photo.id));
+        change(() => list.add(photo.id));
       } else {
         app.photos.delete(photo);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -96,11 +100,12 @@ class PictureButtons extends StatelessWidget {
         icon: const Icon(Icons.image_outlined),
         label: const Text('Z pliku'),
       ),
-      OutlinedButton.icon(
-        onPressed: () => sketch(context),
-        icon: const Icon(Icons.draw_outlined),
-        label: const Text('Rysunek'),
-      ),
+      if (!attachment)
+        OutlinedButton.icon(
+          onPressed: () => sketch(context),
+          icon: const Icon(Icons.draw_outlined),
+          label: const Text('Rysunek'),
+        ),
     ],
   );
 }
@@ -135,9 +140,18 @@ class PicturesTab extends StatelessWidget {
   });
 
   Future<void> remove(BuildContext context, Photo ph) async {
-    if (!await confirm(context, 'Usunąć to zdjęcie?')) return;
+    final attached = p.attachments.contains(ph.id);
+    if (!await confirm(
+      context,
+      attached ? 'Usunąć ten załącznik?' : 'Usunąć to zdjęcie?',
+    )) {
+      return;
+    }
     app.photos.delete(ph);
-    change(() => p.pictures.remove(ph.id));
+    change(() {
+      p.pictures.remove(ph.id);
+      p.attachments.remove(ph.id);
+    });
   }
 
   @override
@@ -201,6 +215,28 @@ class PicturesTab extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+          ),
+        const Divider(height: 32),
+        const Text('Załączniki tylko do tego protokołu'),
+        Text(
+          'Każdy obraz na osobnej stronie na końcu PDF. Przyjmuje JPG i PNG, '
+          'więc schemat z PDF zapisz jako obraz.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        PictureButtons(app, p, change: change, attachment: true),
+        for (final ph in protocolPhotos(app, p, p.attachments))
+          ListTile(
+            key: ValueKey(ph.id),
+            contentPadding: EdgeInsets.zero,
+            leading: PhotoThumbnail(app, ph, onClosed: () => change(() {})),
+            title: Text(ph.note.isEmpty ? 'Dodaj nazwę załącznika' : ph.note),
+            onTap: () => describe(context, ph),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Usuń załącznik',
+              onPressed: () => remove(context, ph),
             ),
           ),
       ],

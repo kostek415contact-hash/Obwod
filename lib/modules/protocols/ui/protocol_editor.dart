@@ -400,6 +400,15 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         ),
   ];
 
+  Future<List<(String, Uint8List)>> ownAttachments() async => [
+    for (final ph in protocolPhotos(widget.app, p, p.attachments))
+      if (widget.app.photos.file(ph).existsSync())
+        (
+          ph.note.isEmpty ? 'Załącznik' : ph.note,
+          await widget.app.photos.file(ph).readAsBytes(),
+        ),
+  ];
+
   Future<void> quick(Test test) => Navigator.push(
     context,
     MaterialPageRoute<void>(
@@ -477,7 +486,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
           for (final k in documentSettings) k: widget.app.settings.get(k),
         },
         logo: await files.logoBytes(),
-        attachments: await files.read(),
+        attachments: [...await files.read(), ...await ownAttachments()],
         pictures: await pictures(),
         regular: await rootBundle.load('assets/fonts/DejaVuSans.ttf'),
         bold: await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'),

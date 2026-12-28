@@ -38,6 +38,10 @@ class ProtocolRepo {
         for (final e in d['pictures'] as List? ?? [])
           (e as Map)['id'] as String,
       ],
+      attachments: [
+        for (final e in d['attachments'] as List? ?? [])
+          (e as Map)['id'] as String,
+      ],
       forms: {
         for (final e in (d['forms'] as Map? ?? {}).entries)
           e.key as String: e.value as String,
@@ -89,6 +93,10 @@ class ProtocolRepo {
           'pictures': [
             for (final id in p.pictures) {'id': id},
           ],
+        if (p.attachments.isNotEmpty)
+          'attachments': [
+            for (final id in p.attachments) {'id': id},
+          ],
       }),
       now(),
     ],
@@ -97,7 +105,7 @@ class ProtocolRepo {
   void delete(String id) {
     // zdjęć bez klienta nie widać nigdzie poza protokołem
     for (final p in all().where((p) => p.id == id)) {
-      for (final picture in p.pictures) {
+      for (final picture in [...p.pictures, ...p.attachments]) {
         db.execute(
           "UPDATE photos SET deleted=1, updated_at=? WHERE id=? AND client_id=''",
           [now(), picture],

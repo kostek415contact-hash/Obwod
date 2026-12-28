@@ -87,8 +87,10 @@ class Protocol {
     Map<String, String>? forms,
     List<Circuit>? circuits,
     List<String>? pictures,
+    List<String>? attachments,
   }) : id = id ?? newId(),
        pictures = pictures ?? [],
+       attachments = attachments ?? [],
        extra = extra ?? {},
        forms = forms ?? {},
        createdAt = createdAt ?? now(),
@@ -117,6 +119,7 @@ class Protocol {
     'circuits': [for (final c in circuits) c.toJson()],
     // tylko gdy są: starsze podpisy zostają ważne
     if (pictures.isNotEmpty) 'pictures': pictures,
+    if (attachments.isNotEmpty) 'attachments': attachments,
     if (forms.isNotEmpty) 'forms': forms,
     if (text('verdictNote').isNotEmpty) 'verdictNote': text('verdictNote'),
   });
@@ -140,6 +143,9 @@ class Protocol {
 
   /// Zdjęcia i rysunki: identyfikatory z galerii zdjęć, gdzie jest też opis.
   final List<String> pictures;
+
+  /// Całe strony tylko do tego protokołu (schemat, rzut); też z galerii.
+  final List<String> attachments;
 
   /// Punkty w kolejności drzewa: tak są numerowane na ekranie i w PDF.
   List<Circuit> get ordered => [

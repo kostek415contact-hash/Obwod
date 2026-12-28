@@ -10,6 +10,7 @@ import 'package:obwod/modules/payments/data/payments.dart';
 import 'package:obwod/modules/photos/data/photos.dart';
 import 'package:obwod/modules/pricelist/data/pricelist.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/data/sets.dart';
 import 'package:obwod/modules/quotes/data/quotes.dart';
 import 'package:obwod/modules/settings/data/settings.dart';
 import 'package:obwod/modules/shopping/data/shopping.dart';
@@ -33,6 +34,7 @@ class AppData {
       jobs = JobRepo(db),
       stock = StockRepo(db),
       sync = Sync(db, directory) {
+    importPresets(db);
     look.value = Look.decode(settings.get('theme'));
   }
   final look = ValueNotifier(const Look(system: true));

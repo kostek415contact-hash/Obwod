@@ -1,26 +1,70 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
+import 'package:sqlite3/sqlite3.dart';
+
 import 'package:obwod/core/app.dart';
+import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/protocols/data/history.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 
-/// Własne zestawy punktów i dodatkowe mierniki. Są w ustawieniach, więc
-/// zostają na tym urządzeniu.
-Map<String, dynamic> _read(AppData app, String key) {
-  try {
-    final v = jsonDecode(app.settings.get(key));
-    return v is Map<String, dynamic> ? v : {};
-  } on FormatException {
-    return {};
+/// Własne zestawy punktów i dodatkowe mierniki (tabela `presets`).
+/// Synchronizują się między urządzeniami.
+
+/// Ta sama nazwa daje na każdym urządzeniu ten sam rekord.
+String presetId(String type, String name) =>
+    sha256.convert(utf8.encode('$type:$name')).toString().substring(0, 32);
+
+void _put(Database db, String type, String name, Object value) => db.execute(
+  'INSERT OR REPLACE INTO presets(id,type,name,value,updated_at,deleted) '
+  'VALUES(?,?,?,?,?,0)',
+  [presetId(type, name), type, name, jsonEncode(value), now()],
+);
+
+void _remove(Database db, String type, String name) => db.execute(
+  'UPDATE presets SET deleted=1, updated_at=? WHERE id=?',
+  [now(), presetId(type, name)],
+);
+
+Iterable<(String, Object?)> _list(Database db, String type) sync* {
+  for (final r in db.select(
+    'SELECT name,value FROM presets WHERE type=? AND deleted=0 ORDER BY name',
+    [type],
+  )) {
+    try {
+      yield (r['name'] as String, jsonDecode(r['value'] as String));
+    } on FormatException {
+      continue;
+    }
+  }
+}
+
+/// Wersje do 0.51 trzymały zestawy w ustawieniach: przenosi je do tabeli.
+void importPresets(Database db) {
+  for (final (key, type) in [
+    ('proto.sets', 'set'),
+    ('proto.meters', 'meter'),
+  ]) {
+    final old = db.select('SELECT value FROM settings WHERE key=?', [key]);
+    if (old.isEmpty) continue;
+    try {
+      final v = jsonDecode(old.first['value'] as String) as Map;
+      for (final e in v.entries) {
+        _put(db, type, e.key as String, e.value as Object);
+      }
+    } on Object {
+      // uszkodzony zapis pomijamy
+    }
+    db.execute('DELETE FROM settings WHERE key=?', [key]);
   }
 }
 
 /// Zestawy po nazwie, jako protokoły z samymi punktami.
 Map<String, Protocol> pointSets(AppData app) => {
-  for (final e in _read(app, 'proto.sets').entries)
-    e.key: Protocol(
+  for (final (name, value) in _list(app.db, 'set'))
+    name: Protocol(
       circuits: [
-        for (final j in e.value as List)
+        for (final j in value as List)
           Circuit.fromJson(j as Map<String, dynamic>),
       ],
     ),
@@ -30,19 +74,12 @@ Map<String, Protocol> pointSets(AppData app) => {
 void savePointSet(AppData app, String name, Protocol from) {
   final blank = Protocol(network: from.network);
   final places = {for (final c in from.circuits) placeName(c.level, c.room)};
-  app.settings.set(
-    'proto.sets',
-    jsonEncode({
-      ..._read(app, 'proto.sets'),
-      name: [for (final c in copyPoints(from, blank, places)) c.toJson()],
-    }),
-  );
+  _put(app.db, 'set', name, [
+    for (final c in copyPoints(from, blank, places)) c.toJson(),
+  ]);
 }
 
-void removePointSet(AppData app, String name) => app.settings.set(
-  'proto.sets',
-  jsonEncode(_read(app, 'proto.sets')..remove(name)),
-);
+void removePointSet(AppData app, String name) => _remove(app.db, 'set', name);
 
 typedef Meter = ({String name, String serial, String calibration});
 
@@ -56,25 +93,18 @@ List<Meter> meters(AppData app) {
         serial: s('meterSerial'),
         calibration: s('meterCalibration'),
       ),
-    for (final e in _read(app, 'proto.meters').entries)
-      if (e.value case [final String name, final String calibration])
-        (name: name, serial: e.key, calibration: calibration),
+    for (final (serial, value) in _list(app.db, 'meter'))
+      if (value case [final String name, final String calibration])
+        (name: name, serial: serial, calibration: calibration),
   ];
 }
 
 /// Dodatkowe mierniki rozróżnia numer seryjny.
-void saveMeter(AppData app, Meter m) => app.settings.set(
-  'proto.meters',
-  jsonEncode({
-    ..._read(app, 'proto.meters'),
-    m.serial: [m.name, m.calibration],
-  }),
-);
+void saveMeter(AppData app, Meter m) =>
+    _put(app.db, 'meter', m.serial, [m.name, m.calibration]);
 
-void removeMeter(AppData app, String serial) => app.settings.set(
-  'proto.meters',
-  jsonEncode(_read(app, 'proto.meters')..remove(serial)),
-);
+void removeMeter(AppData app, String serial) =>
+    _remove(app.db, 'meter', serial);
 
 void useMeter(Protocol p, Meter m) {
   p.meter = m.name;

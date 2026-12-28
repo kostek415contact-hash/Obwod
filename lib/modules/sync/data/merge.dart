@@ -26,8 +26,16 @@ Object? _merge(Object? base, Object? local, Object? remote) {
       Object? at(Map<Object?, Object?> m) => m.containsKey(k) ? m[k] : _absent;
       // zdjęć w starszych dokumentach nie ma wcale
       List<Object?> of(Map<Object?, Object?> m) =>
-          (k == 'pictures' ? m[k] ?? const [] : m[k]) as List;
-      final v = const {'lines', 'circuits', 'devices', 'pictures'}.contains(k)
+          (k == 'pictures' || k == 'attachments' ? m[k] ?? const [] : m[k])
+              as List;
+      final v =
+          const {
+            'lines',
+            'circuits',
+            'devices',
+            'pictures',
+            'attachments',
+          }.contains(k)
           ? _list(of(base), of(local), of(remote))
           : _merge(at(base), at(local), at(remote));
       if (!identical(v, _absent)) result[k] = v;

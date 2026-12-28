@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.52.0
+
+- Własne zestawy punktów i mierniki synchronizują się między urządzeniami (pracownicy: po aktualizacji serwera).
+- Telefon: powiadomienia o przeglądach, 14 dni przed terminem i w dniu terminu (włącza się w „Danych do protokołów”).
+- Podpis klienta na całym ekranie.
+- Załączniki tylko do jednego protokołu (obrazy, każdy na osobnej stronie PDF).
+
 ## 0.51.0
 - Przy tworzeniu PDF wybór: pełny protokół albo skrócony (dane i orzeczenie, wyniki, oględziny, podpisy, zdjęcia i załączniki).
 - Na telefonie przed wysłaniem można otworzyć podgląd PDF.

@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:obwod/core/app.dart';
+import 'package:obwod/modules/protocols/data/notify.dart';
 import 'package:obwod/core/ui/theme.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/widgets.dart';
@@ -130,6 +133,20 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
     ));
     setState(() {});
   }
+
+  Widget notifications() => card('Przypomnienia o przeglądach', [
+    SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Powiadomienia w telefonie'),
+      subtitle: const Text('14 dni przed terminem i w dniu terminu, o 9:00'),
+      value: widget.app.settings.get('notify.due') == '1',
+      onChanged: (v) async {
+        widget.app.settings.set('notify.due', v ? '1' : '0');
+        setState(() {});
+        await scheduleReminders(widget.app, ask: v);
+      },
+    ),
+  ]);
 
   Widget norms() => card('Akty prawne i normy', [
     TextFormField(
@@ -283,12 +300,13 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
       person('Sprawdzający (D)', 'supervisor', 'D'),
       meter(),
       norms(),
+      if (Platform.isAndroid) notifications(),
       Padding(
         padding: const EdgeInsets.all(4),
         child: Text(
-          'Te dane wpisują się do nowych protokołów. Razem z plikami zostają na '
-          'tym urządzeniu: nie są synchronizowane ani dołączane do kopii '
-          'bazy.',
+          'Te dane wpisują się do nowych protokołów. Mierniki i zestawy '
+          'punktów synchronizują się między urządzeniami. Pozostałe dane i '
+          'pliki zostają na tym urządzeniu.',
           style: TextStyle(color: Palette.of(context).muted),
         ),
       ),

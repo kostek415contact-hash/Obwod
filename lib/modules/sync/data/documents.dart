@@ -44,9 +44,19 @@ const kinds = [
   'payment',
   'job',
   'stock',
+  'preset',
+];
+
+/// Domyślny miernik z „Danych do protokołów”, wysyłany jako jeden rekord.
+const _meterId = 'meter-default';
+const _meterKeys = [
+  'proto.meter',
+  'proto.meterSerial',
+  'proto.meterCalibration',
 ];
 
 const _columns = {
+  'preset': ('presets', ['type', 'name', 'value']),
   'client': (
     'clients',
     ['name', 'phone', 'address', 'email', 'zip', 'city', 'notes', 'company'],
@@ -125,7 +135,14 @@ Map<String, Doc> _readDocs(Database db, String kind) {
           'quote_id',
         )
       : const <String, List<Row>>{};
+  final settings = SettingsRepo(db);
   return {
+    // bez numeru seryjnego nie ma czego przenosić na inne urządzenia
+    if (kind == 'preset' && settings.get('proto.meterSerial').isNotEmpty)
+      _meterId: Doc({
+        'type': 'default',
+        for (final k in _meterKeys) k: settings.get(k),
+      }),
     for (final r in db.select('SELECT * FROM $table'))
       r['id'] as String: Doc({
         for (final c in columns)
@@ -151,6 +168,14 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
     SettingsRepo(db).set(id, doc.deleted ? '' : d['value'] as String);
     return;
   }
+  if (kind == 'preset' && id == _meterId) {
+    if (doc.deleted) return;
+    final values = [for (final k in _meterKeys) d[k] as String];
+    for (var i = 0; i < values.length; i++) {
+      SettingsRepo(db).set(_meterKeys[i], values[i]);
+    }
+    return;
+  }
   final (table, columns) = kind == 'photo' ? _photo : _columns[kind]!;
   if (doc.deleted) {
     db.execute('UPDATE $table SET deleted=1, updated_at=? WHERE id=?', [
@@ -164,6 +189,18 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
     throw const FormatException('photo');
   }
   if (kind == 'photo') (d['job_id'] as String?,);
+  if (kind == 'preset') {
+    (d['name'] as String,);
+    if (!['set', 'meter'].contains(d['type'])) {
+      throw const FormatException('preset');
+    }
+    final value = jsonDecode(d['value'] as String) as List;
+    if (d['type'] == 'set') {
+      for (final c in value) {
+        Circuit.fromJson(c as Map<String, dynamic>);
+      }
+    }
+  }
   if (kind == 'client') {
     (d['name'] as String, d['phone'] as String, d['address'] as String);
     (d['email'] as String?, d['zip'] as String?, d['city'] as String?);

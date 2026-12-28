@@ -40,6 +40,7 @@ const _restored = [
   'payments',
   'jobs',
   'stock_moves',
+  'presets',
   'conflicts',
 ];
 
@@ -156,6 +157,10 @@ const _migrations = <List<String>>[
     'ALTER TABLE clients ADD COLUMN city TEXT',
     'ALTER TABLE clients ADD COLUMN notes TEXT',
     'ALTER TABLE clients ADD COLUMN company INTEGER',
+    "DELETE FROM settings WHERE key='sync.cursor'",
+  ],
+  [
+    'CREATE TABLE presets(id TEXT PRIMARY KEY, type TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)',
     "DELETE FROM settings WHERE key='sync.cursor'",
   ],
 ];
