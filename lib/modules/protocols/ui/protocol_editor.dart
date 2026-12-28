@@ -27,6 +27,7 @@ import 'package:obwod/modules/protocols/ui/quick_entry.dart';
 import 'package:obwod/modules/protocols/ui/old_points.dart';
 import 'package:obwod/modules/protocols/ui/client_section.dart';
 import 'package:obwod/modules/protocols/data/client_data.dart';
+import 'package:obwod/modules/protocols/data/sets.dart';
 import 'package:obwod/modules/protocols/ui/step_bar.dart';
 import 'package:obwod/modules/protocols/ui/summary_step.dart';
 import 'package:obwod/modules/protocols/ui/instructions_screen.dart';
@@ -219,7 +220,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
   /// Nowy punkt dziedziczy zabezpieczenia ostatniego w tym miejscu.
   void add([String? floor, String? room]) {
     final here = p.circuits.where(
-      (c) => floor == null || (c.floor == floor && c.room == room),
+      (c) => floor == null || (c.level == floor && c.room == room),
     );
     final last = here.lastOrNull ?? p.circuits.lastOrNull;
     final c =
@@ -234,7 +235,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         ..symbol = nextSymbol(p.circuits);
     }
     if (floor != null) {
-      c.floor = floor;
+      c.level = floor;
       c.room = room ?? '';
     }
     edit(c, added: true);
@@ -259,6 +260,17 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     if (groups != null && mounted) {
       change(() => p.circuits.addAll(buildPoints(groups, p)));
     }
+  }
+
+  Future<void> saveSet() async {
+    final v = await askFields(context, 'Zestaw punktów bez odczytów', {
+      'Nazwa zestawu': p.title,
+    }, validate: (v) => v[0].trim().isEmpty ? 'Podaj nazwę.' : null);
+    if (v == null || !mounted) return;
+    savePointSet(widget.app, v[0].trim(), p);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Zapisano zestaw „${v[0].trim()}”.')),
+    );
   }
 
   Future<void> oldPoints() async {
@@ -552,6 +564,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     p,
     onQuick: quick,
     onDescribe: fromText,
+    saveSet: saveSet,
     onPictures: () => tabs.animateTo(4),
     onData: () => tabs.animateTo(0),
     change: change,
@@ -601,6 +614,23 @@ class _ProtocolEditorState extends State<ProtocolEditor>
             onTap: protocolData,
           ),
         ),
+        if (meters(widget.app).length > 1) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text('Miernik'),
+              for (final m in meters(widget.app))
+                ChoiceChip(
+                  label: Text(m.name),
+                  selected: p.text('meterSerial') == m.serial,
+                  onSelected: (_) => change(() => useMeter(p, m)),
+                ),
+            ],
+          ),
+        ],
         field(
           'Pogoda',
           p.conditions,

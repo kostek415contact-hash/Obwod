@@ -368,6 +368,18 @@ class _CircuitEditorState extends State<CircuitEditor> {
                     capitals: TextCapitalization.characters,
                   ),
                   text(
+                    'Budynek (puste: jeden)',
+                    c.building,
+                    (v) => c.building = v,
+                    picked: true,
+                  ),
+                  picks([
+                    for (final o in widget.protocol.circuits) o.building,
+                    'Dom',
+                    'Garaż',
+                    'Budynek gospodarczy',
+                  ], (v) => c.building = v),
+                  text(
                     'Piętro / część budynku',
                     c.floor,
                     (v) => c.floor = v,

@@ -11,7 +11,10 @@ import 'package:obwod/modules/protocols/data/protocols.dart';
 
 /// Wybór starego protokołu i pomieszczeń, z których przenieść same punkty.
 class OldPointsScreen extends StatefulWidget {
-  const OldPointsScreen(this.app, this.p, {super.key});
+  const OldPointsScreen(this.app, this.p, {this.onSource, super.key});
+
+  /// Informuje, z którego protokołu biorą się punkty.
+  final void Function(Protocol)? onSource;
   final AppData app;
   final Protocol p;
 
@@ -41,7 +44,7 @@ class _OldPointsScreenState extends State<OldPointsScreen> {
     from = o;
     places = {
       for (final c in o?.circuits ?? const <Circuit>[])
-        placeName(c.floor, c.room),
+        placeName(c.level, c.room),
     };
   });
 
@@ -120,7 +123,10 @@ class _OldPointsScreenState extends State<OldPointsScreen> {
                 FilledButton(
                   onPressed: added.isEmpty
                       ? null
-                      : () => Navigator.pop(context, added),
+                      : () {
+                          widget.onSource?.call(source);
+                          Navigator.pop(context, added);
+                        },
                   child: Text('Przenieś punkty: ${added.length}'),
                 ),
                 const SizedBox(height: 8),

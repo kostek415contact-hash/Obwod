@@ -20,7 +20,7 @@ Future<List<Circuit>?> askSeries(
   ];
   // domyślnie układ ostatniego punktu w tym miejscu
   final last =
-      p.circuits.where((c) => c.floor == floor && c.room == room).lastOrNull ??
+      p.circuits.where((c) => c.level == floor && c.room == room).lastOrNull ??
       p.circuits.lastOrNull;
   final v = await askFields(
     context,
@@ -28,7 +28,7 @@ Future<List<Circuit>?> askSeries(
     {
       'Ilość punktów': '',
       'Nazwa (dostaną kolejne numery)': 'Gniazdo',
-      'Piętro / część budynku': floor,
+      'Piętro / część budynku': (Circuit()..level = floor).floor,
       'Pomieszczenie': room,
       'Charakterystyka': 'B',
       'In [A]': '16',
@@ -42,6 +42,7 @@ Future<List<Circuit>?> askSeries(
       'Model zabezpieczenia': last?.breaker ?? '',
       'Producent RCD': last?.rcdMaker ?? '',
       'Model RCD': last?.rcdModel ?? '',
+      'Budynek (puste: jeden)': (Circuit()..level = floor).building,
     },
     choices: {
       4: types,
@@ -65,6 +66,12 @@ Future<List<Circuit>?> askSeries(
       5: ['6', '10', '16', '20', '25', '32', '40', '50', '63'],
       8: ['0', '1', '2'],
       9: ['1', '2', '3', '4'],
+      16: {
+        for (final c in p.circuits) c.building,
+        'Dom',
+        'Garaż',
+        'Budynek gospodarczy',
+      }.where((s) => s.isNotEmpty).toList(),
       12: makers,
       13: {
         ...?breakerModels[last?.maker],
@@ -96,6 +103,7 @@ Future<List<Circuit>?> askSeries(
   final first = name.isEmpty ? 1 : nextNumber(p.circuits, name);
   final base = Circuit(
     floor: v[2],
+    building: v[16],
     room: v[3],
     type: v[4],
     amps: parseNumber(v[5]),

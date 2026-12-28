@@ -57,6 +57,6 @@ List<String> missingReadings(Protocol p, Circuit c) {
 List<String> faults(Protocol p) => [
   for (final (i, c) in p.ordered.indexed)
     if (explain(p, c) case final why when why.isNotEmpty)
-      'Punkt ${i + 1} ${[c.name, placeName(c.floor, c.room)].where((s) => s.isNotEmpty).join(', ')}: ${why.join('; ')}',
+      'Punkt ${i + 1} ${[c.name, placeName(c.level, c.room)].where((s) => s.isNotEmpty).join(', ')}: ${why.join('; ')}',
   ...surveyFaults(p),
 ];

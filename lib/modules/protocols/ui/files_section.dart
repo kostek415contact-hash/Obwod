@@ -6,6 +6,7 @@ import 'package:obwod/core/app.dart';
 import 'package:obwod/core/ui/theme.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/widgets.dart';
+import 'package:obwod/modules/protocols/data/sets.dart';
 import 'package:obwod/modules/protocols/data/protocol_files.dart';
 import 'package:obwod/modules/protocols/data/defaults.dart';
 import 'package:obwod/modules/protocols/data/reminders.dart';
@@ -78,7 +79,57 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
       date: true,
     ),
     scanRow('W', 'wzorcowania', 'Dodaj świadectwo wzorcowania'),
+    const Divider(height: 24),
+    const Text('Inne mierniki, do wyboru w protokole'),
+    for (final m in meters(widget.app))
+      if (m.serial != widget.app.settings.get('proto.meterSerial'))
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('${m.name} · nr ${m.serial}'),
+          subtitle: m.calibration.isEmpty
+              ? null
+              : Text('wzorcowanie do ${m.calibration}'),
+          trailing: IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Usuń miernik',
+            onPressed: () async {
+              if (await confirm(context, 'Usunąć miernik ${m.name}?')) {
+                removeMeter(widget.app, m.serial);
+                if (mounted) setState(() {});
+              }
+            },
+          ),
+        ),
+    OutlinedButton.icon(
+      onPressed: addMeter,
+      icon: const Icon(Icons.add),
+      label: const Text('Dodaj miernik'),
+    ),
   ]);
+
+  Future<void> addMeter() async {
+    final v = await askFields(
+      context,
+      'Inny miernik',
+      {
+        'Producent i model': '',
+        'Numer seryjny': '',
+        'Następne wzorcowanie (dd.mm.rrrr)': '',
+      },
+      validate: (v) => v[0].trim().isEmpty || v[1].trim().isEmpty
+          ? 'Wpisz model i numer seryjny.'
+          : v[2].trim().isNotEmpty && parseDay(v[2].trim()) == null
+          ? 'Data w formacie dd.mm.rrrr.'
+          : null,
+    );
+    if (v == null || !mounted) return;
+    saveMeter(widget.app, (
+      name: v[0].trim(),
+      serial: v[1].trim(),
+      calibration: v[2].trim(),
+    ));
+    setState(() {});
+  }
 
   Widget norms() => card('Akty prawne i normy', [
     TextFormField(

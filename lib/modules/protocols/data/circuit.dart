@@ -42,6 +42,9 @@ List<String> isolationPairs(int phases, String network, {bool pen = false}) {
 double? parseInsulation(String text) =>
     parseNumber(text.trim().replaceFirst(RegExp(r'^>\s*'), ''));
 
+/// Znak, którego nie da się wpisać z klawiatury.
+const levelSeparator = '\u001f';
+
 class Circuit {
   Circuit({
     String? id,
@@ -53,6 +56,7 @@ class Circuit {
     this.symbol = '',
     this.room = '',
     this.floor = '',
+    this.building = '',
     this.selv = false,
     this.rcdShared = false,
     this.isoShared = false,
@@ -94,6 +98,18 @@ class Circuit {
 
   /// Piętro albo część budynku: wyższy poziom drzewa niż [room].
   String floor;
+
+  /// Budynek, gdy obiekt ma ich kilka: poziom drzewa nad [floor].
+  String building;
+
+  /// Budynek i piętro razem: po tym grupuje się i porównuje punkty.
+  String get level =>
+      building.isEmpty ? floor : '$building$levelSeparator$floor';
+  set level(String v) {
+    final at = v.indexOf(levelSeparator);
+    building = at < 0 ? '' : v.substring(0, at);
+    floor = v.substring(at + 1);
+  }
 
   /// Obwód SELV lub PELV: inny próg rezystancji izolacji.
   bool selv;
@@ -140,6 +156,7 @@ class Circuit {
     name: name,
     symbol: symbol ?? this.symbol,
     floor: floor,
+    building: building,
     room: room,
     breaker: breaker,
     maker: maker,
@@ -189,6 +206,7 @@ class Circuit {
     'pe': pe,
     'note': note,
     if (floor.isNotEmpty) 'floor': floor,
+    if (building.isNotEmpty) 'building': building,
     if (network.isNotEmpty) 'network': network,
     if (selv) 'selv': true,
     if (rcdShared) 'rcdShared': true,
@@ -208,6 +226,7 @@ class Circuit {
       symbol: s('symbol'),
       room: s('room'),
       floor: s('floor'),
+      building: s('building'),
       selv: j['selv'] as bool? ?? false,
       rcdShared: j['rcdShared'] as bool? ?? false,
       isoShared: j['isoShared'] as bool? ?? false,

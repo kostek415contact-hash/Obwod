@@ -20,7 +20,7 @@ Circuit? previousPoint(Protocol p, Circuit c, List<Protocol> older) {
   for (final o in older) {
     for (final was in o.circuits) {
       if (was.name == c.name &&
-          was.floor == c.floor &&
+          was.level == c.level &&
           was.room == c.room &&
           was.zs != null) {
         return was;
@@ -49,7 +49,7 @@ String? unusualZs(Protocol p, Circuit c, {double? previous}) {
           o.zs != null &&
           (c.symbol.isNotEmpty
               ? o.symbol == c.symbol
-              : o.floor == c.floor && o.room == c.room))
+              : o.level == c.level && o.room == c.room))
         o.zs!,
   ]..sort();
   if (near.length >= 2) {
@@ -73,7 +73,7 @@ String? unusualZs(Protocol p, Circuit c, {double? previous}) {
 /// te, które już są (to samo miejsce i nazwa). Oznaczenia obwodów, które
 /// kolidują z obecnymi, dostają nowe numery.
 List<Circuit> copyPoints(Protocol from, Protocol to, Set<String> places) {
-  String key(Circuit c) => '${c.floor}\n${c.room}\n${c.name}';
+  String key(Circuit c) => '${c.level}\n${c.room}\n${c.name}';
   final have = {
     for (final c in to.circuits)
       if (c.name.isNotEmpty) key(c),
@@ -82,7 +82,7 @@ List<Circuit> copyPoints(Protocol from, Protocol to, Set<String> places) {
   final renamed = <String, String>{};
   final added = <Circuit>[];
   for (final c in from.ordered) {
-    if (!places.contains(placeName(c.floor, c.room))) continue;
+    if (!places.contains(placeName(c.level, c.room))) continue;
     if (have.contains(key(c))) continue;
     var symbol = c.symbol;
     if (symbol.isNotEmpty && taken.contains(symbol)) {
@@ -115,6 +115,7 @@ String pointList(Protocol p) {
   return [
     line(const [
       'Lp.',
+      'Budynek',
       'Piętro',
       'Pomieszczenie',
       'Punkt',
@@ -126,6 +127,7 @@ String pointList(Protocol p) {
     for (final (i, c) in p.ordered.indexed)
       line([
         '${i + 1}',
+        c.building,
         c.floor,
         c.room,
         c.name,

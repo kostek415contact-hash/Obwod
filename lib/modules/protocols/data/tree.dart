@@ -4,19 +4,27 @@ import 'package:obwod/modules/protocols/data/circuit.dart';
 typedef CircuitGroup = ({String floor, String room, List<Circuit> circuits});
 
 /// Nazwa miejsca, np. „Parter / Kuchnia”; pusta, gdy nic nie podano.
-String placeName(String floor, String room) =>
-    [floor, room].where((s) => s.isNotEmpty).join(' / ');
+String placeName(String floor, String room) => [
+  ...floor.split(levelSeparator),
+  room,
+].where((s) => s.isNotEmpty).join(' / ');
 
-/// Drzewo: piętra w kolejności pojawienia się, w nich pomieszczenia.
+/// Drzewo: budynki, w nich piętra i pomieszczenia, wszystko w kolejności
+/// pojawienia się. [CircuitGroup.floor] to [Circuit.level].
 List<CircuitGroup> groupCircuits(List<Circuit> circuits) {
-  final floors = <String, Map<String, List<Circuit>>>{};
+  final buildings = <String, Map<String, Map<String, List<Circuit>>>>{};
   for (final c in circuits) {
-    floors.putIfAbsent(c.floor, () => {}).putIfAbsent(c.room, () => []).add(c);
+    buildings
+        .putIfAbsent(c.building, () => {})
+        .putIfAbsent(c.level, () => {})
+        .putIfAbsent(c.room, () => [])
+        .add(c);
   }
   return [
-    for (final f in floors.entries)
-      for (final r in f.value.entries)
-        (floor: f.key, room: r.key, circuits: r.value),
+    for (final floors in buildings.values)
+      for (final f in floors.entries)
+        for (final r in f.value.entries)
+          (floor: f.key, room: r.key, circuits: r.value),
   ];
 }
 

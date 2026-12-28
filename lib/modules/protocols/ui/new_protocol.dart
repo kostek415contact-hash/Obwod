@@ -1,0 +1,109 @@
+import 'package:flutter/material.dart';
+
+import 'package:obwod/core/app.dart';
+import 'package:obwod/core/ui/widgets.dart';
+import 'package:obwod/modules/protocols/data/history.dart';
+import 'package:obwod/modules/protocols/data/defaults.dart';
+import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/data/sets.dart';
+import 'package:obwod/modules/protocols/ui/old_points.dart';
+
+/// Nowy protokół: pusty, z poprzedniego albo z własnego zestawu. Gdy nie ma z
+/// czego wybierać, od razu pusty. Null oznacza rezygnację.
+Future<Protocol?> startProtocol(BuildContext context, AppData app) async {
+  final older = app.protocols.all().any((p) => p.circuits.isNotEmpty);
+  if (!older && pointSets(app).isEmpty) return blankProtocol(app);
+  // wartość: '' pusty, null poprzedni, inaczej nazwa zestawu
+  final choice = await showModalBottomSheet<(String?,)>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (context) => StatefulBuilder(
+      builder: (context, redraw) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.note_add_outlined),
+                title: const Text('Pusty protokół'),
+                onTap: () => Navigator.pop(context, ('',)),
+              ),
+            ),
+            if (older)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.history),
+                  title: const Text('Z poprzedniego protokołu'),
+                  subtitle: const Text('Klient, obiekt i punkty bez odczytów'),
+                  onTap: () => Navigator.pop(context, (null,)),
+                ),
+              ),
+            for (final e in pointSets(app).entries)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.bookmark_outline),
+                  title: Text(e.key),
+                  subtitle: Text(
+                    'Własny zestaw, punktów: ${e.value.circuits.length}',
+                  ),
+                  onTap: () => Navigator.pop(context, (e.key,)),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: 'Usuń zestaw',
+                    onPressed: () async {
+                      if (await confirm(context, 'Usunąć zestaw „${e.key}”?')) {
+                        removePointSet(app, e.key);
+                        if (context.mounted) redraw(() {});
+                      }
+                    },
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (choice == null || !context.mounted) return null;
+  final p = blankProtocol(app);
+  final name = choice.$1;
+  if (name == '') return p;
+  if (name != null) {
+    final set = pointSets(app)[name];
+    if (set == null) return null;
+    p.circuits.addAll(
+      copyPoints(set, p, {
+        for (final c in set.circuits) placeName(c.level, c.room),
+      }),
+    );
+  } else {
+    Protocol? source;
+    final points = await Navigator.push<List<Circuit>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OldPointsScreen(app, p, onSource: (o) => source = o),
+      ),
+    );
+    final from = source;
+    if (points == null || from == null) return null;
+    continueFrom(p, from);
+    p.circuits.addAll(points);
+  }
+  app.protocols.save(p);
+  return p;
+}
+
+/// To, co o obiekcie nie zmienia się między badaniami.
+void continueFrom(Protocol p, Protocol from) {
+  p
+    ..clientId = from.clientId
+    ..place = from.place
+    ..title = from.title
+    ..network = from.network
+    ..installation = from.installation
+    ..testKind = from.testKind;
+}

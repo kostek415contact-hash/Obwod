@@ -79,6 +79,11 @@ class MeasurementTree extends StatelessWidget {
     final floors = {for (final g in groups) g.floor};
     Iterable<Circuit> on(String f) =>
         groups.where((g) => g.floor == f).expand((g) => g.circuits);
+    String buildingOf(String f) => (Circuit()..level = f).building;
+    String floorOf(String f) => (Circuit()..level = f).floor;
+    // nagłówek budynku tylko przed jego pierwszym piętrem
+    bool first(String f) =>
+        floors.firstWhere((o) => buildingOf(o) == buildingOf(f)) == f;
     return ListView(
       children: [
         for (final t in Test.values) ...[
@@ -92,10 +97,15 @@ class MeasurementTree extends StatelessWidget {
           ),
           if (t == test)
             for (final f in floors) ...[
-              if (f.isNotEmpty)
+              if (buildingOf(f) case final b when b.isNotEmpty && first(f))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(26, 8, 12, 2),
+                  child: Text(b, style: Theme.of(context).textTheme.labelLarge),
+                ),
+              if (floorOf(f).isNotEmpty || buildingOf(f).isNotEmpty)
                 node(
-                  f,
-                  indent: 14,
+                  floorOf(f).isEmpty ? 'Bez piętra' : floorOf(f),
+                  indent: buildingOf(f).isEmpty ? 14 : 28,
                   of: t,
                   points: on(f),
                   selected: floor == f && room == null,
@@ -104,7 +114,11 @@ class MeasurementTree extends StatelessWidget {
               for (final g in groups.where((g) => g.floor == f))
                 node(
                   g.room.isEmpty ? 'Bez pomieszczenia' : g.room,
-                  indent: f.isEmpty ? 14 : 28,
+                  indent: f.isEmpty
+                      ? 14
+                      : buildingOf(f).isEmpty
+                      ? 28
+                      : 42,
                   of: t,
                   points: g.circuits,
                   selected: floor == g.floor && room == g.room,

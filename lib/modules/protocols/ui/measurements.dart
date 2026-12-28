@@ -30,12 +30,14 @@ class Measurements extends StatefulWidget {
     required this.onDuplicate,
     required this.onRemove,
     required this.imports,
+    required this.saveSet,
     super.key,
   });
   final AppData app;
   final Protocol p;
   final VoidCallback onPictures, onData, onDescribe;
   final void Function(Test) onQuick;
+  final VoidCallback saveSet;
   final void Function(VoidCallback) change;
   final void Function(Circuit) onEdit, onDuplicate, onRemove;
   final void Function(String floor, String room) onSeries, onAdd;
@@ -107,7 +109,7 @@ class _MeasurementsState extends State<Measurements> {
   /// Punkty poniżej zaznaczonego w tym samym pomieszczeniu.
   List<Circuit> below(Circuit c) => widget.p.circuits
       .skip(widget.p.circuits.indexOf(c) + 1)
-      .where((o) => o.floor == c.floor && o.room == c.room)
+      .where((o) => o.level == c.level && o.room == c.room)
       .toList();
 
   Future<void> fillDown(Circuit c) async {
@@ -159,7 +161,7 @@ class _MeasurementsState extends State<Measurements> {
     final p = widget.p;
     final shown = [
       for (final c in p.circuits)
-        if ((floor == null || c.floor == floor) &&
+        if ((floor == null || c.level == floor) &&
             (room == null || c.room == room))
           c,
     ];
@@ -182,6 +184,42 @@ class _MeasurementsState extends State<Measurements> {
       ),
     );
   }
+
+  /// Przypisuje budynek punktom widocznym w wybranej gałęzi drzewa.
+  Future<void> setBuilding() async {
+    final shown = [
+      for (final c in widget.p.circuits)
+        if ((floor == null || c.level == floor) &&
+            (room == null || c.room == room))
+          c,
+    ];
+    final v = await askFields(
+      context,
+      'Budynek dla punktów (${shown.length})',
+      {'Budynek (puste: jeden)': shown.firstOrNull?.building ?? ''},
+    );
+    if (v == null || !mounted) return;
+    floor = room = null;
+    widget.change(() {
+      for (final c in shown) {
+        c.building = v[0].trim();
+      }
+    });
+  }
+
+  /// Rzadsze działania na liście punktów.
+  Widget more() => PopupMenuButton<VoidCallback>(
+    tooltip: 'Więcej działań',
+    icon: const Icon(Icons.more_horiz),
+    onSelected: (action) => action(),
+    itemBuilder: (_) => [
+      PopupMenuItem(value: setBuilding, child: const Text('Budynek')),
+      PopupMenuItem(
+        value: widget.saveSet,
+        child: const Text('Zapisz jako zestaw'),
+      ),
+    ],
+  );
 
   Widget toolbar({required bool wide}) {
     final c = wide ? current : null;
@@ -222,6 +260,7 @@ class _MeasurementsState extends State<Measurements> {
             label: const Text('Seria'),
           ),
           networkButton(),
+          if (widget.p.circuits.isNotEmpty) more(),
           OutlinedButton.icon(
             onPressed: widget.onDescribe,
             icon: const Icon(Icons.edit_note),

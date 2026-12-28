@@ -284,7 +284,7 @@ class _QuickEntryState extends State<QuickEntry> {
           LinearProgressIndicator(value: at / points.length),
           const SizedBox(height: 8),
           Text(
-            '${at + 1} z ${points.length}   ${placeName(c.floor, c.room)}',
+            '${at + 1} z ${points.length}   ${placeName(c.level, c.room)}',
             style: theme.textTheme.bodySmall,
           ),
           Text(

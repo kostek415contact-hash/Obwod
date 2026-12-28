@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.48.0
+- Nowy protokół można zacząć jako pusty, z poprzedniego protokołu (klient, obiekt i punkty bez odczytów) albo z własnego zestawu punktów.
+- „Zapisz jako zestaw” w pomiarach (menu ⋯); zestawy nie zawierają odczytów.
+- Kilka mierników z numerem i terminem wzorcowania w danych do protokołów; wybór miernika w kroku Dane.
+- Poziom „budynek” nad piętrem: w punkcie, serii, drzewie, liście, PDF i eksporcie punktów; przycisk „Budynek” (menu ⋯) ustawia go wielu punktom naraz.
+
 ## 0.47.0
 
 - Dane klienta w protokole: pobierane z kartoteki, można je poprawić tylko w tym protokole albo zapisać w karcie klienta. PDF pokazuje dane z protokołu.

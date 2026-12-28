@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:obwod/modules/protocols/ui/new_protocol.dart';
 
 import 'package:obwod/core/ui/motion.dart';
 import 'package:obwod/core/util/dates.dart';
@@ -10,7 +11,6 @@ import 'package:obwod/modules/clients/ui/contact.dart';
 import 'package:obwod/modules/protocols/ui/files_section.dart';
 import 'package:obwod/modules/protocols/ui/protocol_editor.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
-import 'package:obwod/modules/protocols/data/defaults.dart';
 export 'package:obwod/modules/protocols/data/defaults.dart' show blankProtocol;
 import 'package:obwod/modules/protocols/data/reminders.dart';
 
@@ -106,11 +106,10 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
         ],
       ),
       bottomNavigationBar: ActionBar([
-        BarAction(
-          'Nowy protokół',
-          () => open(blankProtocol(widget.app)),
-          accent: true,
-        ),
+        BarAction('Nowy protokół', () async {
+          final p = await startProtocol(context, widget.app);
+          if (p != null && mounted) await open(p);
+        }, accent: true),
       ]),
       body: Column(
         children: [

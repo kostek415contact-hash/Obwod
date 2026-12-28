@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:obwod/modules/protocols/ui/new_protocol.dart';
 
 import 'package:obwod/core/ui/motion.dart';
 import 'package:obwod/core/util/dates.dart';
@@ -290,11 +291,12 @@ class _TodayScreenState extends State<TodayScreen> {
               () => open(QuoteEditor(app, Quote())),
             ),
             const SizedBox(width: 8),
-            action(
-              '+ Protokół',
-              Icons.fact_check_outlined,
-              () => open(ProtocolEditor(app, blankProtocol(app))),
-            ),
+            action('+ Protokół', Icons.fact_check_outlined, () async {
+              final p = await startProtocol(context, app);
+              if (p != null && context.mounted) {
+                open(ProtocolEditor(app, p));
+              }
+            }),
           ],
         ),
         Row(

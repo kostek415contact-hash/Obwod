@@ -76,7 +76,7 @@ class PdfContext {
   late final rcds = all.where((r) => r.c.testsRcd).toList();
   late final insulated = all.where((r) => !r.c.isoShared).toList();
   late final continuity = all.where((r) => r.c.pe != null).toList();
-  late final rooms = {for (final r in all) placeName(r.c.floor, r.c.room)};
+  late final rooms = {for (final r in all) placeName(r.c.level, r.c.room)};
   late final nets = protocol.usedNetworks;
   String loopTitle(String net) =>
       '($net) Badanie ochrony przed porażeniem przez samoczynne wyłączenie';
@@ -190,7 +190,7 @@ class PdfContext {
   ) sync* {
     for (final room in rooms) {
       final part = rows
-          .where((r) => placeName(r.c.floor, r.c.room) == room)
+          .where((r) => placeName(r.c.level, r.c.room) == room)
           .toList();
       if (part.isEmpty) continue;
       // nazwa pomieszczenia nie może zostać sama na dole strony
