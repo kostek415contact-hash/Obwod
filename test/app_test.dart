@@ -128,6 +128,38 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('cennik: brutto liczy netto, „dodaj następną” zostawia okno', (
+    t,
+  ) async {
+    for (final width in [360.0, 1200.0]) {
+      t.view.physicalSize = Size(width, 800);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final app = AppData(openDatabase(null), '.');
+      await t.pumpWidget(ObwodApp(app, key: UniqueKey()));
+      await openModule(t, 'Cennik');
+      await t.pumpAndSettle();
+      await t.tap(find.text('Dodaj pozycję'));
+      await t.pumpAndSettle();
+      final fields = find.descendant(
+        of: find.byType(SheetFrame),
+        matching: find.byType(TextField),
+      );
+      await t.enterText(fields.at(0), 'Punkt');
+      await t.tap(find.widgetWithText(ChoiceChip, 'kpl.'));
+      await t.enterText(fields.at(2), '123');
+      await t.tap(find.text('Zapisz i dodaj następną'));
+      await t.pumpAndSettle();
+      final item = app.prices.all().single;
+      expect((item.name, item.price, item.unit), ('Punkt', 10000, 'kpl.'));
+      expect(find.text('Nowa usługa'), findsOneWidget);
+      expect(t.widget<TextField>(fields.at(0)).controller!.text, '');
+      await t.tap(find.text('Anuluj'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    }
+  });
+
   testWidgets('cennik: narzut liczy cenę, a z cennika widać ilość', (t) async {
     t.view.physicalSize = const Size(360, 800);
     t.view.devicePixelRatio = 1;
@@ -144,11 +176,12 @@ void main() {
       of: find.byType(SheetFrame),
       matching: find.byType(TextField),
     );
-    // lista jednostek nie jest polem tekstowym: nazwa, zakup, narzut, cena, kod
+    // jednostki to przyciski; pola: nazwa, zakup, narzut, netto, brutto, kod
     await t.enterText(fields.at(0), 'Puszka');
     await t.enterText(fields.at(1), '10');
     await t.enterText(fields.at(2), '25');
-    await t.enterText(fields.at(4), '5901234123457');
+    expect(t.widget<TextField>(fields.at(4)).controller!.text, '15.38');
+    await t.enterText(fields.at(5), '5901234123457');
     await t.tap(find.text('Zapisz'));
     await t.pumpAndSettle();
     final item = app.prices.byCode('5901234123457')!;

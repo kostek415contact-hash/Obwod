@@ -4,7 +4,11 @@ import 'package:obwod/core/ui/theme.dart';
 
 /// Wspólny wygląd wyskakujących okien: na telefonie panel od dołu, na
 /// komputerze okno na środku. Tytuł na górze, duże przyciski na dole.
-Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) {
+Future<T?> showSheet<T>(
+  BuildContext context,
+  WidgetBuilder builder, {
+  double width = 460,
+}) {
   if (MediaQuery.sizeOf(context).width < 600) {
     return showModalBottomSheet<T>(
       context: context,
@@ -20,7 +24,7 @@ Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) {
     context: context,
     builder: (c) => Dialog(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
+        constraints: BoxConstraints(maxWidth: width),
         child: builder(c),
       ),
     ),
@@ -32,13 +36,17 @@ class SheetFrame extends StatelessWidget {
     super.key,
     this.title,
     required this.child,
-    required this.actions,
+    this.actions = const [],
+    this.footer,
   });
   final String? title;
   final Widget child;
 
   /// Ostatni przycisk jest głównym i dostaje więcej miejsca.
   final List<Widget> actions;
+
+  /// Własny układ przycisków zamiast jednego wiersza z [actions].
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -57,17 +65,18 @@ class SheetFrame extends StatelessWidget {
           ),
         Flexible(child: SingleChildScrollView(child: child)),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            for (final (i, a) in actions.indexed) ...[
-              if (i > 0) const SizedBox(width: 8),
-              Expanded(
-                flex: i == actions.length - 1 && actions.length > 1 ? 2 : 1,
-                child: a,
-              ),
-            ],
-          ],
-        ),
+        footer ??
+            Row(
+              children: [
+                for (final (i, a) in actions.indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    flex: i == actions.length - 1 && actions.length > 1 ? 2 : 1,
+                    child: a,
+                  ),
+                ],
+              ],
+            ),
       ],
     ),
   );

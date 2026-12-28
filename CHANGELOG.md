@@ -1,5 +1,8 @@
 # Zmiany
 
+## 0.25.2
+- cennik: nowe, szersze okno dodawania i edycji usługi oraz materiału: jednostki na przyciskach, cena netto obok brutto (VAT 23%), „Zapisz i dodaj następną”
+
 ## 0.25.1
 - „Dodaj koszt” w wycenie dolicza koszt klientowi: osobna pozycja „Koszty dodatkowe”, widoczna na PDF, bez rabatu
 - koszty wpisane wcześniej zostają jako własny wydatek (nie są doliczane)

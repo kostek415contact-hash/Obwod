@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:obwod/modules/scanner/ui/scanner.dart';
 import 'package:obwod/core/ui/sheets.dart';
 
 /// Okno z polami tekstowymi; zwraca wartości albo null po anulowaniu.
@@ -12,19 +11,9 @@ Future<List<String>?> askFields(
   String? Function(List<String>)? validate,
   int lines = 1,
   Map<int, List<String>> choices = const {},
-  Set<int> scanFields = const {},
-  void Function(int changed, List<TextEditingController> fields)? onChanged,
 }) => showSheet<List<String>>(
   context,
-  (_) => _FieldsDialog(
-    title,
-    fields,
-    validate,
-    lines,
-    choices,
-    scanFields,
-    onChanged,
-  ),
+  (_) => _FieldsDialog(title, fields, validate, lines, choices),
 );
 
 class _FieldsDialog extends StatefulWidget {
@@ -34,8 +23,6 @@ class _FieldsDialog extends StatefulWidget {
     this.validate,
     this.lines,
     this.choices,
-    this.scanFields,
-    this.onChanged,
   );
   final String title;
   final Map<String, String> fields;
@@ -44,8 +31,6 @@ class _FieldsDialog extends StatefulWidget {
 
   /// Pola o tych numerach to lista wyboru zamiast tekstu.
   final Map<int, List<String>> choices;
-  final Set<int> scanFields;
-  final void Function(int, List<TextEditingController>)? onChanged;
   @override
   State<_FieldsDialog> createState() => _FieldsDialogState();
 }
@@ -88,23 +73,8 @@ class _FieldsDialogState extends State<_FieldsDialog> {
     return null;
   }
 
-  InputDecoration decoration(int i) => InputDecoration(
-    labelText: label(i),
-    suffixText: money(i) ? 'zł' : null,
-    suffixIcon: widget.scanFields.contains(i) && canScan
-        ? IconButton(
-            icon: const Icon(Icons.qr_code_scanner),
-            tooltip: 'Skanuj kod',
-            onPressed: () async {
-              final code = await scanCode(context);
-              if (code == null || !mounted) return;
-              // jeden materiał może mieć wiele kodów
-              final old = controllers[i].text.trim();
-              controllers[i].text = old.isEmpty ? code : '$old; $code';
-            },
-          )
-        : null,
-  );
+  InputDecoration decoration(int i) =>
+      InputDecoration(labelText: label(i), suffixText: money(i) ? 'zł' : null);
 
   Widget field(int i) => TextField(
     controller: controllers[i],
@@ -114,7 +84,6 @@ class _FieldsDialogState extends State<_FieldsDialog> {
     style: money(i)
         ? const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)
         : null,
-    onChanged: (_) => widget.onChanged?.call(i, controllers),
     onSubmitted: (_) => submit(),
     decoration: decoration(i),
   );
