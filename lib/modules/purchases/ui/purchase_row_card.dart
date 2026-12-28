@@ -40,6 +40,8 @@ class PurchaseRowCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(line.name, style: theme.textTheme.titleSmall),
+            if (row.read != null && row.read != line.name)
+              Text('Odczytano: ${row.read}', style: theme.textTheme.bodySmall),
             Text(
               '${formatQty(line.qty)} ${line.unit} × '
               '${formatMoney(line.price)}'

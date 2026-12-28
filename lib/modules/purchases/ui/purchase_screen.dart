@@ -7,6 +7,7 @@ import 'package:obwod/core/util/money.dart';
 import 'package:obwod/core/util/units.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/pricelist/data/codes.dart';
+import 'package:obwod/modules/purchases/data/name_fix.dart';
 import 'package:obwod/modules/pricelist/data/pricelist.dart';
 import 'package:obwod/modules/scanner/ui/scanner.dart';
 import 'package:obwod/modules/stock/data/restock.dart';
@@ -87,6 +88,14 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
       documentTotal = receipt.total ?? documentTotal;
       for (final line in receipt.lines) {
         final row = PurchaseRow(line)..item = sureMatch(items, line);
+        if (row.item == null) {
+          final raw = line.name;
+          line.name = fixName(raw, [for (final i in items) i.name]);
+          if (line.name != raw) {
+            row.read = raw;
+            row.item = sureMatch(items, line);
+          }
+        }
         // nic podobnego w cenniku: od razu nowy materiał
         row.create = row.item == null && similarItems(items, line.name).isEmpty;
         rows.add(row);

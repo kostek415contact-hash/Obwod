@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.29.2
+
+- paragony: przekręcone słowa w nazwach są poprawiane ze słownika i z nazw z cennika (pod nazwą widać, co odczytał skaner)
+
 ## 0.29.1
 
 - paragony: przekręcony nagłówek „PARAGON FISKALNY” nie dokleja się do pierwszej nazwy

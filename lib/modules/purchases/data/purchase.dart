@@ -17,6 +17,9 @@ class PurchaseRow {
   PriceItem? item;
   bool create = false;
 
+  /// Nazwa tak, jak ją przeczytał skaner, jeśli została poprawiona.
+  String? read;
+
   /// Kody zeskanowane przy tej pozycji.
   final codes = <ItemCode>[];
 
