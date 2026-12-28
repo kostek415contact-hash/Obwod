@@ -41,7 +41,9 @@ void seedProtocolData(AppData app) {
 String _data(AppData app, String key) {
   final set = app.settings.get('proto.$key');
   // wykaz norm nie może zostać pusty przez przypadek
-  return key == 'norms' && set.isEmpty ? defaultNorms : set;
+  return key == 'norms' && (set.isEmpty || set == olderDefaultNorms)
+      ? defaultNorms
+      : set;
 }
 
 /// Puste pole w ustawieniach nie kasuje tego, co jest w protokole.
@@ -87,7 +89,11 @@ Protocol blankProtocol(AppData app) {
     var v = app.settings.get('proto.$key');
     if (v.isEmpty && !seeded && last != null) {
       v = _valueOf(last, key);
-      if (key == 'norms' && v == previousDefaultNorms) v = '';
+    }
+    // stary wykaz domyślny, niezmieniony przez użytkownika
+    if (key == 'norms' &&
+        (v == previousDefaultNorms || v == olderDefaultNorms)) {
+      v = '';
     }
     if (v.isEmpty) continue;
     switch (key) {

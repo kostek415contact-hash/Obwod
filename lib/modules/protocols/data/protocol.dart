@@ -17,6 +17,21 @@ const defaultNorms =
     'Rozporządzenie MFiG z dnia 20 listopada 2026 r. w sprawie warunków technicznych budynków (Dz.U. 2026 poz. 1579)\n'
     'Rozporządzenie Ministra Energii z dnia 28 sierpnia 2019 r. w sprawie bezpieczeństwa i higieny pracy przy urządzeniach energetycznych\n'
     'Rozporządzenie Ministra Klimatu i Środowiska z dnia 1 lipca 2022 r. w sprawie stwierdzania posiadania kwalifikacji\n'
+    'PN-HD 60364-6:2016-07 (ze zm. A11:2017-10, A12:2017-11) Instalacje elektryczne niskiego napięcia. Sprawdzanie\n'
+    'PN-HD 60364-4-41:2017-09 (ze zm. A11:2017-11, A12:2020-01) Ochrona przed porażeniem elektrycznym\n'
+    'PN-HD 60364-5-54:2011 (ze zm. A11:2017-11, A1:2023-04) Układy uziemiające i przewody ochronne\n'
+    'PN-EN IEC 61557-1:2022-06 i pozostałe części PN-EN 61557 Przyrządy do sprawdzania środków ochrony\n'
+    'PN-EN 60898-1:2019-02 (ze zm. A1:2024-09, A11:2025-03) Wyłączniki nadprądowe\n'
+    'PN-EN 61008-1:2013-05, PN-EN 61009-1:2013-06 (ze zm.) Wyłączniki różnicowoprądowe';
+
+/// Poprzedni wykaz domyślny (do 0.43), bez zmian do norm. Kto go nie zmieniał,
+/// dostaje w nowych protokołach aktualny.
+const olderDefaultNorms =
+    'Ustawa z dnia 7 lipca 1994 r. Prawo budowlane\n'
+    'Ustawa z dnia 10 kwietnia 1997 r. Prawo energetyczne\n'
+    'Rozporządzenie MFiG z dnia 20 listopada 2026 r. w sprawie warunków technicznych budynków (Dz.U. 2026 poz. 1579)\n'
+    'Rozporządzenie Ministra Energii z dnia 28 sierpnia 2019 r. w sprawie bezpieczeństwa i higieny pracy przy urządzeniach energetycznych\n'
+    'Rozporządzenie Ministra Klimatu i Środowiska z dnia 1 lipca 2022 r. w sprawie stwierdzania posiadania kwalifikacji\n'
     'PN-HD 60364-6:2016-07 Instalacje elektryczne niskiego napięcia. Sprawdzanie\n'
     'PN-HD 60364-4-41:2017-09 Ochrona przed porażeniem elektrycznym\n'
     'PN-HD 60364-5-54 Układy uziemiające i przewody ochronne\n'

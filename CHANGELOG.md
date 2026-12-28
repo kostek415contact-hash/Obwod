@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.44.0
+
+- Wykaz norm w nowych protokołach uzupełniony o obowiązujące zmiany (A1, A11, A12, A13).
+
 ## 0.43.0
 
 - Wycena pomiarów prosto z protokołu: ilości liczą się z wyników, ceny z cennika.
