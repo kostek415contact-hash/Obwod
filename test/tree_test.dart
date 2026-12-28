@@ -79,4 +79,27 @@ void main() {
     expect(Circuit(zs: .5).shortCurrent(230), 460);
     expect(Circuit().shortCurrent(230), isNull);
   });
+
+  test('dwa obwody B16 rozróżnia oznaczenie', () {
+    final first = Circuit(amps: 16, symbol: 'F1', iso: {'L-N': '>999'});
+    final other = Circuit(amps: 16, symbol: 'F2', isoShared: true);
+    expect(missingShared([first, other]).single, contains('F2'));
+    expect(nextSymbol([first, other]), 'F3');
+    expect(first.blankCopy().symbol, 'F1');
+
+    final shared = first.blankCopy();
+    protectionChanged([first, shared], shared);
+    expect((shared.isoShared, shared.symbol), (false, 'F2'));
+  });
+
+  test('braki przed wydrukiem i usterki wpisywane same', () {
+    final p = Protocol(
+      inspector: 'Jan Testowy',
+      circuits: [Circuit(name: 'Gniazdo 1', amps: 16, zs: 3.1)],
+    );
+    final all = [for (final g in gaps(p)) g.text];
+    expect(all, contains('Punkt 1 Gniazdo 1: brak izolacji'));
+    expect(all, isNot(contains('Brak osoby wykonującej pomiary')));
+    expect(faults(p).single, startsWith('Punkt 1 Gniazdo 1: Zs 3,1 Ω'));
+  });
 }

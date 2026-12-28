@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.32.0
+
+- „Szybkie wpisywanie”: kolejne punkty bez wyniku, odczyt i Enter
+- przed utworzeniem PDF lista braków; dotknięcie otwiera miejsce do poprawy
+- obwody dostają same oznaczenia F1, F2…, więc dwa obwody B16 się nie mylą
+- PDF sam wpisuje stwierdzone usterki z przyczyną
+- instrukcje wykonania pomiarów ze schematami podłączenia i miejscem na własne zdjęcia (ikona książki w protokole i w szybkim wpisywaniu)
+
 ## 0.31.1
 
 - seria: wybór, ile RCD zbadać i ile obwodów zmierzyć (izolacja), oraz typ RCD

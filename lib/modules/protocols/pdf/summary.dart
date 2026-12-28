@@ -117,6 +117,7 @@ List<pw.Widget> informationSection(PdfContext x) {
       left: null,
       size: 8,
     ),
+    ...section('Stwierdzone usterki', faults(protocol).join('\n')),
     ...section('Uwagi do orzeczenia', protocol.notes),
     ...section('Ograniczenia przy pomiarach', protocol.text('limitations')),
     ...section(

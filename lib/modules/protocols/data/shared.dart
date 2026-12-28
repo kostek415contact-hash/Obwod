@@ -1,8 +1,10 @@
 import 'package:obwod/modules/protocols/data/circuit.dart';
 
 /// Pomiary wspólne dla kilku punktów: izolacja obwodu i wyłącznik RCD.
-String _circuit(Circuit c) =>
-    '${c.type}${formatNumber(c.amps ?? c.ia)}${c.phases == 3 ? ' 3-fazowy' : ''}';
+/// Oznaczenie obwodu (F1, F2…), a gdy go brak, samo zabezpieczenie.
+String _circuit(Circuit c) => c.symbol.isNotEmpty
+    ? c.symbol
+    : '${c.type}${formatNumber(c.amps ?? c.ia)}${c.phases == 3 ? ' 3-fazowy' : ''}';
 
 String _rcd(Circuit c) =>
     '${c.rcdMa} mA typ ${c.rcdType}${c.selective ? ' S' : ''}';
@@ -48,4 +50,25 @@ void handOver(List<Circuit> all, Circuit removed) {
             ?.rcdShared =
         false;
   }
+}
+
+/// Pierwsze wolne oznaczenie po F1, F2…
+String nextSymbol(List<Circuit> all) {
+  var last = 0;
+  for (final c in all) {
+    final n = c.symbol.startsWith('F')
+        ? int.tryParse(c.symbol.substring(1))
+        : null;
+    if (n != null && n > last) last = n;
+  }
+  return 'F${last + 1}';
+}
+
+/// Inne zabezpieczenie w punkcie, który korzystał z cudzego pomiaru, to inny
+/// obwód. Zmiana w punkcie z pomiarem to poprawka całego obwodu.
+void protectionChanged(List<Circuit> all, Circuit c) {
+  if (!c.isoShared) return;
+  c
+    ..isoShared = false
+    ..symbol = nextSymbol(all);
 }

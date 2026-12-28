@@ -1,0 +1,68 @@
+/// Krótkie instrukcje wykonania pomiarów. To ściąga do pracy w terenie: nie
+/// zastępuje normy, instrukcji miernika ani przepisów BHP.
+typedef Instruction = ({String id, String title, List<String> steps});
+
+const List<Instruction> instructions = [
+  (
+    id: 'start',
+    title: 'Kolejność i bezpieczeństwo',
+    steps: [
+      'Sprawdź ważność świadectwa wzorcowania miernika oraz stan przewodów i sond.',
+      'Najpierw oględziny instalacji.',
+      'Bez napięcia: ciągłość przewodów, potem rezystancja izolacji.',
+      'Pod napięciem: samoczynne wyłączenie (pętla zwarcia), RCD, biegunowość, kolejność faz i próby działania.',
+      'Przed pomiarem bez napięcia wyłącz, zabezpiecz przed załączeniem i sprawdź brak napięcia.',
+      'Pracuj zgodnie z instrukcją bezpiecznej pracy, we dwie osoby tam, gdzie jest to wymagane.',
+    ],
+  ),
+  (
+    id: 'continuity',
+    title: 'Ciągłość przewodów ochronnych',
+    steps: [
+      'Wyłącz zasilanie i sprawdź brak napięcia.',
+      'Ustaw pomiar ciągłości prądem co najmniej 200 mA.',
+      'Skompensuj rezystancję przewodów pomiarowych (zerowanie).',
+      'Mierz między główną szyną uziemiającą (lub PE rozdzielnicy) a stykiem ochronnym każdego punktu i częściami dostępnymi.',
+      'Sprawdź też połączenia wyrównawcze: wodę, gaz, ogrzewanie, konstrukcje metalowe.',
+      'Wynik powinien odpowiadać długości i przekrojowi przewodu; skok wartości oznacza zły styk.',
+    ],
+  ),
+  (
+    id: 'insulation',
+    title: 'Rezystancja izolacji',
+    steps: [
+      'Wyłącz zasilanie obwodu i sprawdź brak napięcia.',
+      'Odłącz odbiorniki, zasilacze, ściemniacze i ograniczniki przepięć. Gdy się nie da, mierz 250 V; minimum nadal wynosi 1 MΩ.',
+      'W układzie TN rozłącz N od PE na czas pomiaru, a po nim połącz z powrotem.',
+      'Włącz łączniki, żeby zmierzyć także przewody za nimi.',
+      'Mierz między żyłami czynnymi oraz między żyłami czynnymi a PE (PE połączony z ziemią).',
+      'Napięcie próby: SELV i PELV 250 V (min. 0,5 MΩ), obwody do 500 V próba 500 V (min. 1 MΩ), powyżej 500 V próba 1000 V (min. 1 MΩ).',
+      'Po pomiarze rozładuj obwód, przywróć połączenia i podłącz urządzenia.',
+    ],
+  ),
+  (
+    id: 'loop',
+    title: 'Pętla zwarcia (samoczynne wyłączenie)',
+    steps: [
+      'Pomiar pod napięciem. Wcześniej potwierdź ciągłość PE.',
+      'Sprawdź w mierniku napięcie i obecność przewodu ochronnego.',
+      'Mierz L-PE w każdym punkcie: gnieździe i oprawie z częścią przewodzącą dostępną.',
+      'W obwodzie za RCD użyj funkcji pomiaru bez wyzwalania wyłącznika.',
+      'Warunek: Zs nie większe niż U0 / Ia, gdzie Ia to prąd powodujący wyłączenie w wymaganym czasie.',
+      'W układzie TT z RCD sprawdza się RA × IΔn nie większe niż 50 V.',
+    ],
+  ),
+  (
+    id: 'rcd',
+    title: 'Wyłączniki różnicowoprądowe',
+    steps: [
+      'Naciśnij przycisk TEST: wyłącznik musi zadziałać.',
+      'Wybierz w mierniku typ (AC, A, B), IΔn oraz zwykły albo selektywny.',
+      'Czas przy IΔn: zwykły najwyżej 300 ms, selektywny od 130 do 500 ms.',
+      'Prąd zadziałania zmierz narastającym prądem sinusoidalnym: od 0,5 IΔn do IΔn.',
+      'Sprawdź napięcie dotykowe: najwyżej 50 V.',
+      'Jeden wyłącznik bada się raz; zmierz pętlę i ciągłość w punktach za nim.',
+      'Po próbach załącz wyłącznik i sprawdź, czy obwody mają zasilanie.',
+    ],
+  ),
+];

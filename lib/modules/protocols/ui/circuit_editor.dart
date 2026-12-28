@@ -252,12 +252,14 @@ class _CircuitEditorState extends State<CircuitEditor> {
                     c.type,
                     (v) {
                       c.type = v;
-                      c.isoShared = false;
+                      protectionChanged(widget.protocol.circuits, c);
                     },
                   ),
                   if (tripFactors.containsKey(c.type))
                     number('In [A]', c.amps, (v) {
-                      if (v != c.amps) c.isoShared = false;
+                      if (v != c.amps) {
+                        protectionChanged(widget.protocol.circuits, c);
+                      }
                       c.amps = v;
                     })
                   else

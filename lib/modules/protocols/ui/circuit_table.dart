@@ -146,7 +146,7 @@ class CircuitTable extends StatelessWidget {
               },
               (v) {
                 c.type = v;
-                c.isoShared = false;
+                protectionChanged(p.circuits, c);
               },
             ),
           ),
@@ -155,7 +155,7 @@ class CircuitTable extends StatelessWidget {
             width: 82,
             cell: (c) => tripFactors.containsKey(c.type)
                 ? _number(c, 'amps', c.amps, (v) {
-                    if (v != c.amps) c.isoShared = false;
+                    if (v != c.amps) protectionChanged(p.circuits, c);
                     c.amps = v;
                   })
                 : _number(c, 'ia', c.ia, (v) => c.ia = v),

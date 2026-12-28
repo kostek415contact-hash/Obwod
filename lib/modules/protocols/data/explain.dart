@@ -36,6 +36,8 @@ void copySettings(Circuit from, Circuit to) {
     ..selective = from.selective
     ..testVoltage = from.testVoltage
     ..selv = from.selv
+    ..symbol = from.symbol
+    ..isoShared = to.iso.isEmpty && to.riso == null
     // punkt z własnym wynikiem RCD zostaje badany
     ..rcdShared = from.hasRcd && to.rcdTime == null && to.rcdTrip == null;
 }

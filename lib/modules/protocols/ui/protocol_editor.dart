@@ -17,6 +17,9 @@ import 'package:obwod/modules/protocols/ui/protocol_imports.dart';
 import 'package:obwod/modules/protocols/ui/signature_tile.dart';
 import 'package:obwod/modules/protocols/ui/measurements.dart';
 import 'package:obwod/modules/protocols/ui/pictures.dart';
+import 'package:obwod/modules/protocols/ui/quick_entry.dart';
+import 'package:obwod/modules/protocols/ui/instructions_screen.dart';
+import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/series_dialog.dart';
 import 'package:obwod/core/util/pdf_job.dart';
 import 'package:obwod/core/ui/progress_dialog.dart';
@@ -149,7 +152,11 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         ) ??
         Circuit(amps: 16);
     // w nowym miejscu to zwykle inny obwód
-    if (here.isEmpty) c.isoShared = false;
+    if (here.isEmpty) {
+      c
+        ..isoShared = false
+        ..symbol = nextSymbol(p.circuits);
+    }
     if (floor != null) {
       c.floor = floor;
       c.room = room ?? '';
@@ -187,8 +194,78 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         ),
   ];
 
+  Future<void> quick(Test test) => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => QuickEntry(
+        widget.app,
+        p,
+        test,
+        QuickEntry.waiting(p, test),
+        save: (c) => change(() {
+          final i = p.circuits.indexWhere((o) => o.id == c.id);
+          if (i >= 0) p.circuits[i] = c;
+        }),
+      ),
+    ),
+  );
+
+  /// Lista braków przed wydrukiem; true, gdy można tworzyć PDF.
+  Future<bool> checked() async {
+    final missing = gaps(p);
+    if (missing.isEmpty) return true;
+    final choice = await showDialog<Object>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Do uzupełnienia: ${missing.length}'),
+        content: SizedBox(
+          width: 480,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final g in missing)
+                ListTile(
+                  dense: true,
+                  title: Text(g.text),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.pop(context, g),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Wróć'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Utwórz mimo to'),
+          ),
+        ],
+      ),
+    );
+    if (choice == true) return true;
+    if (choice is Gap && mounted) {
+      final point = choice.circuit;
+      if (point != null) {
+        await edit(point);
+      } else {
+        // braki wspólnych pomiarów poprawia się w tabeli
+        tabs.animateTo(
+          choice.text.startsWith('Brak pomiaru') ||
+                  choice.text.startsWith('Brak badania')
+              ? 0
+              : 2,
+        );
+      }
+    }
+    return false;
+  }
+
   Future<void> pdf() async {
     widget.app.protocols.save(p);
+    if (!await checked() || !mounted) return;
     final bytes = await withProgress(context, 'Tworzę PDF…', (report) async {
       final files = ProtocolFiles(widget.app.directory);
       final job = protocolPdfJob(
@@ -277,6 +354,11 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         ),
         actions: [
           IconButton(
+            onPressed: () => InstructionsScreen.show(context, widget.app),
+            icon: const Icon(Icons.menu_book_outlined),
+            tooltip: 'Instrukcje pomiarów',
+          ),
+          IconButton(
             onPressed: pdf,
             icon: const Icon(Icons.picture_as_pdf),
             tooltip: 'PDF',
@@ -315,6 +397,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
   Widget measurements() => Measurements(
     widget.app,
     p,
+    onQuick: quick,
     onPictures: () => tabs.animateTo(1),
     onData: () => tabs.animateTo(2),
     change: change,

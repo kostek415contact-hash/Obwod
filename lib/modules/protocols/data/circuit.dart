@@ -118,9 +118,9 @@ class Circuit {
   }
 
   /// Ten sam obwód bez wyników pomiarów: do nowego punktu, powielania i serii.
-  Circuit blankCopy({String name = '', String symbol = ''}) => Circuit(
+  Circuit blankCopy({String name = '', String? symbol}) => Circuit(
     name: name,
-    symbol: symbol,
+    symbol: symbol ?? this.symbol,
     floor: floor,
     room: room,
     breaker: breaker,

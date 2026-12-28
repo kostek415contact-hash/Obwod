@@ -66,11 +66,21 @@ Future<List<Circuit>?> askSeries(
   Set<int> starts(int parts) => {
     for (var r = 0; r < parts; r++) r * count ~/ parts,
   };
-  final tested = starts(rcds), measured = starts(int.parse(v[9]));
+  final circuits = int.parse(v[9]);
+  final tested = starts(rcds), measured = starts(circuits);
+  // oznaczenia nowych obwodów: F3, F4… po już użytych
+  final free = int.parse(nextSymbol(p.circuits).substring(1));
+  var circuit = -1;
   return [
     for (var i = 0; i < count; i++)
-      base.blankCopy(name: name.isEmpty ? '' : '$name ${first + i}')
-        ..rcdShared = base.hasRcd && !tested.contains(i)
-        ..isoShared = !measured.contains(i),
+      () {
+        if (measured.contains(i)) circuit++;
+        return base.blankCopy(
+            name: name.isEmpty ? '' : '$name ${first + i}',
+            symbol: circuit < 0 ? '' : 'F${free + circuit}',
+          )
+          ..rcdShared = base.hasRcd && !tested.contains(i)
+          ..isoShared = !measured.contains(i);
+      }(),
   ];
 }

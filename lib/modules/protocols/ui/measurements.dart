@@ -17,6 +17,7 @@ class Measurements extends StatefulWidget {
   const Measurements(
     this.app,
     this.p, {
+    required this.onQuick,
     required this.onPictures,
     required this.onData,
     required this.change,
@@ -31,6 +32,7 @@ class Measurements extends StatefulWidget {
   final AppData app;
   final Protocol p;
   final VoidCallback onPictures, onData;
+  final void Function(Test) onQuick;
   final void Function(VoidCallback) change;
   final void Function(Circuit) onEdit, onDuplicate, onRemove;
   final void Function(String floor, String room) onSeries, onAdd;
@@ -116,6 +118,11 @@ class _MeasurementsState extends State<Measurements> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (!wide) chips(),
+          FilledButton.tonalIcon(
+            onPressed: () => widget.onQuick(test),
+            icon: const Icon(Icons.bolt),
+            label: const Text('Szybkie wpisywanie'),
+          ),
           if (wide)
             FilledButton.icon(
               onPressed: () => widget.onAdd(floor ?? '', room ?? ''),
