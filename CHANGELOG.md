@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.29.0
+
+- paragony: skanowanie na żywo (Android) — aplikacja czyta kolejne klatki, porównuje odczyty i łączy długi paragon w jedną listę
+
 ## 0.28.2
 
 - logowanie: klawiatura do adresu serwera i e-maila (bez spacji), przyciski „dalej” i „gotowe”

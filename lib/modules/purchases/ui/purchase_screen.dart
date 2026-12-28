@@ -17,6 +17,7 @@ import 'package:obwod/modules/purchases/data/receipt_parser.dart';
 import 'package:obwod/modules/purchases/data/similar.dart';
 import 'package:obwod/modules/purchases/ui/purchase_row_card.dart';
 import 'package:obwod/modules/purchases/ui/purchase_history.dart';
+import 'package:obwod/modules/purchases/ui/live_scan_screen.dart';
 
 /// Paragon albo faktura: odczyt, sprawdzenie i przyjęcie na magazyn.
 class PurchaseScreen extends StatefulWidget {
@@ -71,8 +72,9 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
   void message(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
-  void load(List<String> text) {
-    final receipt = parseReceipt(text);
+  void load(List<String> text) => add(parseReceipt(text));
+
+  void add(Receipt receipt) {
     if (receipt.lines.isEmpty) {
       message(
         'Nie znalazłem pozycji. Zrób zdjęcie z bliska, na płasko i przy '
@@ -119,6 +121,17 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
       if (mounted) message('Nie udało się odczytać zdjęcia: $e');
     }
     if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> live() async {
+    final result = await Navigator.push<LiveResult>(
+      context,
+      MaterialPageRoute(builder: (_) => const LiveScanScreen()),
+    );
+    if (result == null || !mounted) return;
+    final shot = result.photo;
+    if (shot != null) setState(() => photos.add(shot));
+    add(result.receipt);
   }
 
   Future<void> paste() async {
@@ -312,6 +325,11 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                   children: [
                     if (canReadPhotos) ...[
                       FilledButton.icon(
+                        icon: const Icon(Icons.document_scanner),
+                        label: const Text('Skanuj na żywo'),
+                        onPressed: busy ? null : live,
+                      ),
+                      OutlinedButton.icon(
                         icon: const Icon(Icons.photo_camera),
                         label: const Text('Zdjęcie'),
                         onPressed: busy

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:obwod/modules/purchases/data/live_reading.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/main.dart';
@@ -157,6 +158,39 @@ void main() {
       alreadyReceived(app, rows('Puszka'), gross: true, documentTotal: 4567),
       isFalse,
     );
+  });
+
+  test('skanowanie na żywo łączy klatki i odrzuca pojedyncze pomyłki', () {
+    DocLine line(String name, int price) => DocLine(
+      name: name,
+      qty: 1000,
+      unit: 'szt.',
+      price: price,
+      total: price,
+    );
+    final live = LiveReading();
+    // góra paragonu, z dwiema takimi samymi pozycjami
+    Receipt top() => Receipt([
+      line('Puszka fi60', 100),
+      line('Puszka fi60', 100),
+      line('Gniazdo podwójne', 1500),
+    ], null);
+    live.add(top());
+    expect(live.lines, isEmpty);
+    live.add(top());
+    live.add(top());
+    expect(live.lines.length, 3);
+    expect(live.lines.every((l) => l.sure), isTrue);
+    // dół, z nakładką i jedną przekręconą ceną
+    Receipt bottom(int price) => Receipt([
+      line('Gniazdo podwójne', price),
+      line('Przewód YDYp 3x2,5', 4200),
+    ], 5900);
+    live.add(bottom(1500));
+    live.add(bottom(7500));
+    live.add(bottom(1500));
+    expect(live.receipt.lines.map((l) => l.price), [100, 100, 1500, 4200]);
+    expect(live.complete, isTrue);
   });
 
   test('przekrzywione zdjęcie: kolumny sklejają się w wiersze', () {

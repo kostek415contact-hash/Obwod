@@ -12,14 +12,17 @@ Future<List<String>> readRows(String path) async {
   final recognizer = TextRecognizer();
   try {
     final result = await recognizer.processImage(InputImage.fromFilePath(path));
-    return joinRows([
-      for (final block in result.blocks)
-        for (final line in block.lines) _piece(line),
-    ]);
+    return textRows(result);
   } finally {
     await recognizer.close();
   }
 }
+
+/// Wiersze dokumentu z wyniku rozpoznawania.
+List<String> textRows(RecognizedText result) => joinRows([
+  for (final block in result.blocks)
+    for (final line in block.lines) _piece(line),
+]);
 
 Piece _piece(TextLine line) {
   final c = line.cornerPoints;
