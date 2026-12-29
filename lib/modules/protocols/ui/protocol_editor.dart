@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:obwod/modules/protocols/data/signature.dart';
 import 'package:obwod/modules/protocols/ui/performer_picks.dart';
 import 'package:obwod/modules/protocols/ui/usb_warning.dart';
 import 'package:obwod/modules/protocols/ui/pdf_pages.dart';
@@ -18,7 +19,7 @@ import 'package:obwod/core/ui/quick_picks.dart';
 import 'package:obwod/modules/protocols/data/advice.dart';
 import 'package:obwod/modules/protocols/data/describe.dart';
 import 'package:obwod/modules/protocols/ui/describe_screen.dart';
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/modules/clients/ui/client_picker.dart';

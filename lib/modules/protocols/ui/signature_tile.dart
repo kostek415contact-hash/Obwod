@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/data/signature.dart';
 import 'package:obwod/modules/protocols/ui/signature.dart';
 
 /// Podpis klienta pod protokołem: stan, podgląd i usuwanie.

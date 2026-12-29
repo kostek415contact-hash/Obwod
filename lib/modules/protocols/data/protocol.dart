@@ -1,7 +1,7 @@
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/core/util/dates.dart';
 import 'package:obwod/modules/protocols/data/forms.dart';
-import 'package:obwod/modules/protocols/ui/signature.dart';
+import 'package:obwod/modules/protocols/data/signature.dart';
 import 'package:obwod/modules/protocols/data/circuit.dart';
 import 'package:obwod/modules/protocols/data/tree.dart';
 import 'package:obwod/modules/protocols/data/shared.dart';

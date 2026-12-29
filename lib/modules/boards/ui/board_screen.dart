@@ -8,7 +8,7 @@ import 'package:obwod/modules/protocols/ui/new_protocol.dart';
 import 'package:obwod/modules/protocols/ui/data_step.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/util/files.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/clients/data/clients.dart';

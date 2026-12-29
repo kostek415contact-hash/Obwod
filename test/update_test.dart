@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/main.dart';
 import 'package:obwod/modules/updates/data/updater.dart';

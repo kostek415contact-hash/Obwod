@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:obwod/core/ui/ask_fields.dart';
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/modules/server/data/local_server.dart';
 import 'package:obwod/modules/server/data/server_backup.dart';
 

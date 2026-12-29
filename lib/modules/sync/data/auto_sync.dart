@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/modules/sync/data/live.dart';
 
 /// Tabele, których zmiana oznacza coś do wysłania, i rodzaj rekordu z każdej.

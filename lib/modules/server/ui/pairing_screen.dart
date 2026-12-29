@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:obwod/core/ui/qr_code.dart';
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/modules/server/data/local_server.dart';
 import 'package:obwod/modules/sync/data/pairing.dart';

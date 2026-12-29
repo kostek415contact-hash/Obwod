@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/ui/qr_code.dart';
 import 'package:obwod/core/ui/sheets.dart';
 import 'package:obwod/core/util/dates.dart';

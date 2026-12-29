@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:obwod/core/util/dates.dart';
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/core/util/files.dart';
 import 'package:obwod/core/ui/theme.dart';

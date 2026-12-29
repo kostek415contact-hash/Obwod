@@ -5,8 +5,10 @@ import 'package:sqlite3/sqlite3.dart';
 
 /// Każdy rekord ma stałe id, datę zmiany i znacznik usunięcia
 /// (przygotowanie pod synchronizację).
+final _random = Random.secure();
+
 String newId() {
-  final r = Random.secure();
+  final r = _random;
   return List.generate(
     16,
     (_) => r.nextInt(256),

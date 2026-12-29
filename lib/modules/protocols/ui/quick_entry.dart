@@ -3,7 +3,7 @@ import 'package:obwod/core/ui/motion.dart';
 import 'package:obwod/core/ui/data_list.dart';
 import 'package:flutter/services.dart';
 
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/ui/quick_picks.dart';
 import 'package:obwod/core/util/input.dart';
 import 'package:obwod/modules/protocols/data/history.dart';
@@ -14,6 +14,8 @@ import 'package:obwod/modules/protocols/ui/protocols_screen.dart';
 import 'package:obwod/modules/protocols/ui/instructions_screen.dart';
 
 part 'quick_entry_fields.dart';
+
+part 'quick_entry_point.dart';
 
 /// Kolejne punkty bez wyniku: wpisz odczyt, Enter i następny.
 class QuickEntry extends StatefulWidget {
@@ -160,171 +162,15 @@ class _QuickEntryState extends State<QuickEntry> {
     go(0);
   }
 
+  void clearValue() => setState(value.clear);
+  void putValue(String v) => setState(() => value.text = v);
+
   /// Niski ekran: klawiatura i wynik muszą się zmieścić razem.
   bool get short => MediaQuery.sizeOf(context).height < 700;
-
-  Widget warning(String text) => Padding(
-    padding: const EdgeInsets.only(top: 10),
-    child: Pulse(color: Colors.amber.shade700, child: warningBox(text)),
-  );
-
-  Widget warningBox(String text) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      border: Border.all(color: Colors.amber.shade700, width: 2),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Row(
-      children: [
-        Icon(Icons.warning_amber, color: Colors.amber.shade700),
-        const SizedBox(width: 10),
-        Expanded(child: Text('Wynik nietypowy. $text')),
-        Column(
-          children: [
-            TextButton(
-              onPressed: () {
-                setState(value.clear);
-                write();
-              },
-              child: const Text('Popraw'),
-            ),
-            TextButton(
-              onPressed: () {
-                if (typedPoint() case final c?) {
-                  keepReading(widget.p, c, switch (test) {
-                    Test.rcd => Reading.rcd,
-                    Test.insulation => Reading.insulation,
-                    _ => Reading.loop,
-                  });
-                  enter();
-                }
-              },
-              child: const Text('Zostaw'),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
 
   @override
   Widget build(BuildContext context) {
     final done = at >= points.length;
-    final theme = Theme.of(context);
-    Widget tests() => Wrap(
-      spacing: 6,
-      children: [
-        for (final t in Test.values)
-          ChoiceChip(
-            label: Text(t.label),
-            selected: test == t,
-            onSelected: (_) => switchTo(t),
-          ),
-      ],
-    );
-    Widget body() {
-      if (done) {
-        return Column(
-          children: [
-            tests(),
-            const SizedBox(height: 16),
-            const Text('Nie ma więcej punktów do uzupełnienia.'),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Wróć do protokołu'),
-            ),
-          ],
-        );
-      }
-      final c = current;
-      final preview = typedPoint();
-      final why = preview == null ? <String>[] : explain(widget.p, preview);
-      final limit = widget.p.assessCircuit(c).zsMax;
-      final was = previousPoint(widget.p, c, older);
-      final odd = switch (test) {
-        _ when preview == null => null,
-        Test.loop => unusualZs(widget.p, preview, previous: was?.zs),
-        Test.rcd => unusualRcd(
-          widget.p,
-          preview,
-          previous: previousPoint(widget.p, c, older, Reading.rcd),
-        ),
-        Test.insulation => unusualIso(
-          widget.p,
-          preview,
-          previous: previousPoint(widget.p, c, older, Reading.insulation),
-        ),
-        Test.continuity => null,
-      };
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (!short) ...[tests(), const SizedBox(height: 8)],
-          GrowingBar(
-            at / points.length,
-            from: at == 0 ? 0 : (at - 1) / points.length,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${at + 1} z ${points.length}   ${placeName(c.level, c.room)}',
-            style: theme.textTheme.bodySmall,
-          ),
-          Text(
-            c.name.isEmpty ? 'Punkt bez nazwy' : c.name,
-            style: short
-                ? theme.textTheme.titleMedium
-                : theme.textTheme.headlineSmall,
-          ),
-          Text(switch (test) {
-            Test.loop =>
-              'Zabezpieczenie '
-                  '${protectionLabel(c.type, formatNumber(c.amps ?? c.ia))}',
-            Test.rcd => 'RCD ${c.rcdMa} mA typ ${c.rcdType}',
-            Test.insulation => 'Próba ${c.testVoltage} V',
-            Test.continuity => 'Ciągłość przewodu ochronnego',
-          }),
-          SizedBox(height: short ? 8 : 12),
-          field(value, switch (test) {
-            Test.loop => 'Zs [Ω]',
-            Test.rcd => 'Czas zadziałania [ms]',
-            Test.insulation => 'Wszystkie pary [MΩ], np. >999',
-            Test.continuity => 'R PE [Ω]',
-          }, first: true),
-          // wstawia tylko do pola; zapis dopiero po „Dalej”
-          if (test == Test.insulation)
-            QuickPicks(const ['>999', '>500', '>200', '>'], (v) {
-              setState(() => value.text = v);
-              write();
-            }, label: 'Odczyt'),
-          if (test == Test.rcd) ...[
-            const SizedBox(height: 10),
-            field(second, 'Prąd zadziałania [mA]'),
-          ],
-          const SizedBox(height: 8),
-          if (test == Test.loop && preview?.zs != null && limit != null)
-            gauge(preview!.zs!, limit)
-          else if (test == Test.loop && limit != null)
-            Text('Dopuszczalnie ${formatNumber(limit, 3)} Ω'),
-          if (why.isNotEmpty)
-            Text(
-              why.join('; '),
-              style: TextStyle(color: theme.colorScheme.error),
-            ),
-          if (test == Test.loop && was != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'Poprzednie badanie: Zs ${formatNumber(was.zs, 3)} Ω '
-                '(tylko do podglądu)',
-                style: theme.textTheme.bodySmall,
-              ),
-            ),
-          if (odd != null) warning(odd),
-        ],
-      );
-    }
-
     Widget narrow(Widget child) => Center(
       heightFactor: 1,
       child: ConstrainedBox(
@@ -332,29 +178,6 @@ class _QuickEntryState extends State<QuickEntry> {
         child: child,
       ),
     );
-
-    Widget list() {
-      final byId = {for (final c in widget.p.circuits) c.id: c};
-      return ListView(
-        padding: const EdgeInsets.all(8),
-        children: [
-          for (final (i, id) in points.indexed)
-            if (byId[id] case final c?)
-              ListTile(
-                dense: true,
-                selected: i == at,
-                selectedTileColor: theme.colorScheme.secondaryContainer,
-                leading: Text('${i + 1}'),
-                title: Text(c.name.isEmpty ? 'Punkt bez nazwy' : c.name),
-                subtitle: Text(placeName(c.level, c.room)),
-                trailing: QuickEntry.waiting(widget.p, test).contains(id)
-                    ? null
-                    : const Icon(Icons.check),
-                onTap: () => go(i),
-              ),
-        ],
-      );
-    }
 
     final screen = Scaffold(
       appBar: AppBar(
@@ -381,7 +204,7 @@ class _QuickEntryState extends State<QuickEntry> {
       ),
       body: entry(
         context,
-        list,
+        waitingList,
         Column(
           children: [
             Expanded(
@@ -407,7 +230,7 @@ class _QuickEntryState extends State<QuickEntry> {
                       layoutBuilder: (child, _) => child!,
                       child: KeyedSubtree(
                         key: ValueKey('${test.name} $at'),
-                        child: body(),
+                        child: pointForm(),
                       ),
                     ),
                   ),

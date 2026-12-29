@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:obwod/modules/databases/data/databases.dart';
+import 'package:obwod/app/databases.dart';
 
 /// Pasek nad całym programem: na której bazie pracujesz. Widać go dopiero,
 /// gdy baz jest więcej niż jedna.

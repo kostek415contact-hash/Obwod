@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:obwod/core/util/dates.dart';
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/photos/data/photos.dart';
 import 'package:obwod/modules/clients/data/visits.dart';

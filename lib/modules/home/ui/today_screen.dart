@@ -3,7 +3,7 @@ import 'package:obwod/modules/protocols/ui/new_protocol.dart';
 
 import 'package:obwod/core/ui/motion.dart';
 import 'package:obwod/core/util/dates.dart';
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/util/money.dart';
 import 'package:obwod/core/ui/theme.dart';
 import 'package:obwod/core/ui/basics.dart';
@@ -226,7 +226,7 @@ class _TodayScreenState extends State<TodayScreen> {
 
   List<Widget> pending() {
     final missing = shortages(app).length;
-    final due = dueCount(app);
+    final due = dueCount(app.db, app.protocols);
     final unpaid = seesMoney(app) && app.access.sees('quote')
         ? unpaidQuotes(app)
         : <(Quote, int)>[];

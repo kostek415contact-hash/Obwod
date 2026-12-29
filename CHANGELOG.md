@@ -1,5 +1,14 @@
 # Zmiany
 
+## 0.80.0
+
+Porządki w kodzie i szybkość przed wersją 1.0. Wygląd i działanie bez zmian.
+
+- Synchronizacja czyta po edycji tylko to, co się zmieniło, więc duża baza
+  nie powoduje już przycięć. Pierwsza synchronizacja jest szybsza.
+- Warstwy kodu rozdzielone: dane nie znają ekranów, `core` nie zna modułów
+  (pilnuje tego test). Podzielone karta klienta i szybkie wpisywanie.
+
 ## 0.79.0
 
 Porządki w wyglądzie po przeglądzie wszystkich ekranów.

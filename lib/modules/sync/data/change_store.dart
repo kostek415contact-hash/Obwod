@@ -1,8 +1,11 @@
+import 'package:sqlite3/sqlite3.dart';
+
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/sync/data/crdt/change.dart';
 import 'package:obwod/modules/sync/data/crdt/change_log.dart';
 import 'package:obwod/modules/sync/data/crdt/hlc.dart';
 import 'package:obwod/modules/sync/data/documents.dart';
+import 'package:obwod/modules/sync/data/table_versions.dart';
 import 'package:obwod/modules/sync/data/sync_base.dart';
 import 'package:obwod/modules/sync/data/sync_result.dart';
 
@@ -11,6 +14,11 @@ typedef Key = (String, String);
 
 /// Zmiany zapisane na tym urządzeniu i ich związek z tabelami programu.
 ///
+/// Wersje tabel, przy których dany rodzaj nie miał nic do zapisania.
+final _clean = Expando<Map<String, int>>();
+
+final _inserts = Expando<PreparedStatement>();
+
 /// W „sync_state” leży każdy rekord tak, jak go ostatnio zapisaliśmy jako
 /// zmiany. Czym tabela się od tego różni, to nowa zmiana użytkownika.
 mixin ChangeStore on SyncBase {
@@ -34,14 +42,22 @@ mixin ChangeStore on SyncBase {
   /// Rekordy zmienione od ostatniego zapisu; usunięte, których serwer nigdy
   /// nie widział, nie liczą się.
   Iterable<(String, String, Doc)> _edited(Iterable<String> only) sync* {
+    final clean = _clean[db] ??= {};
     for (final kind in only) {
+      final version = kindVersion(db, kind);
+      // nic nie ruszyło tych tabel od czasu, gdy nie było w nich zmian
+      if (clean[kind] == version) continue;
       final known = _known(kind);
+      var edited = false;
       for (final e in readDocs(db, kind).entries) {
         final stored = known[e.key];
         if (stored == e.value.encoded) continue;
         if (stored == null && e.value.deleted) continue;
+        edited = true;
         yield (kind, e.key, e.value);
       }
+      // w transakcji stan może zostać jeszcze wycofany
+      if (!edited && db.autocommit) clean[kind] = version;
     }
   }
 
@@ -63,22 +79,25 @@ mixin ChangeStore on SyncBase {
       Change.fromJson(r),
   ];
 
-  void _insert(Change c, {required bool sent}) => db.execute(
+  /// Przy pierwszej synchronizacji to setki tysięcy wierszy, więc zapytanie
+  /// kompilujemy raz.
+  PreparedStatement get _insertion => _inserts[db] ??= db.prepare(
     'INSERT OR IGNORE INTO changes(cid,kind,rid,field,value,hlc,base,device,'
     'author,sent) VALUES(?,?,?,?,?,?,?,?,?,?)',
-    [
-      c.cid,
-      c.kind,
-      c.rid,
-      c.field,
-      c.value,
-      c.hlc,
-      c.base,
-      c.device,
-      c.author,
-      sent ? 1 : 0,
-    ],
   );
+
+  void _insert(Change c, {required bool sent}) => _insertion.execute([
+    c.cid,
+    c.kind,
+    c.rid,
+    c.field,
+    c.value,
+    c.hlc,
+    c.base,
+    c.device,
+    c.author,
+    sent ? 1 : 0,
+  ]);
 
   void _atomic(void Function() work) {
     db.execute('SAVEPOINT crdt');

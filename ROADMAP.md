@@ -50,10 +50,10 @@
 - [ ] spadek napięcia, dobór przekroju i zabezpieczeń (z testami)
 - [x] protokoły pomiarów (wpisywane ręcznie, ocena według jawnych reguł)
 - [x] import danych z Sonel MPI-520 (.val6)
-- [ ] import protokołów z Sonel PE (.pe6)
-- [ ] odświeżenie interfejsu: nowocześniejszy, prostszy, z wygodami w obsłudze
-- [ ] czytelniejszy edytor protokołów (po pozostałych punktach)
+- [x] import protokołów z Sonel PE (.pe6)
+- [x] odświeżenie interfejsu: nowocześniejszy, prostszy, z wygodami w obsłudze
+- [x] czytelniejszy edytor protokołów (po pozostałych punktach)
 
 ## Później
-- [ ] skanowanie rozdzielnicy aparatem (rozpoznawanie tekstu na telefonie)
-- [ ] otwieranie protokołu z kodu QR
+- [x] skanowanie rozdzielnicy aparatem (rozpoznawanie tekstu na telefonie)
+- [x] otwieranie protokołu z kodu QR

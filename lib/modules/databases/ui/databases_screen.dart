@@ -3,7 +3,7 @@ import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/data_list.dart';
 
 import 'package:obwod/core/ui/widgets.dart';
-import 'package:obwod/modules/databases/data/databases.dart';
+import 'package:obwod/app/databases.dart';
 
 /// Tworzenie, włączanie i oznaczanie baz.
 class DatabasesScreen extends StatefulWidget {

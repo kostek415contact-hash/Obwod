@@ -1,4 +1,5 @@
-import 'package:obwod/core/app.dart';
+import 'package:sqlite3/sqlite3.dart';
+
 import 'package:obwod/core/data/cache.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 
@@ -64,11 +65,7 @@ List<Reminder> reminders(
 
 /// Liczba przypomnień na znaczku w menu, bez czytania protokołów od nowa
 /// przy każdym przerysowaniu.
-int dueCount(AppData app) {
+int dueCount(Database db, ProtocolRepo protocols) {
   final today = DateTime.now().toIso8601String().substring(0, 10);
-  return memo(
-    app.db,
-    'due:$today',
-    () => reminders(app.protocols.peek()).length,
-  );
+  return memo(db, 'due:$today', () => reminders(protocols.peek()).length);
 }

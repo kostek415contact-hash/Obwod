@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/data/secrets.dart';
 import 'package:obwod/modules/lock/data/app_lock.dart';
 import 'package:obwod/modules/lock/ui/lock_gate.dart';
@@ -14,7 +14,7 @@ import 'package:obwod/modules/sync/data/sync.dart';
 import 'package:obwod/core/ui/theme.dart';
 import 'package:obwod/modules/account/ui/welcome_screen.dart';
 import 'package:obwod/modules/databases/ui/database_bar.dart';
-import 'package:obwod/modules/databases/data/databases.dart';
+import 'package:obwod/app/databases.dart';
 import 'package:obwod/modules/server/data/local_server.dart';
 import 'package:obwod/modules/server/data/server_backup.dart';
 import 'package:obwod/shell/home.dart';

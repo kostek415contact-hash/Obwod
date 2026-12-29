@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/modules/updates/data/updater.dart';
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/core/data/secrets.dart';

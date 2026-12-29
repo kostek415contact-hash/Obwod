@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/ui/motion.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/shell/modules.dart';

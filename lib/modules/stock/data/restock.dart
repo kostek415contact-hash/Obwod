@@ -1,5 +1,5 @@
 import 'package:obwod/core/data/cache.dart';
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/util/money.dart';
 import 'package:obwod/modules/pricelist/data/pricelist.dart';
 import 'package:obwod/modules/stock/data/stock.dart';

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/modules/clients/ui/clients_screen.dart';
 import 'package:obwod/modules/home/ui/more_screen.dart';
 import 'package:obwod/modules/home/ui/today_screen.dart';
@@ -71,7 +71,7 @@ const modules = <AppModule>[
     Icons.fact_check_outlined,
     ProtocolsScreen.new,
     area: 'protocol',
-    badge: dueCount,
+    badge: _dueBadge,
   ),
   AppModule('Cennik', Icons.list_alt, PriceListScreen.new, area: 'item'),
   AppModule(
@@ -106,3 +106,5 @@ List<AppModule> phoneTabs(AppData app) => [
 int _moreBadge(AppData app) => modules
     .where((m) => !m.phoneTab && m.shown(app))
     .fold(0, (sum, m) => sum + m.count(app));
+
+int _dueBadge(AppData app) => dueCount(app.db, app.protocols);

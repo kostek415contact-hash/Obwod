@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'package:obwod/modules/stock/data/stock.dart';
 import 'package:obwod/modules/protocols/data/protocol_files.dart';
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/util/files.dart';
 import 'package:obwod/core/util/money.dart';
 import 'package:obwod/modules/invoices/ui/invoice_screen.dart';

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/modules/sync/ui/sync_screen.dart';
 
 /// Pasek ze stanem synchronizacji; dotknięcie otwiera szczegóły.

@@ -9,7 +9,7 @@ import 'package:obwod/modules/photos/ui/add_photos.dart';
 import 'package:obwod/modules/clients/data/visits.dart';
 import 'package:obwod/core/util/input.dart';
 import 'package:obwod/core/util/dates.dart';
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/clients/ui/client_picker.dart';
 import 'package:obwod/modules/users/data/users.dart';

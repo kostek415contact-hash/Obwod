@@ -1,4 +1,4 @@
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/modules/server/data/proxmox.dart';
 
 const _keys = ['url', 'node', 'vmid', 'token', 'print'];

@@ -4,7 +4,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/pricelist/data/pricelist.dart';
-import 'package:obwod/modules/protocols/ui/signature.dart';
+import 'package:obwod/modules/protocols/data/signature.dart';
 
 /// Jednostka, po której poznać dopisany koszt (dojazd, pomocnik). To zwykły
 /// wiersz robocizny, więc starsze wersje programu też go pokażą i nie zgubią.

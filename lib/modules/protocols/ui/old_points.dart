@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/util/dates.dart';
 import 'package:obwod/core/util/files.dart';
 import 'package:obwod/modules/protocols/data/history.dart';

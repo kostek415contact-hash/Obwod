@@ -1,4 +1,4 @@
-import 'package:obwod/core/app.dart';
+import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/core/util/money.dart';
 import 'package:obwod/modules/pricelist/data/codes.dart';
