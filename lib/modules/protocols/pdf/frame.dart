@@ -2,6 +2,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import 'package:obwod/core/version.dart';
+import 'package:obwod/modules/protocols/data/code.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 
 import 'package:obwod/modules/protocols/pdf/context.dart';
@@ -63,6 +64,24 @@ pw.Widget pageHeader(PdfContext x) {
     ),
   );
 }
+
+/// Kod QR protokołu z podpisem, co z nim zrobić.
+pw.Widget protocolQr(PdfContext x) => pw.Column(
+  mainAxisSize: pw.MainAxisSize.min,
+  children: [
+    pw.BarcodeWidget(
+      barcode: pw.Barcode.qrCode(
+        errorCorrectLevel: pw.BarcodeQRCorrectionLevel.medium,
+      ),
+      data: protocolCode(x.protocol, date: x.date),
+      width: 80,
+      height: 80,
+      drawText: false,
+    ),
+    pw.SizedBox(height: 2),
+    pw.Text('Kod protokołu', style: small),
+  ],
+);
 
 /// Strona tytułowa i orzeczenie.
 void addCoverPages(PdfContext x) {
@@ -132,7 +151,7 @@ void addCoverPages(PdfContext x) {
         pw.SizedBox(height: 4),
         pw.Text('Data pomiarów:', style: strong),
         pw.Text(date, style: normal),
-        pw.SizedBox(height: 30),
+        pw.Align(alignment: pw.Alignment.centerRight, child: protocolQr(x)),
       ],
     ),
   );

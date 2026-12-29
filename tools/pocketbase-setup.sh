@@ -60,7 +60,7 @@ while [ "${#pass}" -lt 15 ]; do
   printf 'Za krótkie. Hasło (minimum 15 znaków): '
   stty -echo; read -r pass; stty echo; echo
 done
-runuser -u pocketbase -- /opt/pocketbase/pocketbase superuser upsert "$email" "$pass" --dir=/opt/pocketbase/pb_data
+runuser -u pocketbase -- /opt/pocketbase/pocketbase superuser upsert --dir=/opt/pocketbase/pb_data -- "$email" "$pass"
 unset pass
 
 systemctl daemon-reload

@@ -5,6 +5,7 @@ import 'package:obwod/core/util/legal.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 
 import 'package:obwod/modules/protocols/pdf/context.dart';
+import 'package:obwod/modules/protocols/pdf/frame.dart';
 import 'package:obwod/modules/protocols/pdf/reference.dart';
 import 'package:obwod/modules/protocols/pdf/summary.dart';
 import 'package:obwod/modules/protocols/pdf/surveys.dart';
@@ -56,6 +57,8 @@ void addShortPages(PdfContext x, void Function() onPage) {
         // bez oględzin podpisy idą zaraz pod wynikami
         if (surveysOf(p).isNotEmpty) ...[pw.NewPage(), ...surveysSection(x)],
         ..._closing(x),
+        pw.SizedBox(height: 10),
+        pw.Align(alignment: pw.Alignment.centerRight, child: protocolQr(x)),
         if (x.pictures.isNotEmpty) ...[pw.NewPage(), ...picturesSection(x)],
         if (x.attachments.isNotEmpty) ...[pw.NewPage(), ...attachedSection(x)],
       ],

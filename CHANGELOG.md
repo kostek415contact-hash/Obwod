@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.76.0
+
+- Kod QR na protokole (PDF pełny i skrócony): zwykły aparat pokazuje numer, datę, termin i wynik; skan w „Protokołach” otwiera cały protokół.
+- Serwer na komputerze: losowe hasło zaczynające się od „-” przerywało jego przygotowanie (błąd z testów 0.74.0).
+
 ## 0.75.0
 
 - Jeden przycisk „Zaktualizuj serwer”: kopia, pliki Obwodu, nowsze PocketBase i poprawki systemu.

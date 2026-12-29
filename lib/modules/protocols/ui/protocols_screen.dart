@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:obwod/modules/protocols/data/code.dart';
 import 'package:obwod/modules/protocols/ui/new_protocol.dart';
 
 import 'package:obwod/core/ui/motion.dart';
@@ -136,10 +137,31 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
     ];
   }
 
+  /// Kod QR z wydrukowanego protokołu. Inny tekst zostaje w wyszukiwarce.
+  bool openCode(String scanned) {
+    final id = protocolIdFrom(scanned);
+    if (id == null) return false;
+    final found = widget.app.protocols.peek().where((p) => p.id == id);
+    if (found.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tego protokołu nie ma na tym urządzeniu. Zsynchronizuj i '
+            'zeskanuj jeszcze raz.',
+          ),
+        ),
+      );
+    } else {
+      open(found.first);
+    }
+    return true;
+  }
+
   List<Widget> list(List<({Protocol protocol, String client})> rows) => [
     SearchField(
-      hint: 'Klient lub nazwa…',
+      hint: 'Klient, nazwa lub kod QR…',
       onChanged: (v) => setState(() => query = v),
+      onCode: openCode,
     ),
     Expanded(
       child: AppearList(

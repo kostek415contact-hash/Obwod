@@ -29,6 +29,11 @@ Future<Map<String, String>> bundledMigrations() async {
 
 /// Serwer synchronizacji (PocketBase) na tym komputerze. Działa tak długo jak
 /// program; dane leżą w katalogu programu.
+/// Losowe hasło konta administratora. Zaczyna się literą, bo hasło z „-” na
+/// początku PocketBase czyta jako opcję wiersza poleceń.
+String adminPassword(Random random) =>
+    'P${base64Url.encode([for (var i = 0; i < 30; i++) random.nextInt(256)])}';
+
 class LocalServer {
   LocalServer(
     this.directory, {
@@ -178,10 +183,7 @@ class LocalServer {
     if (!Directory(dataDirectory).existsSync()) {
       // Bez konta administratora PocketBase otwiera własny kreator w
       // przeglądarce. Hasło jest losowe i nigdzie nie zostaje.
-      final random = Random.secure();
-      final password = base64Url.encode([
-        for (var i = 0; i < 30; i++) random.nextInt(256),
-      ]);
+      final password = adminPassword(Random.secure());
       final r = await Process.run(executable, [
         'superuser',
         'upsert',
