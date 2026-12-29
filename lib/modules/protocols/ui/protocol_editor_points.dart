@@ -41,6 +41,7 @@ extension _Points on _ProtocolEditorState {
           () => importFromBoard(context, widget.app, p, change),
         ),
         ('Z MPI-520', () => importFromMeter(context, widget.app, p, change)),
+        ('Z Sonel PE6', () => importFromPe6(context, widget.app, p, change)),
       ],
     );
     if (added != null && mounted) change(() => p.circuits.addAll(added));

@@ -7,9 +7,11 @@ class SurveyScreen extends StatefulWidget {
     required this.change,
     this.embedded = false,
     this.older = const [],
+    this.app,
     super.key,
   });
   final Iterable<Protocol> older;
+  final AppData? app;
 
   /// Bez własnego paska: obok listy badań.
   final bool embedded;
@@ -247,7 +249,10 @@ class _SurveyScreenState extends State<SurveyScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        LinearProgressIndicator(value: at / entries.length),
+        GrowingBar(
+          at / entries.length,
+          from: at == 0 ? 0 : (at - 1) / entries.length,
+        ),
         const SizedBox(height: 6),
         Text('${at + 1} z ${entries.length}'),
         const SizedBox(height: 16),
@@ -326,7 +331,20 @@ class _SurveyScreenState extends State<SurveyScreen> {
       if (p.forms['${s.id}.${e.key}'] == null) e.key: e.value,
   };
 
+  /// Rozdział instrukcji dla tego badania, jeśli jest.
+  String get chapter => s.id == 'lightningVisual' ? 'lightning' : s.id;
+
   List<Widget> form() => [
+    if (widget.app != null && instructions.any((i) => i.id == chapter))
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () =>
+              InstructionsScreen.show(context, widget.app!, chapter),
+          icon: const Icon(Icons.menu_book_outlined),
+          label: const Text('Jak zmierzyć'),
+        ),
+      ),
     if (s.id == 'supply') ...[
       Text(
         'Układ sieci: ${p.usedNetworks.join(', ')} (ustawiasz go w kroku '

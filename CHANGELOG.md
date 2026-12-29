@@ -1,5 +1,16 @@
 # Zmiany
 
+## 0.61.0
+
+- Import punktów z protokołu Sonel PE6 (`.pe6`): pętla zwarcia, izolacja
+  obwodów, RCD i ciągłość PE, z miejscami z drzewa obiektu.
+- Schematy izolacji kabla, silnika, stycznika i transformatora, a do tego
+  kolejność faz i instalacja odgromowa.
+- Nowe instrukcje: oględziny, biegunowość i kolejność faz, instalacja
+  odgromowa. „Jak zmierzyć” także w badaniach w kroku „Inne pomiary”.
+- Animacje z makiet: płynący przewód pod napięciem i pulsujące sondy, ocena,
+  która wyskakuje, pulsujące ostrzeżenie i rosnący pasek postępu.
+
 ## 0.60.0
 
 - Charakterystyka zasilania i układ uziemienia: opis pod każdym polem (co to

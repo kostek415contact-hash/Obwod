@@ -204,3 +204,91 @@ class ChangingText extends StatelessWidget {
     child: Text(text, key: ValueKey(text), style: style),
   );
 }
+
+/// Ocena wyskakuje, gdy się pojawi albo zmieni ([of]).
+class Pop extends StatelessWidget {
+  const Pop({super.key, required this.of, required this.child});
+  final Object of;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    key: ValueKey(of),
+    tween: Tween(begin: motionOff(context) ? 1 : 0, end: 1),
+    duration: smooth,
+    curve: Curves.easeOutBack,
+    builder: (_, v, child) => Opacity(
+      opacity: v.clamp(0, 1),
+      child: Transform.scale(scale: .85 + .15 * v, child: child),
+    ),
+    child: child,
+  );
+}
+
+/// Ramka ostrzeżenia pulsuje trzy razy i zostaje w spokoju.
+class Pulse extends StatelessWidget {
+  const Pulse({
+    super.key,
+    required this.color,
+    required this.child,
+    this.radius = 12,
+  });
+  final Color color;
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: motionOff(context) ? 0 : 3),
+    duration: motionOff(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 3600),
+    builder: (_, v, child) {
+      final wave = (v % 1) < .5 ? (v % 1) * 2 : (1 - v % 1) * 2;
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          boxShadow: [
+            BoxShadow(
+              color: color.withValues(alpha: .4 * wave),
+              spreadRadius: 6 * wave,
+            ),
+          ],
+        ),
+        child: child,
+      );
+    },
+    child: child,
+  );
+}
+
+/// Pasek postępu, który dorasta od [from] do [value].
+class GrowingBar extends StatelessWidget {
+  const GrowingBar(
+    this.value, {
+    super.key,
+    this.from,
+    this.height,
+    this.color,
+    this.radius = BorderRadius.zero,
+  });
+  final double value;
+  final double? from, height;
+  final Color? color;
+  final BorderRadiusGeometry radius;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: motionOff(context) ? value : from, end: value),
+    duration: motionOff(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 450),
+    curve: Curves.easeOutCubic,
+    builder: (_, v, _) => LinearProgressIndicator(
+      value: v,
+      minHeight: height,
+      color: color,
+      borderRadius: radius,
+    ),
+  );
+}

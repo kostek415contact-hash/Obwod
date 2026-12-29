@@ -115,6 +115,9 @@ class _InstructionsScreenState extends State<InstructionsScreen> {
                   Card(
                     child: ListTile(
                       title: Text(i.title),
+                      subtitle: voltageState[i.id] == null
+                          ? null
+                          : Text(voltageState[i.id]!),
                       selected: i.id == chosen,
                       onTap: () => setState(() => chosen = i.id),
                     ),
@@ -138,6 +141,9 @@ class _InstructionsScreenState extends State<InstructionsScreen> {
                   Card(
                     child: ExpansionTile(
                       title: Text(i.title),
+                      subtitle: voltageState[i.id] == null
+                          ? null
+                          : Text(voltageState[i.id]!),
                       initiallyExpanded: i.id == widget.open,
                       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,

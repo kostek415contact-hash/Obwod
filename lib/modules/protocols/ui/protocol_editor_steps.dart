@@ -103,6 +103,11 @@ extension _Steps on _ProtocolEditorState {
         'Z MPI-520 (.val6)',
         () => importFromMeter(context, widget.app, p, change),
       ),
+      (
+        Icons.description_outlined,
+        'Z Sonel PE6 (.pe6)',
+        () => importFromPe6(context, widget.app, p, change),
+      ),
     ],
   );
 

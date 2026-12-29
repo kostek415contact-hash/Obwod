@@ -316,12 +316,13 @@ class _ProtocolEditorState extends State<ProtocolEditor>
           physics: const NeverScrollableScrollPhysics(),
           children: [
             data(),
-            SurveysTab(p, change: change, inspection: true),
+            SurveysTab(p, change: change, inspection: true, app: widget.app),
             measurements(),
             SurveysTab(
               p,
               change: change,
               inspection: false,
+              app: widget.app,
               older: widget.app.protocols.peek(),
             ),
             PicturesTab(widget.app, p, change: change),

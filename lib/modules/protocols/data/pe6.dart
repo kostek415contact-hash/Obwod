@@ -1,0 +1,246 @@
+/// Odczyt punktów z protokołu Sonel PE6 (`.pe6`, baza SQLite). Układ
+/// sprawdzony na prawdziwym pliku dla pętli zwarcia i izolacji; RCD i
+/// ciągłość według opisu kolumn zapisanego w tym pliku.
+library;
+
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+import 'package:obwod/modules/protocols/data/protocols.dart';
+
+class Pe6Import {
+  Pe6Import(this.circuits, this.skipped);
+  final List<Circuit> circuits;
+
+  /// Tabele z wierszami, których nie wczytujemy: nazwa i liczba wierszy.
+  final Map<String, int> skipped;
+}
+
+const _loop = 'TableR01';
+const _rcd = 'TableR05';
+const _continuity = 'TableR06';
+const _insulation = [
+  'TableR07',
+  'TableR08',
+  'TableR18',
+  'TableR20',
+  'TableR21',
+];
+
+String _text(Map<String, Object?> r, String column) =>
+    '${r['TAB_$column'] ?? ''}'.trim();
+
+double? _number(Map<String, Object?> r, String column) =>
+    parseNumber(_text(r, column));
+
+/// Izolacja jest w omach („>2000000000”), protokół ma ją w MΩ.
+String? _megaohms(Map<String, Object?> r, String column) {
+  final raw = _text(r, column);
+  final over = raw.startsWith('>');
+  final ohms = parseNumber(over ? raw.substring(1) : raw);
+  if (ohms == null) return null;
+  return '${over ? '>' : ''}${formatNumber(ohms / 1e6)}';
+}
+
+/// Rzuca [FormatException], gdy to nie jest plik Sonel PE6.
+Pe6Import readPe6(String path) {
+  Database? db;
+  try {
+    db = sqlite3.open(path, mode: OpenMode.readOnly);
+    final tables = {
+      for (final r in db.select(
+        "SELECT name FROM sqlite_master WHERE type='table'",
+      ))
+        r['name'] as String,
+    };
+    final data = [
+      for (final t in tables)
+        if (RegExp(r'^Table[A-Za-z0-9_]+$').hasMatch(t)) t,
+    ];
+    if (!tables.contains('Tree') || data.isEmpty) {
+      throw const FormatException('To nie jest plik Sonel PE6 (.pe6).');
+    }
+    final tree = {
+      for (final r in db.select('SELECT * FROM Tree'))
+        r['TREk_1_ID'] as int: (
+          parent: r['TRE_Parent'] as int? ?? 0,
+          name: '${r['TRE_Name'] ?? ''}'.trim(),
+        ),
+    };
+
+    /// Nazwy od korzenia drzewa do węzła z tabelą.
+    List<String> place(int id) {
+      final names = <String>[];
+      final seen = <int>{};
+      for (
+        var at = id;
+        tree[at] != null && seen.add(at);
+        at = tree[at]!.parent
+      ) {
+        if (tree[at]!.name.isNotEmpty) names.insert(0, tree[at]!.name);
+      }
+      return names;
+    }
+
+    List<Map<String, Object?>> rows(String table) => !tables.contains(table)
+        ? []
+        : [
+            // RowTyp 1 to wiersz z pomiarem, pozostałe to opisy i nagłówki
+            for (final r in db!.select(
+              'SELECT * FROM $table WHERE TAB_RowTyp=1 '
+              'ORDER BY TAB_TreID, TAB_Index',
+            ))
+              {...r},
+          ];
+
+    final circuits = <Circuit>[];
+
+    Circuit create(String table, Map<String, Object?> r) {
+      final names = place(r['TAB_TreID'] as int? ?? 0);
+      String level(int fromEnd) =>
+          names.length > fromEnd ? names[names.length - 1 - fromEnd] : '';
+      final type = _text(r, 'FuseType');
+      // ten sam wiersz ma ten sam znak, więc drugi import go nie powtórzy
+      final id = sha256
+          .convert(
+            utf8.encode(
+              jsonEncode([table, names, r], toEncodable: (v) => '$v'),
+            ),
+          )
+          .toString()
+          .substring(0, 32);
+      final c = Circuit(
+        id: 'pe6-$id',
+        name: _text(r, 'Name'),
+        symbol: _text(r, 'FuseName'),
+        room: level(0),
+        floor: level(1),
+        building: level(2),
+        type: type.isEmpty ? 'B' : type,
+        amps: _number(r, 'FuseIn'),
+        rcdType: '',
+      );
+      circuits.add(c);
+      return c;
+    }
+
+    /// Punkt o tym samym miejscu i nazwie, jeżeli jest dokładnie jeden.
+    Circuit? samePoint(Map<String, Object?> r, bool Function(Circuit) free) {
+      final names = place(r['TAB_TreID'] as int? ?? 0);
+      final found = [
+        for (final c in circuits)
+          if (c.name == _text(r, 'Name') &&
+              c.symbol == _text(r, 'FuseName') &&
+              c.room == (names.lastOrNull ?? '') &&
+              free(c))
+            c,
+      ];
+      return found.length == 1 ? found.single : null;
+    }
+
+    for (final r in rows(_loop)) {
+      final network = _text(r, 'TypSieci');
+      final c = create(_loop, r)
+        ..zs = _number(r, 'Zs')
+        ..ia = _number(r, 'FuseIa')
+        ..isoShared = true;
+      if (networks.contains(network)) c.network = network;
+      c.pen = network == 'TN-C';
+    }
+
+    for (final table in _insulation) {
+      for (final r in rows(table)) {
+        final iso = <String, String>{};
+        final lines = <String>{
+          for (final l in ['1', '2', '3'])
+            for (final other in ['PEN', 'PE', 'N'])
+              if (_text(r, 'RL$l$other').isNotEmpty) l,
+        };
+        final three =
+            lines.length > 1 ||
+            ['RL1L2', 'RL2L3', 'RL3L1'].any((k) => _text(r, k).isNotEmpty) ||
+            _text(r, 'ObwodTyp').toLowerCase().startsWith('trój');
+        void take(String column, String pair) {
+          if (_megaohms(r, column) case final v?) iso[pair] = v;
+        }
+
+        take('RL1L2', 'L1-L2');
+        take('RL2L3', 'L2-L3');
+        take('RL3L1', 'L1-L3');
+        for (final l in ['1', '2', '3']) {
+          for (final other in ['PEN', 'PE', 'N']) {
+            take('RL$l$other', '${three ? 'L$l' : 'L'}-$other');
+          }
+        }
+        take('RNPE', 'N-PE');
+        final volts = _number(r, 'Uiso') ?? 500;
+        // jeden obwód na zabezpieczenie: dopisz do jego punktów
+        final fuse = _text(r, 'FuseName');
+        bool sameFuse(Map<String, Object?> o) =>
+            o['TAB_TreID'] == r['TAB_TreID'] && _text(o, 'FuseName') == fuse;
+        final only =
+            fuse.isNotEmpty &&
+            _insulation.expand(rows).where(sameFuse).length == 1;
+        final names = place(r['TAB_TreID'] as int? ?? 0);
+        final point = only
+            ? circuits
+                  .where(
+                    (c) =>
+                        c.symbol == fuse && c.room == (names.lastOrNull ?? ''),
+                  )
+                  .firstOrNull
+            : null;
+        final c = point ?? create(table, r);
+        c
+          ..isoShared = false
+          ..phases = three ? 3 : 1
+          ..testVoltage = volts > 750 ? 1000 : (volts > 375 ? 500 : 250)
+          ..iso.addAll(iso);
+        if (table == 'TableR07') c.pen = true;
+        if (_megaohms(r, 'Riso') case final v?) {
+          c.riso = parseInsulation(v);
+        }
+      }
+    }
+
+    for (final r in rows(_rcd)) {
+      var ma = _number(r, 'FuseIdn');
+      // prąd różnicowy bywa zapisany w amperach
+      if (ma != null && ma < 1) ma *= 1000;
+      final c =
+          samePoint(r, (c) => !c.hasRcd) ?? (create(_rcd, r)..isoShared = true);
+      c
+        ..rcdMa = ma?.round() ?? 30
+        ..rcdType = _text(r, 'FuseType')
+        ..rcdTrip = _number(r, 'Ia')
+        ..rcdTime = _number(r, 'trcd')
+        ..touch = _number(r, 'Ud');
+    }
+
+    for (final r in rows(_continuity)) {
+      final c =
+          samePoint(r, (c) => c.pe == null) ??
+          (create(_continuity, r)..isoShared = true);
+      c.pe = _number(r, 'Rs');
+    }
+
+    final skipped = <String, int>{};
+    for (final t in data) {
+      if (t == _loop || t == _rcd || t == _continuity) continue;
+      if (_insulation.contains(t)) continue;
+      final columns = db.select('PRAGMA table_info($t)');
+      if (!columns.any((c) => c['name'] == 'TAB_RowTyp')) continue;
+      final n = rows(t).length;
+      if (n > 0) skipped[t] = n;
+    }
+    return Pe6Import(circuits, skipped);
+  } on SqliteException {
+    throw const FormatException('Nie da się odczytać pliku PE6.');
+  } on TypeError {
+    throw const FormatException('Ten plik ma inny układ danych niż znany.');
+  } finally {
+    db?.close();
+  }
+}

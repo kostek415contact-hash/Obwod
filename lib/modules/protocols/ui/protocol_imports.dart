@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/boards/data/boards.dart';
+import 'package:obwod/modules/protocols/data/pe6.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/data/sonel.dart';
 
@@ -146,4 +147,44 @@ Future<void> importFromMeter(
     'Dodano obwodów: ${added.length}.'
     '${data.earth.isEmpty ? '' : ' Uziemienie (${data.earth.join(', ')}) wpisz w uwagach.'}',
   );
+}
+
+/// Dodaje punkty z protokołu Sonel PE6.
+Future<void> importFromPe6(
+  BuildContext context,
+  AppData app,
+  Protocol p,
+  void Function(VoidCallback) change,
+) async {
+  void say(String text) => ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(text), duration: const Duration(seconds: 8)),
+  );
+  final picked = await openFile();
+  if (picked == null) return;
+  final Pe6Import data;
+  final temp = await Directory.systemTemp.createTemp('obwod-pe6');
+  try {
+    if (await picked.length() > 200 * 1024 * 1024) {
+      throw const FormatException('Plik jest za duży.');
+    }
+    final copy = File('${temp.path}/protokol.pe6');
+    await copy.writeAsBytes(await picked.readAsBytes());
+    data = readPe6(copy.path);
+  } on FormatException catch (e) {
+    if (context.mounted) say(e.message);
+    return;
+  } finally {
+    await temp.delete(recursive: true);
+  }
+  if (!context.mounted) return;
+  final known = {for (final c in p.circuits) c.id};
+  final added = data.circuits.where((c) => !known.contains(c.id)).toList();
+  final left = data.skipped.values.fold(0, (a, b) => a + b);
+  final rest = left == 0
+      ? ''
+      : ' Nie wczytano $left wierszy z innych badań '
+            '(${data.skipped.keys.join(', ')}).';
+  if (added.isEmpty) return say('Nie ma nowych punktów do dodania.$rest');
+  change(() => p.circuits.addAll(added));
+  say('Dodano punktów: ${added.length}. Sprawdź je przed wydrukiem.$rest');
 }

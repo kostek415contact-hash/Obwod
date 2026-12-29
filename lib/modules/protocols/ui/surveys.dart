@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:obwod/modules/protocols/ui/help.dart';
 
+import 'package:obwod/core/app.dart';
 import 'package:obwod/core/data/database.dart';
+import 'package:obwod/core/ui/motion.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/quick_picks.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/data/instructions.dart';
 import 'package:obwod/modules/protocols/data/supply_hints.dart';
+import 'package:obwod/modules/protocols/ui/instructions_screen.dart';
 import 'package:obwod/modules/protocols/ui/step_rail.dart';
 import 'package:obwod/modules/protocols/ui/tables.dart';
 
@@ -23,9 +27,13 @@ class SurveysTab extends StatefulWidget {
     required this.change,
     required this.inspection,
     this.older = const [],
+    this.app,
     super.key,
   });
   final bool inspection;
+
+  /// Bez tego nie ma przycisku „Jak zmierzyć”.
+  final AppData? app;
 
   /// Wcześniejsze protokoły do podpowiedzi w opisach.
   final Iterable<Protocol> older;
@@ -54,7 +62,13 @@ class _SurveysTabState extends State<SurveysTab> {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => SurveyScreen(p, s, change: change, older: widget.older),
+        builder: (_) => SurveyScreen(
+          p,
+          s,
+          change: change,
+          older: widget.older,
+          app: widget.app,
+        ),
       ),
     );
   }
@@ -197,6 +211,7 @@ class _SurveysTabState extends State<SurveysTab> {
             shown,
             change: change,
             older: widget.older,
+            app: widget.app,
             embedded: true,
             key: ValueKey(shown.id),
           ),

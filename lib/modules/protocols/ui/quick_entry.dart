@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:obwod/core/ui/motion.dart';
 import 'package:obwod/core/ui/data_list.dart';
 import 'package:flutter/services.dart';
 
@@ -162,8 +163,12 @@ class _QuickEntryState extends State<QuickEntry> {
   /// Niski ekran: klawiatura i wynik muszą się zmieścić razem.
   bool get short => MediaQuery.sizeOf(context).height < 700;
 
-  Widget warning(String text) => Container(
-    margin: const EdgeInsets.only(top: 10),
+  Widget warning(String text) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: Pulse(color: Colors.amber.shade700, child: warningBox(text)),
+  );
+
+  Widget warningBox(String text) => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       border: Border.all(color: Colors.amber.shade700, width: 2),
@@ -256,7 +261,10 @@ class _QuickEntryState extends State<QuickEntry> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!short) ...[tests(), const SizedBox(height: 8)],
-          LinearProgressIndicator(value: at / points.length),
+          GrowingBar(
+            at / points.length,
+            from: at == 0 ? 0 : (at - 1) / points.length,
+          ),
           const SizedBox(height: 8),
           Text(
             '${at + 1} z ${points.length}   ${placeName(c.level, c.room)}',

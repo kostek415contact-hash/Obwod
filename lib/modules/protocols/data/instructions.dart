@@ -16,6 +16,19 @@ const List<Instruction> instructions = [
     ],
   ),
   (
+    id: 'visual',
+    title: 'Oględziny',
+    steps: [
+      'Rób je przed pomiarami, najlepiej przy wyłączonym zasilaniu.',
+      'Ochrona podstawowa: izolacja, obudowy i osłony całe, brak dostępu do części czynnych.',
+      'Przewody: przekrój, kolory, mocowanie, przejścia i zaciski bez śladów grzania.',
+      'Zabezpieczenia i RCD: dobór, nastawy, selektywność oraz czytelne opisy obwodów.',
+      'PE i połączenia wyrównawcze: ciągłe, przykręcone, bez łączników po drodze.',
+      'Warunki otoczenia: stopień IP, strefy w łazience, dostęp do rozdzielnicy.',
+      'Schematy, tabliczki i ostrzeżenia na miejscu; niezgodność opisz: co i gdzie.',
+    ],
+  ),
+  (
     id: 'continuity',
     title: 'Ciągłość przewodów ochronnych',
     steps: [
@@ -119,10 +132,48 @@ const List<Instruction> instructions = [
       'Po próbach załącz wyłącznik i sprawdź, czy obwody mają zasilanie.',
     ],
   ),
+  (
+    id: 'functional',
+    title: 'Biegunowość, kolejność faz i próby działania',
+    steps: [
+      'Pomiary pod napięciem: tylko sprawnym przyrządem z osłoniętymi grotami.',
+      'Sprawdź, czy łączniki jednobiegunowe przerywają przewód fazowy, a nie N.',
+      'W gniazdach sprawdź położenie L, N i PE zgodnie z przyjętym układem.',
+      'W obwodach trójfazowych sprawdź kolejność faz na rozdzielnicy i w gniazdach.',
+      'Uruchom aparaty, napędy, blokady i wyłączniki awaryjne: działają jak powinny.',
+    ],
+  ),
+  (
+    id: 'lightning',
+    title: 'Instalacja odgromowa',
+    steps: [
+      'Nie badaj w czasie burzy ani gdy burza się zbliża.',
+      'Obejrzyj zwody, przewody odprowadzające, mocowania i ochronę przed korozją.',
+      'Sprawdź ciągłość połączeń od zwodów do zacisków probierczych.',
+      'Rozłącz zacisk probierczy i zmierz rezystancję każdego uziomu.',
+      'Zapisz stan gruntu i pogodę, a po pomiarze skręć i zabezpiecz zaciski.',
+    ],
+  ),
 ];
 
 /// Częste błędy, po identyfikatorze rozdziału.
 const Map<String, List<String>> mistakes = {
+  'visual': [
+    'Ocena „zgodne” bez otwarcia rozdzielnicy.',
+    'Niezgodność bez opisu, gdzie jest.',
+  ],
+  'functional': ['Sprawdzenie tylko jednego gniazda z kilku.'],
+  'lightning': [
+    'Pomiar uziomu bez rozłączenia zacisku probierczego.',
+    'Zacisk niezłożony po pomiarze.',
+  ],
+  'cables': [
+    'Kabel nierozładowany po pomiarze.',
+    'Odczyt spisany, zanim wskazanie się ustaliło.',
+  ],
+  'motors': ['Nieodłączone urządzenia pomocnicze.'],
+  'switches': ['Elektronika nieodłączona przed próbą.'],
+  'transformers': ['Druga strona niezuziemiona podczas pomiaru.'],
   'continuity': [
     'Brak zerowania przewodów pomiarowych zawyża wynik.',
     'Pomiar przy załączonym zasilaniu.',
@@ -140,4 +191,20 @@ const Map<String, List<String>> mistakes = {
     'Sonda napięciowa zbyt blisko uziomu lub sondy prądowej.',
     'Brak zapisu o stanie gruntu i pogodzie.',
   ],
+};
+
+/// Czy przy danym badaniu instalacja ma być pod napięciem.
+const Map<String, String> voltageState = {
+  'visual': 'najlepiej bez napięcia',
+  'continuity': 'bez napięcia',
+  'insulation': 'bez napięcia',
+  'loop': 'pod napięciem',
+  'rcd': 'pod napięciem',
+  'functional': 'pod napięciem',
+  'earth': '3 sondy',
+  'lightning': 'nie w czasie burzy',
+  'cables': 'bez napięcia',
+  'motors': 'bez napięcia',
+  'switches': 'bez napięcia',
+  'transformers': 'bez napięcia',
 };

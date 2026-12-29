@@ -41,18 +41,21 @@ extension _Fields on _QuickEntryState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        LinearProgressIndicator(
-          value: (now / limit).clamp(0.0, 1.0),
-          minHeight: 10,
+        GrowingBar(
+          (now / limit).clamp(0.0, 1.0),
+          height: 10,
           color: color,
-          borderRadius: BorderRadius.circular(5),
+          radius: BorderRadius.circular(5),
         ),
         const SizedBox(height: 4),
-        Text(
-          over
-              ? 'za duża · dopuszczalnie ${formatNumber(limit, 3)} Ω'
-              : 'mieści się · dopuszczalnie ${formatNumber(limit, 3)} Ω',
-          style: TextStyle(color: color, fontWeight: FontWeight.bold),
+        Pop(
+          of: over,
+          child: Text(
+            over
+                ? 'za duża · dopuszczalnie ${formatNumber(limit, 3)} Ω'
+                : 'mieści się · dopuszczalnie ${formatNumber(limit, 3)} Ω',
+            style: TextStyle(color: color, fontWeight: FontWeight.bold),
+          ),
         ),
       ],
     );
