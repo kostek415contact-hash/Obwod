@@ -33,6 +33,7 @@ import 'package:obwod/modules/protocols/data/client_data.dart';
 import 'package:obwod/modules/protocols/data/sets.dart';
 import 'package:obwod/modules/protocols/ui/step_bar.dart';
 import 'package:obwod/modules/protocols/ui/step_rail.dart';
+import 'package:obwod/modules/protocols/ui/structure_screen.dart';
 import 'package:obwod/modules/protocols/ui/data_step.dart';
 import 'package:obwod/modules/protocols/ui/supply_section.dart';
 import 'package:obwod/modules/protocols/ui/summary_step.dart';
@@ -630,6 +631,13 @@ class _ProtocolEditorState extends State<ProtocolEditor>
               StepRail(
                 p,
                 tabs,
+                onStructure: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        StructureScreen(p, change: change, onSeries: series),
+                  ),
+                ),
                 onInstructions: () =>
                     InstructionsScreen.show(context, widget.app),
                 onCosting: widget.app.sync.role == 'viewer' ? null : costing,

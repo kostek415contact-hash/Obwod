@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:obwod/core/ui/motion.dart';
 import 'package:obwod/core/util/dates.dart';
 import 'package:obwod/core/app.dart';
+import 'package:obwod/core/ui/data_list.dart';
 import 'package:obwod/core/util/money.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/clients/ui/client_picker.dart';
@@ -52,6 +53,15 @@ class _StockScreenState extends State<StockScreen> {
         .where((i) => !onlyKept || levelOf(moves[i.id] ?? []).stock != 0)
         .where((i) => !onlyMissing || low(i, levelOf(moves[i.id] ?? [])))
         .toList();
+    final wide = MediaQuery.sizeOf(context).width >= tableFrom;
+    final columns = [
+      column('Materiał', flex: 3),
+      column('Stan', width: 110),
+      column('Zarezerwowane', width: 150),
+      column('Wolne', width: 110),
+      column('Minimum', width: 110),
+      column('Jedn.', width: 70),
+    ];
     return Scaffold(
       appBar: AppBar(
         title: const Text('Magazyn'),
@@ -104,9 +114,38 @@ class _StockScreenState extends State<StockScreen> {
                     child: Text('Dodaj materiały w zakładce Cennik.'),
                   )
                 : AppearList(
+                    header: [if (wide) TableLine(columns)],
                     count: rows.length,
                     item: (context, n) {
                       final i = rows[n];
+                      if (wide) {
+                        final level = levelOf(moves[i.id] ?? []);
+                        return TableLine(
+                          columns,
+                          onTap: () => open(i),
+                          end: low(i, level)
+                              ? Icon(
+                                  Icons.warning_amber,
+                                  color: Theme.of(context).colorScheme.error,
+                                )
+                              : null,
+                          cells: [
+                            Text(i.name),
+                            Text(formatQty(level.stock)),
+                            Text(
+                              level.reserved > 0
+                                  ? formatQty(level.reserved)
+                                  : '—',
+                              style: level.reserved > 0
+                                  ? const TextStyle(fontWeight: FontWeight.bold)
+                                  : null,
+                            ),
+                            Text(formatQty(level.available)),
+                            Text(i.minQty == null ? '—' : formatQty(i.minQty!)),
+                            Text(i.unit),
+                          ],
+                        );
+                      }
                       return ListTile(
                         title: Text(i.name),
                         subtitle: Column(

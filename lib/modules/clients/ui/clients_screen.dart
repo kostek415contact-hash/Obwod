@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:obwod/core/ui/motion.dart';
 import 'package:obwod/core/app.dart';
+import 'package:obwod/core/ui/data_list.dart';
 import 'package:obwod/core/util/money.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/widgets.dart';
@@ -37,8 +38,28 @@ class _ClientsScreenState extends State<ClientsScreen> {
     if (saved == ClientSaved.open) await open(c);
   }
 
+  Future<void> remove(Client c) async {
+    if (!await confirm(
+      context,
+      'Usunąć klienta ${c.title}? Wyceny i protokoły '
+      'zostaną jako „Bez klienta”, a zdjęć i opisów '
+      'prac nie będzie już widać.',
+    )) {
+      return;
+    }
+    widget.app.clients.delete(c.id);
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= tableFrom;
+    final columns = [
+      column('Klient', flex: 2),
+      column('Adres', flex: 3),
+      column('Telefon', width: 160),
+      column('E-mail', flex: 2),
+    ];
     final list = widget.app.clients
         .all()
         .where((c) => matches(c.searchText, query))
@@ -57,9 +78,27 @@ class _ClientsScreenState extends State<ClientsScreen> {
           Expanded(
             child: AppearList(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              header: [if (wide) TableLine(columns)],
               count: list.length,
               item: (context, n) {
                 final c = list[n];
+                if (wide) {
+                  return TableLine(
+                    columns,
+                    onTap: () => open(c),
+                    end: IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      tooltip: 'Usuń',
+                      onPressed: () => remove(c),
+                    ),
+                    cells: [
+                      Text(c.title),
+                      Text(c.fullAddress),
+                      Text(c.phone),
+                      Text(c.email),
+                    ],
+                  );
+                }
                 return Card(
                   child: ListTile(
                     title: Text(c.title),
@@ -76,18 +115,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
                         IconButton(
                           icon: const Icon(Icons.delete_outline),
                           tooltip: 'Usuń',
-                          onPressed: () async {
-                            if (!await confirm(
-                              context,
-                              'Usunąć klienta ${c.title}? Wyceny i protokoły '
-                              'zostaną jako „Bez klienta”, a zdjęć i opisów '
-                              'prac nie będzie już widać.',
-                            )) {
-                              return;
-                            }
-                            widget.app.clients.delete(c.id);
-                            if (mounted) setState(() {});
-                          },
+                          onPressed: () => remove(c),
                         ),
                       ],
                     ),

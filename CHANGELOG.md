@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.56.0
+
+- Na komputerze klienci, wyceny, magazyn i zakupy są tabelami.
+- Seria punktów zajmuje cały ekran i pokazuje, jakie punkty powstaną.
+- Nowy ekran „Struktura obiektu” w protokole: budynki, piętra, pomieszczenia,
+  zmiana nazwy i dodawanie serii w wybranym miejscu.
+
 ## 0.55.0
 
 Szersze ekrany na komputerze, bliżej makiet. Telefon bez zmian.

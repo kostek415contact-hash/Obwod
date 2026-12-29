@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:obwod/core/app.dart';
+import 'package:obwod/core/ui/data_list.dart';
 import 'package:obwod/core/util/money.dart';
 import 'package:obwod/core/util/units.dart';
 import 'package:obwod/core/ui/widgets.dart';
@@ -218,6 +219,43 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
       ].join(' · ');
     }
 
+    final wide = MediaQuery.sizeOf(context).width >= tableFrom;
+    final columns = [
+      column('Kupione', width: 90),
+      column('Pozycja', flex: 3),
+      column('Ilość', width: 140),
+      column('W magazynie', flex: 2),
+    ];
+    TableLine line(ShopItem i) {
+      final item = materialFor(materials, i.name, i.unit);
+      return TableLine(
+        columns,
+        onTap: () => edit(i),
+        end: IconButton(
+          icon: const Icon(Icons.delete_outline),
+          tooltip: 'Usuń pozycję',
+          onPressed: () => change(() => repo.delete(i.id)),
+        ),
+        cells: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Checkbox(
+              value: i.done,
+              onChanged: (v) => change(() => repo.save(i..done = v!)),
+            ),
+          ),
+          Text(
+            i.name,
+            style: i.done
+                ? const TextStyle(decoration: TextDecoration.lineThrough)
+                : null,
+          ),
+          Text('${formatQty(i.qty)} ${i.unit}'),
+          Text(item == null ? '—' : onStock(item, levels)),
+        ],
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Zakupy'),
@@ -276,7 +314,11 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                 ? const Center(child: Text('Lista jest pusta.'))
                 : ListView(
                     children: [
-                      for (final i in rows)
+                      if (wide) ...[
+                        TableLine(columns),
+                        for (final i in rows) line(i),
+                      ],
+                      for (final i in wide ? const <ShopItem>[] : rows)
                         ListTile(
                           leading: Checkbox(
                             value: i.done,

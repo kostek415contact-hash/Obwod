@@ -14,11 +14,12 @@ class StepRail extends StatelessWidget {
     required this.onInstructions,
     required this.onPdf,
     this.onCosting,
+    required this.onStructure,
     super.key,
   });
   final Protocol p;
   final TabController controller;
-  final VoidCallback onInstructions, onPdf;
+  final VoidCallback onInstructions, onPdf, onStructure;
 
   /// Null, gdy konto nie widzi cen.
   final VoidCallback? onCosting;
@@ -93,6 +94,11 @@ class StepRail extends StatelessWidget {
                     ],
                   ),
                 ),
+                OutlinedButton(
+                  onPressed: onStructure,
+                  child: const Text('Struktura obiektu'),
+                ),
+                const SizedBox(height: 6),
                 OutlinedButton(
                   onPressed: onInstructions,
                   child: const Text('Instrukcje pomiarów'),
