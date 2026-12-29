@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'package:obwod/core/version.dart';
+import 'package:obwod/modules/settings/data/settings.dart';
 import 'package:obwod/modules/updates/data/delta.dart';
 
 class Update {
@@ -315,4 +316,25 @@ Future<Never> _installLinux(Directory bundle) async {
     mode: ProcessStartMode.detached,
   );
   exit(0);
+}
+
+/// Dziennik aktualizacji programu na tym urządzeniu, najnowsze na początku.
+List<String> appUpdates(SettingsRepo settings) => [
+  for (final l in settings.get('app.history').split('\n'))
+    if (l.isNotEmpty) l,
+];
+
+/// Dopisuje wersję przy pierwszym uruchomieniu po jej zmianie.
+void noteAppVersion(SettingsRepo settings, {DateTime? now}) {
+  if (settings.get('app.version') == appVersion) return;
+  final t = now ?? DateTime.now();
+  String two(int n) => '$n'.padLeft(2, '0');
+  final line =
+      '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}'
+      ' · aplikacja $appVersion';
+  settings.set(
+    'app.history',
+    [line, ...appUpdates(settings)].take(20).join('\n'),
+  );
+  settings.set('app.version', appVersion);
 }

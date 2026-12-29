@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:obwod/core/app.dart';
+import 'package:obwod/modules/updates/data/updater.dart';
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/core/data/secrets.dart';
 import 'package:obwod/modules/settings/data/settings.dart';
@@ -52,11 +53,13 @@ class Databases extends ChangeNotifier {
   /// Otwarte bazy zostają otwarte: trwająca synchronizacja może dokończyć.
   AppData open(String id) => _open.putIfAbsent(id, () {
     Directory(directory(id)).createSync(recursive: true);
-    return AppData(
+    final data = AppData(
       openDatabase(p.join(directory(id), 'obwod.db')),
       directory(id),
       secrets: secrets,
     )..databases = this;
+    noteAppVersion(data.settings);
+    return data;
   });
 
   AppData get current => open(activeId);

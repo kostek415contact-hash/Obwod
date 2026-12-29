@@ -5,6 +5,7 @@ import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/server/data/local_server.dart';
 import 'package:obwod/modules/server/data/server_status.dart';
 import 'package:obwod/modules/server/ui/new_server_screen.dart';
+import 'package:obwod/modules/server/ui/wipe_card.dart';
 import 'package:obwod/modules/settings/ui/auto_update_switch.dart';
 import 'package:obwod/modules/settings/ui/backup_panel.dart';
 import 'package:obwod/modules/sync/data/api.dart';
@@ -63,6 +64,15 @@ class _VersionsScreenState extends State<VersionsScreen> {
     if (question.isNotEmpty && !await confirm(context, question)) return;
     await send((api) => askServer(api, action, arg));
   }
+
+  bool newerPocketBase(ServerStatus s) =>
+      s.version.isNotEmpty && compareVersions(s.version, pocketbaseVersion) < 0;
+
+  Future<void> update(ServerStatus s) => ask(
+    'Zaktualizować serwer? Przez chwilę nikt nie zsynchronizuje.',
+    'aktualizuj',
+    newerPocketBase(s) ? pocketbaseVersion : '',
+  );
 
   Future<void> settings(ServerStatus s) async {
     var hour = s.hour, daily = s.keepDaily, weekly = s.keepWeekly;
@@ -176,6 +186,8 @@ class _VersionsScreenState extends State<VersionsScreen> {
       NetCard('Kopie na tym urządzeniu', [BackupPanel(widget.app)]),
     ];
     final s = status;
+    // bez konta czyścimy to urządzenie; pracownik nie może nic
+    if (!widget.app.sync.loggedIn) app.add(WipeCard(widget.app));
     final busy = s != null && (s.requested || s.action.isNotEmpty);
     void Function()? when(VoidCallback f) => busy ? null : f;
     final server = <Widget>[];
@@ -194,40 +206,48 @@ class _VersionsScreenState extends State<VersionsScreen> {
               'raz serwer-kopie.sh (docs/SERWER.md).',
             )
           else ...[
-            NetRow('PocketBase', s.version),
-            NetRow('Poprawki systemu', '${s.systemUpdates}'),
-            NetRow('Poprawki w nocy', s.night ? 'włączone' : 'wyłączone'),
+            NetRow(
+              'PocketBase',
+              newerPocketBase(s) ? '${s.version} · jest nowsza' : s.version,
+            ),
+            NetRow(
+              'System Debian',
+              s.systemUpdates == 0
+                  ? 'aktualny'
+                  : 'poprawki: ${s.systemUpdates}',
+            ),
             NetRow('Stan z', s.updated),
+            if (s.autoFiles case final on?)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Pliki Obwodu same, co 10 minut'),
+                value: on,
+                onChanged: (v) =>
+                    send((api) => setServerSwitch(api, 'auto_files', v)),
+              ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Poprawki systemu w nocy'),
+              value: s.night,
+              onChanged: (v) => send((api) => setServerSwitch(api, 'night', v)),
+            ),
             if (busy)
               const Text('Serwer wykonuje prośbę. Zacznie w ciągu minuty.'),
-            const SizedBox(height: 8),
-            if (s.version.isNotEmpty &&
-                compareVersions(s.version, pocketbaseVersion) < 0)
+            if (s.diskTotal == 0)
+              const Text(
+                'Żeby aktualizować z programu, uruchom w kontenerze jeszcze raz '
+                'serwer-kopie.sh (docs/SERWER.md).',
+              )
+            else ...[
               FilledButton(
-                onPressed: when(
-                  () => ask(
-                    'Zaktualizować PocketBase do $pocketbaseVersion? Serwer '
-                        'najpierw zrobi kopię. Gdy nie wstanie, wróci do '
-                        'poprzedniej wersji.',
-                    'pocketbase',
-                    pocketbaseVersion,
-                  ),
-                ),
-                child: const Text('Zaktualizuj PocketBase'),
+                onPressed: when(() => update(s)),
+                child: const Text('Zaktualizuj serwer'),
               ),
-            OutlinedButton(
-              onPressed: when(() => ask('', 'pliki')),
-              child: const Text('Pobierz pliki Obwodu teraz'),
-            ),
-            OutlinedButton(
-              onPressed: when(
-                () => ask(
-                  'Zainstalować poprawki systemu? Najpierw powstanie kopia.',
-                  'system',
-                ),
+              const Text(
+                'Najpierw robi kopię, potem pliki Obwodu, PocketBase i poprawki '
+                'systemu. Gdy PocketBase nie wstanie, wraca do poprzedniego.',
               ),
-              child: const Text('Zainstaluj poprawki systemu'),
-            ),
+            ],
             Wrap(
               children: [
                 TextButton(
@@ -240,10 +260,8 @@ class _VersionsScreenState extends State<VersionsScreen> {
           ],
         ]),
       );
-      if (s != null && s.history.isNotEmpty) {
-        server.add(
-          NetCard('Historia', [for (final h in s.history.take(10)) Text(h)]),
-        );
+      if (s != null && s.diskTotal > 0) {
+        app.add(WipeCard(widget.app, sent: load));
       }
       if (s != null && s.actions) {
         copies.add(
@@ -253,7 +271,7 @@ class _VersionsScreenState extends State<VersionsScreen> {
               '${s.hour}:30 · ${s.keepDaily} dni, ${s.keepWeekly} tyg., '
                   '${s.keepMonthly} mies.',
             ),
-            NetRow('Ostatnia', s.backup),
+            NetRow('Ostatnia', lastBackupWords(s)),
             NetRow('Druga kopia', s.second),
             NetRow('Próba przywrócenia', s.restore),
             const SizedBox(height: 8),
@@ -289,6 +307,16 @@ class _VersionsScreenState extends State<VersionsScreen> {
           ]),
         );
       }
+    }
+    // oba dzienniki zaczynają linie od daty, więc wystarczy posortować
+    final history = [
+      if (owner) ...?s?.history,
+      ...appUpdates(widget.app.settings),
+    ]..sort((a, b) => b.compareTo(a));
+    if (history.isNotEmpty) {
+      server.add(
+        NetCard('Historia', [for (final h in history.take(10)) Text(h)]),
+      );
     }
     return NetFrame(
       widget.app,

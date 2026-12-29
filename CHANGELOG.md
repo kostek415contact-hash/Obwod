@@ -1,5 +1,14 @@
 # Zmiany
 
+## 0.75.0
+
+- Jeden przycisk „Zaktualizuj serwer”: kopia, pliki Obwodu, nowsze PocketBase i poprawki systemu.
+- Wyłączniki „Pliki Obwodu same, co 10 minut” i „Poprawki systemu w nocy”.
+- Zajętość dysku i rozmiar ostatniej kopii.
+- Historia pokazuje też aktualizacje programu na tym urządzeniu.
+- „Wyczyść wszystkie dane” (Wersje i kopie): po haśle właściciela i przepisaniu słowa czyści serwer i urządzenia; konta zostają, przed czyszczeniem powstaje kopia.
+- Po aktualizacji uruchom w kontenerze jeszcze raz serwer-kopie.sh.
+
 ## 0.74.0
 
 - Ekrany synchronizacji i serwera w układzie z makiet, z zakładkami: Synchronizacja, Serwer i Proxmox, Nowy serwer, Wersje i kopie.

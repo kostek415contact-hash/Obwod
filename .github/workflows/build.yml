@@ -164,6 +164,14 @@ jobs:
           /tmp/kbin/obwod-kopia prosba
           sqlite3 $db 'select history from server_status' | grep -q 'udane'
           test "$(sqlite3 $db 'select action from server_status')" = ''
+          # czyszczenie na prawdziwym schemacie: zmiany znikają, konta zostają
+          users=$(sqlite3 $db 'select count(*) from users')
+          sqlite3 $db "update server_status set action='wyczysc'"
+          /tmp/kbin/obwod-kopia prosba
+          sqlite3 $db 'select history from server_status' | grep -q 'czyszczenie danych: udane'
+          test "$(sqlite3 $db 'select count(*) from changes')" = 0
+          test "$(sqlite3 $db 'select count(*) from users')" = "$users"
+          test "$(sqlite3 $db "select count(*) from sqlite_master where name='changes_no_delete'")" = 1
       - name: Stare krótkie hasło działa po zmianie zasad
         run: |
           cd /tmp/pb

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart';
 
 /// Skrypt serwera: z prośby w bazie wykonuje tylko czynności ze swojej listy.
 /// Zamiast sqlite3 udawany program trzyma pola w plikach.
@@ -30,12 +31,13 @@ case "$last" in
   "SELECT requested"*) cat "$ROW/requested" 2>/dev/null || true ;;
   "SELECT action_arg"*) cat "$ROW/action_arg" 2>/dev/null || true ;;
   "SELECT action "*) cat "$ROW/action" 2>/dev/null || true ;;
+  "SELECT auto_files"*) cat "$ROW/auto_files" 2>/dev/null || true ;;
   "SELECT night"*) cat "$ROW/night" 2>/dev/null || true ;;
   "SELECT hour"*) cat "$ROW/settings" 2>/dev/null || true ;;
   *"requested=0"*) rm -f "$ROW/requested" "$ROW/action" "$ROW/action_arg" ;;
   *) echo "$last" >> "$ROW/sql" ;;
 esac''',
-      'systemctl': 'exit 0',
+      'systemctl': r'echo "$*" >> "$ROW/systemctl"; exit 0',
       'apt-get': 'exit 0',
       'curl': 'exit 0',
       'journalctl': 'exit 0',
@@ -116,5 +118,66 @@ esac''',
     expect(history(), contains('PocketBase 0.1.0: NIEUDANE'));
     ask('pocketbase', r'1;reboot');
     expect(history(), isNot(contains('reboot')));
+  });
+
+  test('jeden przycisk aktualizacji i wyłącznik plików Obwodu', () {
+    final update = File(p.join(root.path, 'bin/obwod-update'))
+      ..writeAsStringSync('#!/bin/sh\ntouch "\$ROW/pobrane"\n');
+    Process.runSync('chmod', ['755', update.path]);
+    ask('aktualizuj');
+    expect(File(p.join(root.path, 'row/pobrane')).existsSync(), isTrue);
+    expect(history(), contains('aktualizacja serwera: udane'));
+    File(p.join(root.path, 'units/obwod-update.timer')).createSync();
+    set('auto_files', '0');
+    ask('');
+    expect(field('systemctl'), contains('disable --now obwod-update.timer'));
+    expect(history(), contains('pliki Obwodu same: wyłączone'));
+  });
+
+  test('czyszczenie: dane znikają, konta i kopia sprzed zostają', () {
+    // tu potrzebne jest prawdziwe sqlite3
+    File(p.join(root.path, 'stubs/sqlite3')).deleteSync();
+    if (Process.runSync('which', ['sqlite3']).exitCode != 0) return;
+    final data = p.join(root.path, 'pb/pb_data');
+    File('$data/data.db-wal').deleteSync();
+    Directory('$data/storage/abc123').createSync(recursive: true);
+    final db = sqlite3.open('$data/data.db');
+    addTearDown(db.close);
+    db.execute('PRAGMA journal_mode=WAL');
+    for (final sql in [
+      'CREATE TABLE server_status(requested INTEGER, action TEXT, action_arg TEXT)',
+      "INSERT INTO server_status VALUES(1, 'wyczysc', '')",
+      'CREATE TABLE changes(id TEXT)',
+      "INSERT INTO changes VALUES('1')",
+      'CREATE TRIGGER changes_no_delete BEFORE DELETE ON changes '
+          "BEGIN SELECT RAISE(ABORT, 'nie'); END",
+      for (final t in ['changes_state', 'records', 'photos', 'editing'])
+        'CREATE TABLE $t(id TEXT)',
+      'CREATE TABLE users(email TEXT, epoch TEXT)',
+      "INSERT INTO users VALUES('owner@test.pl', '')",
+      'CREATE TABLE _collections(id TEXT, name TEXT)',
+      "INSERT INTO _collections VALUES('abc123', 'photos')",
+    ]) {
+      db.execute(sql);
+    }
+    final r = Process.runSync('${root.path}/bin/obwod-kopia', [
+      'prosba',
+    ], environment: env);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    expect(history(), contains('czyszczenie danych: udane'));
+    expect(db.select('SELECT * FROM changes'), isEmpty);
+    expect(db.select('SELECT * FROM users').single['epoch'], startsWith('w-'));
+    expect(Directory('$data/storage/abc123').existsSync(), isFalse);
+    // blokada kasowania wraca
+    db.execute("INSERT INTO changes VALUES('2')");
+    expect(
+      () => db.execute('DELETE FROM changes'),
+      throwsA(isA<SqliteException>()),
+    );
+    expect(
+      Directory(p.join(root.path, 'kopie/glowna/przed-wyczyszczeniem'))
+          .listSync(),
+      hasLength(1),
+    );
   });
 }

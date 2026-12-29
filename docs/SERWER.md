@@ -35,7 +35,7 @@ przyszło później (urządzenia dosyłają tylko to, co same zrobiły).
 
 ## Aktualizacje i kopie z programu
 
-Zakładka **Wersje i kopie** (tylko właściciel). Po aktualizacji do 0.74.0 pobierz
+Zakładka **Wersje i kopie** (tylko właściciel). Po aktualizacji do 0.75.0 pobierz
 nowe pliki i zainstaluj skrypt kopii jeszcze raz, w kontenerze:
 
 ```sh
@@ -44,8 +44,8 @@ curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/to
 ```
 
 Program zapisuje tylko prośbę. Skrypt na serwerze sprawdza ją co minutę i zna
-kilka czynności: kopia, próba przywrócenia, restart, pliki Obwodu, nowsze
-PocketBase, poprawki systemu i przywrócenie kopii z listy. Przy przywracaniu
+kilka czynności: kopia, próba przywrócenia, restart, aktualizacja serwera
+(pliki Obwodu, nowsze PocketBase, poprawki systemu) czyszczenie danych i przywrócenie kopii z listy. Przy przywracaniu
 obecne dane są odkładane obok, nie kasowane. Cel drugiej kopii nadal ustawiasz
 poleceniem `obwod-kopia druga` w kontenerze.
 

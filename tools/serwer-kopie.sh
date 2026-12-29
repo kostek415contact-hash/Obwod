@@ -186,6 +186,35 @@ status() {
     log='$(quote "$log")', backups='$(quote "$list")', history='$(quote "$(cat "$HISTORY" 2>/dev/null || true)")',
     hour=$(keep_hour), keep_daily=$(keep DZIENNE 7), keep_weekly=$(keep TYGODNIOWE 4),
     keep_monthly=$(keep MIESIECZNE 3), night='$auto';" 2>/dev/null || true
+  # kolejne pola z nowszej tabeli, osobno: brak jednego nie zabiera reszty
+  disk=$(df -Pk "$(dirname "$db")" | awk 'NR == 2 { printf "disk_used=%.0f, disk_total=%.0f", $3 * 1024, $2 * 1024 }')
+  newest=$(ls -1 "$DEST"/glowna/dzienne/obwod-*.tar.gz 2>/dev/null | sort | tail -n 1 || true)
+  last=0
+  [ -z "$newest" ] || last=$(($(wc -c < "$newest")))
+  sql "UPDATE server_status SET $disk, backup_size=$last;" 2>/dev/null || return 0
+  [ -f "$UNITS/obwod-update.timer" ] || return 0
+  state=$(files_timer)
+  # nie nadpisujemy zmiany z programu, której jeszcze nie wykonaliśmy
+  sql "UPDATE server_status SET auto_files='$state' WHERE auto_files IN ('', '$(conf PLIKI)', '$state');" 2>/dev/null || return 0
+  [ "$(sql 'SELECT auto_files FROM server_status;' 2>/dev/null)" != "$state" ] || set_conf PLIKI "$state"
+}
+files_timer() { if systemctl is-enabled -q obwod-update.timer 2>/dev/null; then echo 1; else echo 0; fi; }
+
+# wyłącznik „pliki Obwodu same” z programu
+apply_files() {
+  [ -f "$UNITS/obwod-update.timer" ] || return 0
+  want=$(sql 'SELECT auto_files FROM server_status;' 2>/dev/null) || return 0
+  case "$want" in 0 | 1) ;; *) return 0 ;; esac
+  [ "$want" != "$(conf PLIKI)" ] || return 0
+  if [ "$want" != "$(files_timer)" ]; then
+    if [ "$want" = 1 ]; then
+      systemctl enable --now obwod-update.timer || return 0
+    else
+      systemctl disable --now obwod-update.timer || return 0
+    fi
+    history_add "pliki Obwodu same: $([ "$want" = 1 ] && echo włączone || echo wyłączone)"
+  fi
+  set_conf PLIKI "$want"
 }
 keep_hour() { v=$(conf GODZINA); if number "$v" 0 23; then echo "$v"; else echo 2; fi; }
 
@@ -272,9 +301,55 @@ update_system() {
   DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -o Dpkg::Options::=--force-confold
 }
 
+# wszystko naraz: kopia, pliki Obwodu, nowsze PocketBase (gdy podane), system
+update_all() {
+  backup_one glowna
+  backup_one testowa
+  [ ! -x "$BIN/obwod-update" ] || "$BIN/obwod-update" teraz
+  [ -z "$1" ] || [ "$1" = "$(pb_version)" ] || update_pocketbase "$1"
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -o Dpkg::Options::=--force-confold
+}
+
+# czyszczenie danych; konta, grupy, urządzenia i ustawienia zostają
+wipe_one() { # wipe_one glowna|testowa
+  data=$(data_of "$1")
+  [ -f "$data/data.db" ] || return 0
+  backup_one "$1"
+  # osobna kopia, której nie zastąpi dzisiejsza pusta i nie skasuje przycinanie
+  mkdir -p "$DEST/$1/przed-wyczyszczeniem"
+  cp "$DEST/$1/dzienne/obwod-$(date +%F).tar.gz" \
+    "$DEST/$1/przed-wyczyszczeniem/obwod-$(date +%F-%H%M%S).tar.gz"
+  name=pocketbase; [ "$1" = testowa ] && name=pocketbase-test
+  photos=$(sqlite3 "$data/data.db" "SELECT id FROM _collections WHERE name='photos';")
+  service stop "$name"
+  # wszystko w jednej transakcji: błąd nie zostawia połowy
+  if ! sqlite3 -bail "$data/data.db" ".timeout 20000" "
+    BEGIN;
+    DROP TRIGGER IF EXISTS changes_no_delete;
+    DELETE FROM changes;
+    DELETE FROM changes_state;
+    DELETE FROM records;
+    DELETE FROM photos;
+    DELETE FROM editing;
+    CREATE TRIGGER changes_no_delete BEFORE DELETE ON changes
+      BEGIN SELECT RAISE(ABORT, 'zmian nie mozna kasowac'); END;
+    UPDATE users SET epoch='w-$(date +%s)-$$';
+    COMMIT;"; then
+    service start "$name"
+    fail "nie udało się wyczyścić bazy $1"
+  fi
+  case "$photos" in '' | *[!A-Za-z0-9_]*) ;; *) rm -rf "$data/storage/$photos" ;; esac
+  service start "$name"
+}
+wipe() {
+  wipe_one glowna
+  [ "$1" != wszystko ] || wipe_one testowa
+}
+
 # kopia z listy programu: nazwa musi wyglądać dokładnie jak nasze pliki
 restore_named() {
-  printf '%s' "$1" | grep -qE '^(glowna|testowa)/(dzienne|tygodniowe|miesieczne)/obwod-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar\.gz$' &&
+  printf '%s' "$1" | grep -qE '^(glowna|testowa)/(dzienne|tygodniowe|miesieczne|przed-wyczyszczeniem)/obwod-[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]{6})?\.tar\.gz$' &&
     [ -f "$DEST/$1" ] || fail "nie ma takiej kopii"
   TAK=1 restore "$DEST/$1"
 }
@@ -287,6 +362,8 @@ do_action() { # do_action CZYNNOŚĆ argument
     pliki) "$BIN/obwod-update" teraz ;;
     pocketbase) update_pocketbase "$2" ;;
     system) update_system ;;
+    aktualizuj) update_all "$2" ;;
+    wyczysc) wipe "$2" ;;
     przywroc) restore_named "$2" ;;
     stan) apt-get update >/dev/null 2>&1 || true ;;
     *) fail "nieznana czynność" ;;
@@ -298,6 +375,7 @@ clear_action() { sql "UPDATE server_status SET requested=0, action='', action_ar
 asked() {
   live_db || return 0
   apply_settings
+  apply_files
   requested=$(sql 'SELECT requested FROM server_status;' 2>/dev/null) || return 0
   action=$(sql 'SELECT action FROM server_status;' 2>/dev/null || true)
   arg=$(sql 'SELECT action_arg FROM server_status;' 2>/dev/null || true)
@@ -305,7 +383,7 @@ asked() {
   [ -n "$action" ] || return 0
   # znacznik znika przed wykonaniem: nieudana czynność nie powtarza się co minutę
   clear_action
-  case "$action" in kopia | sprawdz | restart | pliki | pocketbase | system | przywroc | stan) ;; *) return 0 ;; esac
+  case "$action" in kopia | sprawdz | restart | pliki | pocketbase | system | przywroc | stan | aktualizuj | wyczysc) ;; *) return 0 ;; esac
   # w argumencie nie ma prawa być spacji ani nowej linii
   case "$arg" in *[!A-Za-z0-9./_-]*) arg="" ;; esac
   set +e
@@ -317,6 +395,8 @@ asked() {
     kopia) words="kopia na prośbę" ;; sprawdz) words="próba przywrócenia" ;; restart) words="restart serwera" ;;
     pliki) words="pliki serwera" ;; pocketbase) words="PocketBase $arg" ;; system) words="poprawki systemu" ;;
     przywroc) words="przywrócenie $arg" ;; stan) words="" ;;
+    aktualizuj) words="aktualizacja serwera" ;;
+    wyczysc) words="czyszczenie danych" ;;
   esac
   [ -z "$words" ] || history_add "$words: $([ "$code" = 0 ] && echo udane || echo NIEUDANE)"
   # przywrócona baza mogła mieć w sobie starą prośbę

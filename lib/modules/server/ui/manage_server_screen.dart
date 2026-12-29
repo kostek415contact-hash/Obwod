@@ -143,7 +143,12 @@ class _ManageServerScreenState extends State<ManageServerScreen> {
         NetCard('Dane', [
           NetRow('Baza danych', bytesWords(s.dataBytes)),
           NetRow('Zdjęcia i załączniki', bytesWords(s.filesBytes)),
-          NetRow('Ostatnia kopia', s.backup),
+          if (s.diskTotal > 0)
+            NetRow(
+              'Dysk',
+              '${bytesWords(s.diskUsed)} z ${bytesWords(s.diskTotal)}',
+            ),
+          NetRow('Ostatnia kopia', lastBackupWords(s)),
           NetRow('Stan z', s.updated),
         ])
       // serwer na tym komputerze ma kopie w swoim oknie

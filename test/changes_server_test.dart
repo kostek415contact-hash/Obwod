@@ -162,6 +162,11 @@ void main() {
       );
       final after = (await serverStatus(owner.sync.api))!;
       expect((after.action, after.hour, after.night), ('pocketbase', 4, true));
+      await setServerSwitch(owner.sync.api, 'auto_files', false);
+      await askServer(owner.sync.api, 'wyczysc', 'wszystko');
+      await askServer(owner.sync.api, 'aktualizuj');
+      final extra = (await serverStatus(owner.sync.api))!;
+      expect((extra.autoFiles, extra.action), (false, 'aktualizuj'));
       // spoza listy albo ze spacją serwer nie przyjmie
       await expectLater(
         askServer(owner.sync.api, 'skasuj'),

@@ -1,3 +1,4 @@
+import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/sync/data/api.dart';
 import 'package:obwod/modules/sync/data/sync_base.dart';
 
@@ -90,7 +91,13 @@ mixin SyncAuth on SyncBase {
     final epoch = record['epoch'] as String? ?? '';
     if (epoch == settings.get('sync.epoch')) return;
     settings.set('sync.epoch', epoch);
-    resend();
+    // „w-…”: właściciel wyczyścił serwer. Urządzenie, które już z nim
+    // synchronizowało, czyści się tak samo, zamiast odsyłać stare dane.
+    if (epoch.startsWith('w-') && settings.get('crdt.joined') == '1') {
+      wipeData(db, directory);
+    } else {
+      resend();
+    }
   }
 
   /// Serwer cofnął się w czasie: pobieramy wszystko od nowa i jeszcze raz

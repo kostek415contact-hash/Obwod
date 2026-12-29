@@ -44,6 +44,34 @@ const _restored = [
   'conflicts',
 ];
 
+/// Usuwa wszystkie dane z urządzenia (po czyszczeniu na serwerze albo na
+/// życzenie). Ustawienia programu i logowanie zostają, baza i zdjęcia są
+/// najpierw odkładane obok.
+void wipeData(Database db, String directory) {
+  backupDatabase(db, '$directory/przed-wyczyszczeniem.db');
+  final photos = Directory('$directory/photos');
+  if (photos.existsSync()) {
+    final aside = Directory('$directory/photos-przed-wyczyszczeniem');
+    if (aside.existsSync()) aside.deleteSync(recursive: true);
+    photos.renameSync(aside.path);
+  }
+  db.execute('BEGIN');
+  try {
+    for (final t in [..._restored, 'sync_state', 'changes', 'photo_uploads']) {
+      db.execute('DELETE FROM $t');
+    }
+    db.execute(
+      "DELETE FROM settings WHERE key LIKE 'company%' OR key IN "
+      "('mine.clients', 'proto.sets', 'proto.meters', 'sync.cursor', "
+      "'sync.cursorCid', 'crdt.joined')",
+    );
+    db.execute('COMMIT');
+  } catch (_) {
+    db.execute('ROLLBACK');
+    rethrow;
+  }
+}
+
 /// Zastępuje dane zawartością kopii. Logowanie zostaje, a stan synchronizacji
 /// jest zerowany: przy różnicach wygra serwer, a wersja z kopii trafi do
 /// odłożonych zmian, więc stara kopia niczego na serwerze nie nadpisze.
