@@ -6,8 +6,10 @@ class SurveyScreen extends StatefulWidget {
     this.survey, {
     required this.change,
     this.embedded = false,
+    this.older = const [],
     super.key,
   });
+  final Iterable<Protocol> older;
 
   /// Bez własnego paska: obok listy badań.
   final bool embedded;
@@ -308,9 +310,38 @@ class _SurveyScreenState extends State<SurveyScreen> {
     input('${s.id}.remarks', 'Uwagi', lines: 6),
   ];
 
+  Map<String, Hint> get hints =>
+      s.id == 'supply' ? supplyHints(p, widget.older) : const {};
+
+  void take(Map<String, Hint> from) => change(() {
+    for (final MapEntry(key: key, value: hint) in from.entries) {
+      put('${s.id}.$key', hint.value);
+    }
+    picked++;
+  });
+
+  /// Podpowiedzi do pól, które są jeszcze puste.
+  Map<String, Hint> get waiting => {
+    for (final e in hints.entries)
+      if (p.forms['${s.id}.${e.key}'] == null) e.key: e.value,
+  };
+
   List<Widget> form() => [
     if (s.id == 'supply') ...[
-      Text('Układ sieci z pomiarów: ${p.usedNetworks.join(', ')}'),
+      Text(
+        'Układ sieci: ${p.usedNetworks.join(', ')} (ustawiasz go w kroku '
+        '„Dane” albo przy punktach).',
+      ),
+      const SizedBox(height: 8),
+      if (waiting case final empty when empty.isNotEmpty)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.tonalIcon(
+            onPressed: () => take(empty),
+            icon: const Icon(Icons.auto_fix_high),
+            label: Text('Wpisz podpowiedzi do pustych pól: ${empty.length}'),
+          ),
+        ),
       const SizedBox(height: 12),
     ],
     // na szerszym ekranie dwie kolumny; nagłówki i długie opisy na całość
@@ -345,6 +376,20 @@ class _SurveyScreenState extends State<SurveyScreen> {
 
   /// Pole z wyborami; zaznaczony wybór drugim dotknięciem się kasuje.
   Widget block(SurveyField f) {
+    final content = fieldOf(f);
+    // pole z opisem we własnej ramce, żeby było widać, co do czego należy
+    return f.help.isEmpty
+        ? content
+        : Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              child: content,
+            ),
+          );
+  }
+
+  Widget fieldOf(SurveyField f) {
     final key = '${s.id}.${f.key}';
     // w opisach kilkuliniowych wybory się dopisują
     List<String> parts() =>
@@ -353,7 +398,13 @@ class _SurveyScreenState extends State<SurveyScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        input(key, f.label, lines: f.lines),
+        // długa nazwa nad polem, żeby się nie ucinała
+        if (f.help.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(f.label, style: Theme.of(context).textTheme.titleSmall),
+          ),
+        input(key, f.help.isEmpty ? f.label : 'Wpisz', lines: f.lines),
         if (f.picks.isNotEmpty)
           QuickPicks(f.picks, (v) {
             change(() {
@@ -370,7 +421,21 @@ class _SurveyScreenState extends State<SurveyScreen> {
               picked++;
             });
           }, selected: on),
-        const SizedBox(height: 10),
+        if (waiting[f.key] case final hint?)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.auto_fix_high, size: 18),
+              label: Text('Podpowiedź: ${hint.value} · ${hint.why}'),
+              onPressed: () => take({f.key: hint}),
+            ),
+          ),
+        if (f.help.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(f.help, style: Theme.of(context).textTheme.bodySmall),
+          ),
+        const SizedBox(height: 14),
       ],
     );
   }

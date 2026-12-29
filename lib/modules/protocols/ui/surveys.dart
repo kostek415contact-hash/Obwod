@@ -7,6 +7,7 @@ import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/quick_picks.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/data/supply_hints.dart';
 import 'package:obwod/modules/protocols/ui/step_rail.dart';
 import 'package:obwod/modules/protocols/ui/tables.dart';
 
@@ -21,9 +22,13 @@ class SurveysTab extends StatefulWidget {
     this.p, {
     required this.change,
     required this.inspection,
+    this.older = const [],
     super.key,
   });
   final bool inspection;
+
+  /// Wcześniejsze protokoły do podpowiedzi w opisach.
+  final Iterable<Protocol> older;
   final Protocol p;
   final void Function(VoidCallback) change;
 
@@ -49,7 +54,7 @@ class _SurveysTabState extends State<SurveysTab> {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => SurveyScreen(p, s, change: change),
+        builder: (_) => SurveyScreen(p, s, change: change, older: widget.older),
       ),
     );
   }
@@ -191,6 +196,7 @@ class _SurveysTabState extends State<SurveysTab> {
             p,
             shown,
             change: change,
+            older: widget.older,
             embedded: true,
             key: ValueKey(shown.id),
           ),

@@ -1,4 +1,5 @@
 import 'package:obwod/core/app.dart';
+import 'package:obwod/modules/protocols/data/sets.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 
 /// Stałe dane z ekranu „Dane do protokołów”: klucz ustawienia to „proto.<klucz>”.
@@ -48,11 +49,19 @@ String _data(AppData app, String key) {
 
 /// Puste pole w ustawieniach nie kasuje tego, co jest w protokole.
 bool differsFromData(AppData app, Protocol p) => _keys.any(
-  (k) => _data(app, k).isNotEmpty && _data(app, k) != _valueOf(p, k),
+  (k) =>
+      !isOwnChoice(app, p, k) &&
+      _data(app, k).isNotEmpty &&
+      _data(app, k) != _valueOf(p, k),
 );
 
 void applyProtocolData(AppData app, Protocol p) {
-  for (final key in _keys) {
+  // wybór innej osoby albo miernika w tym protokole zostaje
+  final kept = {
+    for (final key in _keys)
+      if (isOwnChoice(app, p, key)) key,
+  };
+  for (final key in _keys.where((k) => !kept.contains(k))) {
     final v = _data(app, key);
     if (v.isEmpty) continue;
     switch (key) {

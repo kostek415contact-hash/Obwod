@@ -73,42 +73,121 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
     ),
   );
 
-  Widget meter() => card('Przyrząd pomiarowy', [
+  /// Przycisk na szerokość napisu, nie całej karty.
+  Widget left(Widget child) =>
+      Align(alignment: Alignment.centerLeft, child: child);
+
+  /// Dwa pola obok siebie, a na wąskim ekranie jedno pod drugim.
+  Widget pair(Widget a, Widget b) => LayoutBuilder(
+    builder: (context, size) => size.maxWidth < 420
+        ? Column(children: [a, b])
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: a),
+              const SizedBox(width: 10),
+              Expanded(child: b),
+            ],
+          ),
+  );
+
+  /// Wiersz dodatkowej osoby albo miernika.
+  Widget entry(
+    String title,
+    String subtitle,
+    String remove,
+    VoidCallback delete, {
+    Widget? extra,
+  }) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(title),
+    subtitle: subtitle.isEmpty ? null : Text(subtitle),
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ?extra,
+        IconButton(
+          icon: const Icon(Icons.delete_outline),
+          tooltip: remove,
+          onPressed: delete,
+        ),
+      ],
+    ),
+  );
+
+  Widget meter() => card('Przyrządy pomiarowe', [
     setting('proto.meter', 'Producent i model'),
-    setting('proto.meterSerial', 'Numer seryjny'),
-    setting(
-      'proto.meterCalibration',
-      'Następne wzorcowanie (dd.mm.rrrr)',
-      date: true,
+    pair(
+      setting('proto.meterSerial', 'Numer seryjny'),
+      setting('proto.meterCalibration', 'Wzorcowanie do', date: true),
     ),
     scanRow('W', 'wzorcowania', 'Dodaj świadectwo wzorcowania'),
     const Divider(height: 24),
-    const Text('Inne mierniki, do wyboru w protokole'),
     for (final m in meters(widget.app))
       if (m.serial != widget.app.settings.get('proto.meterSerial'))
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text('${m.name} · nr ${m.serial}'),
-          subtitle: m.calibration.isEmpty
-              ? null
-              : Text('wzorcowanie do ${m.calibration}'),
-          trailing: IconButton(
-            icon: const Icon(Icons.delete_outline),
-            tooltip: 'Usuń miernik',
-            onPressed: () async {
-              if (await confirm(context, 'Usunąć miernik ${m.name}?')) {
-                removeMeter(widget.app, m.serial);
-                if (mounted) setState(() {});
-              }
-            },
-          ),
+        entry(
+          '${m.name} · nr ${m.serial}',
+          m.calibration.isEmpty ? '' : 'wzorcowanie do ${m.calibration}',
+          'Usuń miernik',
+          () async {
+            if (await confirm(context, 'Usunąć miernik ${m.name}?')) {
+              removeMeter(widget.app, m.serial);
+              if (mounted) setState(() {});
+            }
+          },
         ),
-    OutlinedButton.icon(
-      onPressed: addMeter,
-      icon: const Icon(Icons.add),
-      label: const Text('Dodaj miernik'),
+    left(
+      FilledButton.tonalIcon(
+        onPressed: addMeter,
+        icon: const Icon(Icons.add),
+        label: const Text('Dodaj miernik'),
+      ),
     ),
   ]);
+
+  Future<void> addPerson(String role) async {
+    final v = await askFields(
+      context,
+      role == 'inspector' ? 'Kolejny pomiarowiec' : 'Kolejny sprawdzający',
+      {'Imię i nazwisko': '', 'Numer świadectwa': '', 'Ważne do': ''},
+      validate: (v) => v[0].isEmpty
+          ? 'Wpisz imię i nazwisko.'
+          : v[2].isNotEmpty && parseDay(v[2]) == null
+          ? 'Data w formacie dd.mm.rrrr.'
+          : null,
+    );
+    if (v == null || !mounted) return;
+    savePerson(widget.app, role, (name: v[0], cert: v[1], valid: v[2]));
+    setState(() {});
+  }
+
+  Widget otherPerson(String role, Person person) {
+    final letter = roleLetters[role]!;
+    final id = personScan(role, person.name);
+    final has = files.scan(letter, id).existsSync();
+    return entry(
+      person.name,
+      [
+        if (person.cert.isNotEmpty) 'świadectwo ${person.cert}',
+        if (person.valid.isNotEmpty) 'ważne do ${person.valid}',
+      ].join(', '),
+      'Usuń osobę',
+      () async {
+        if (await confirm(context, 'Usunąć: ${person.name}?')) {
+          removePerson(widget.app, role, person.name);
+          await run(() async {
+            final scan = files.scan(letter, id);
+            if (scan.existsSync()) await scan.delete();
+          });
+        }
+      },
+      extra: IconButton(
+        icon: Icon(has ? Icons.check : Icons.attach_file),
+        tooltip: has ? 'Zmień skan świadectwa' : 'Dodaj skan świadectwa',
+        onPressed: () => pick((b) => files.setScan(letter, b, id)),
+      ),
+    );
+  }
 
   Future<void> addMeter() async {
     final v = await askFields(
@@ -208,7 +287,7 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
     final scan = files.scan(letter);
     return Row(
       children: [
-        Expanded(
+        Flexible(
           child: OutlinedButton.icon(
             onPressed: () => pick((b) => files.setScan(letter, b)),
             icon: Icon(scan.existsSync() ? Icons.check : Icons.attach_file),
@@ -232,9 +311,20 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
   /// [role] to `inspector` (E) albo `supervisor` (D).
   Widget person(String title, String role, String letter) => card(title, [
     setting('proto.$role', 'Imię i nazwisko ($letter)'),
-    setting('proto.${role}Cert', 'Numer świadectwa $letter'),
-    setting('proto.${role}Valid', 'Ważne do (dd.mm.rrrr)', date: true),
+    pair(
+      setting('proto.${role}Cert', 'Numer świadectwa $letter'),
+      setting('proto.${role}Valid', 'Ważne do', date: true),
+    ),
     scanRow(letter, letter, 'Dodaj skan świadectwa'),
+    const Divider(height: 24),
+    for (final other in otherPeople(widget.app, role)) otherPerson(role, other),
+    left(
+      FilledButton.tonalIcon(
+        onPressed: () => addPerson(role),
+        icon: const Icon(Icons.person_add_alt),
+        label: const Text('Dodaj osobę'),
+      ),
+    ),
   ]);
 
   Widget logo() => card('Logo', [
@@ -295,23 +385,35 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final people = [
+    final who = [
       person('Wykonujący pomiary (E)', 'inspector', 'E'),
       person('Sprawdzający (D)', 'supervisor', 'D'),
-      meter(),
-      norms(),
+    ];
+    final tools = [meter(), norms()];
+    final paper = [
+      logo(),
+      attachments(),
       if (Platform.isAndroid) notifications(),
       Padding(
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(8),
         child: Text(
-          'Te dane wpisują się do nowych protokołów. Mierniki i zestawy '
-          'punktów synchronizują się między urządzeniami. Pozostałe dane i '
-          'pliki zostają na tym urządzeniu.',
+          'Te dane wpisują się do nowych protokołów. Kolejne osoby, mierniki '
+          'i zestawy punktów synchronizują się między urządzeniami. Główne '
+          'dane i pliki zostają na tym urządzeniu.',
           style: TextStyle(color: Palette.of(context).muted),
         ),
       ),
     ];
-    final other = [logo(), attachments()];
+    // tyle kolumn, ile się zmieści bez rozciągania pól
+    Widget columns(List<List<Widget>> all) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (i, cards) in all.indexed) ...[
+          if (i > 0) const SizedBox(width: 12),
+          Expanded(child: Column(children: cards)),
+        ],
+      ],
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Dane do protokołów')),
       body: LayoutBuilder(
@@ -320,15 +422,16 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
           child: size.maxWidth < 760
               ? Narrow(
                   width: 560,
-                  child: Column(children: [...people, ...other]),
+                  child: Column(children: [...who, ...tools, ...paper]),
                 )
-              : Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: Column(children: people)),
-                    const SizedBox(width: 12),
-                    Expanded(child: Column(children: other)),
-                  ],
+              : Narrow(
+                  width: 1760,
+                  child: size.maxWidth < 1200
+                      ? columns([
+                          [...who, ...paper],
+                          tools,
+                        ])
+                      : columns([who, tools, paper]),
                 ),
         ),
       ),

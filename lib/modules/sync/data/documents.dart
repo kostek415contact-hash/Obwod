@@ -236,7 +236,7 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
   if (kind == 'photo') (d['job_id'] as String?,);
   if (kind == 'preset') {
     (d['name'] as String,);
-    if (!['set', 'meter'].contains(d['type'])) {
+    if (!['set', 'meter', 'person'].contains(d['type'])) {
       throw const FormatException('preset');
     }
     final value = jsonDecode(d['value'] as String) as List;

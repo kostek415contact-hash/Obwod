@@ -318,7 +318,12 @@ class _ProtocolEditorState extends State<ProtocolEditor>
             data(),
             SurveysTab(p, change: change, inspection: true),
             measurements(),
-            SurveysTab(p, change: change, inspection: false),
+            SurveysTab(
+              p,
+              change: change,
+              inspection: false,
+              older: widget.app.protocols.peek(),
+            ),
             PicturesTab(widget.app, p, change: change),
             summary(),
           ],

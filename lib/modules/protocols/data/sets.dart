@@ -111,3 +111,65 @@ void useMeter(Protocol p, Meter m) {
   p.extra['meterSerial'] = m.serial;
   p.extra['meterCalibration'] = m.calibration;
 }
+
+typedef Person = ({String name, String cert, String valid});
+
+/// Role w protokole: wykonujący pomiary (E) i sprawdzający (D).
+const roleLetters = {'inspector': 'E', 'supervisor': 'D'};
+
+/// Główna osoba z „Danych do protokołów”, a po niej pozostałe.
+List<Person> people(AppData app, String role) {
+  String s(String key) => app.settings.get('proto.$role$key');
+  return [
+    if (s('').isNotEmpty) (name: s(''), cert: s('Cert'), valid: s('Valid')),
+    ...otherPeople(app, role),
+  ];
+}
+
+List<Person> otherPeople(AppData app, String role) => [
+  for (final (_, value) in _list(app.db, 'person'))
+    if (value
+        case [
+          final String of,
+          final String name,
+          final String cert,
+          final String valid,
+        ]
+        when of == role)
+      (name: name, cert: cert, valid: valid),
+];
+
+void savePerson(AppData app, String role, Person person) => _put(
+  app.db,
+  'person',
+  '$role:${person.name}',
+  [role, person.name, person.cert, person.valid],
+);
+
+void removePerson(AppData app, String role, String name) =>
+    _remove(app.db, 'person', '$role:$name');
+
+/// Nazwa skanu dodatkowej osoby; główna osoba ma skan bez dopisku.
+String personScan(String role, String name) =>
+    presetId('person', '$role:$name').substring(0, 8);
+
+void usePerson(Protocol p, String role, Person person) {
+  role == 'inspector' ? p.inspector = person.name : p.supervisor = person.name;
+  p.extra['${role}Cert'] = person.cert;
+  p.extra['${role}Valid'] = person.valid;
+}
+
+/// Czy w protokole wybrano inną osobę niż główna albo inny miernik.
+bool isOwnChoice(AppData app, Protocol p, String key) {
+  for (final role in roleLetters.keys) {
+    if (key.startsWith(role)) {
+      final name = role == 'inspector' ? p.inspector : p.supervisor;
+      return name != app.settings.get('proto.$role') &&
+          otherPeople(app, role).any((o) => o.name == name);
+    }
+  }
+  if (!key.startsWith('meter')) return false;
+  final serial = p.text('meterSerial');
+  return serial != app.settings.get('proto.meterSerial') &&
+      meters(app).any((m) => m.serial == serial);
+}

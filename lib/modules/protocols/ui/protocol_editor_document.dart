@@ -84,7 +84,22 @@ extension _Document on _ProtocolEditorState {
           for (final k in documentSettings) k: widget.app.settings.get(k),
         },
         logo: await files.logoBytes(),
-        attachments: [...await files.read(), ...await ownAttachments()],
+        attachments: [
+          // skany tylko tych osób i miernika, które są w protokole
+          ...await files.read(
+            persons: {
+              for (final MapEntry(key: role, value: letter)
+                  in roleLetters.entries)
+                if (isOwnChoice(widget.app, p, role))
+                  letter: personScan(
+                    role,
+                    role == 'inspector' ? p.inspector : p.supervisor,
+                  ),
+            },
+            meterScan: !isOwnChoice(widget.app, p, 'meter'),
+          ),
+          ...await ownAttachments(),
+        ],
         pictures: await pictures(),
         regular: await rootBundle.load('assets/fonts/DejaVuSans.ttf'),
         bold: await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'),

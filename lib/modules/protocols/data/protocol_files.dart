@@ -13,14 +13,23 @@ class ProtocolFiles {
   File get logo => File(p.join(directory, 'logo'));
 
   /// Skan świadectwa: kwalifikacji E albo D, wzorcowania miernika W.
-  File scan(String letter) =>
-      File(p.join(directory, 'swiadectwo-${letter.toLowerCase()}'));
+  /// [person] to dopisek skanu dodatkowej osoby.
+  File scan(String letter, [String person = '']) => File(
+    p.join(
+      directory,
+      'swiadectwo-${letter.toLowerCase()}${person.isEmpty ? '' : '-$person'}',
+    ),
+  );
 
-  Future<void> setScan(String letter, List<int> bytes) async {
+  Future<void> setScan(
+    String letter,
+    List<int> bytes, [
+    String person = '',
+  ]) async {
     if (!isImage(bytes)) {
       throw const FormatException('Wybierz zdjęcie JPG lub PNG.');
     }
-    await scan(letter).writeAsBytes(bytes);
+    await scan(letter, person).writeAsBytes(bytes);
   }
 
   static bool isImage(List<int> b) =>
@@ -52,11 +61,17 @@ class ProtocolFiles {
   Future<Uint8List?> logoBytes() async =>
       logo.existsSync() ? logo.readAsBytes() : null;
 
-  Future<List<(String, Uint8List)>> read() async => [
+  /// [persons] to dopiski skanów osób z tego protokołu, po literze; bez
+  /// [meterScan] świadectwo wzorcowania dotyczy innego miernika.
+  Future<List<(String, Uint8List)>> read({
+    Map<String, String> persons = const {},
+    bool meterScan = true,
+  }) async => [
     for (final letter in ['E', 'D'])
-      if (scan(letter).existsSync())
-        ('Świadectwo kwalifikacji $letter', await scan(letter).readAsBytes()),
-    if (scan('W').existsSync())
+      if (scan(letter, persons[letter] ?? '') case final file
+          when file.existsSync())
+        ('Świadectwo kwalifikacji $letter', await file.readAsBytes()),
+    if (meterScan && scan('W').existsSync())
       ('Świadectwo wzorcowania', await scan('W').readAsBytes()),
     for (final f in list())
       (p.basenameWithoutExtension(f.path), await f.readAsBytes()),

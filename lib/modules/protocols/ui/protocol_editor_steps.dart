@@ -128,6 +128,29 @@ extension _Steps on _ProtocolEditorState {
         onTap: protocolData,
       ),
     ),
+    for (final (role, label) in const [
+      ('inspector', 'Pomiary wykonał'),
+      ('supervisor', 'Sprawdził'),
+    ])
+      if (people(widget.app, role) case final list when list.length > 1) ...[
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(label),
+            for (final person in list)
+              ChoiceChip(
+                label: Text(person.name),
+                selected:
+                    (role == 'inspector' ? p.inspector : p.supervisor) ==
+                    person.name,
+                onSelected: (_) => change(() => usePerson(p, role, person)),
+              ),
+          ],
+        ),
+      ],
     if (meters(widget.app).length > 1) ...[
       const SizedBox(height: 6),
       Wrap(

@@ -37,6 +37,7 @@ class SurveyField {
     this.picks = const [],
     this.head = '',
     this.lines = 1,
+    this.help = '',
   });
   final String key, label;
   final List<String> picks;
@@ -44,6 +45,9 @@ class SurveyField {
   /// Nagłówek przed polem.
   final String head;
   final int lines;
+
+  /// Co wpisać i skąd to wziąć; widać pod polem.
+  final String help;
 }
 
 /// Oceny: zgodne, niezgodne, nie dotyczy.
@@ -167,11 +171,13 @@ const surveys = <Survey>[
       SurveyField(
         'uziom',
         'Uziemienie',
+        help: 'Skąd instalacja ma uziemienie. Dostawca energii: przewód PEN lub PE przychodzi z sieci (układy TN). Uziom odbiorcy: własny uziom obiektu (TT, IT). Dostawca i odbiorca: z sieci, a do tego własny uziom połączony z szyną PE.',
         picks: ['dostawca energii', 'uziom odbiorcy', 'dostawca i odbiorca'],
       ),
       SurveyField(
         'zyly',
         'Przewody czynne',
+        help: 'Jakie przewody zasilają obiekt, bez PE. 1-faz.: L i N. 3-faz. 4-przew.: L1, L2, L3 i N. 3-przew.: same fazy, bez N. DC: prąd stały.',
         picks: [
           'AC 1-faz. 2-przew. (LN)',
           'AC 3-faz. 4-przew. (LLLN)',
@@ -179,21 +185,51 @@ const surveys = <Survey>[
           'DC',
         ],
       ),
-      SurveyField('u', 'Napięcie U/U0 [V]', picks: ['230', '400/230']),
-      SurveyField('f', 'Częstotliwość [Hz]', picks: ['50']),
-      SurveyField('icc', 'Największy spodziewany prąd zwarciowy Icc [kA]'),
-      SurveyField('ze', 'Impedancja pętli przed instalacją Ze [Ω]'),
+      SurveyField(
+        'u',
+        'Napięcie U/U0 [V]',
+        help: 'Napięcie znamionowe sieci, nie odczyt z miernika. 230 V przy jednej fazie, 400/230 V przy trzech (między fazami / faza do N).',
+        picks: ['230', '400/230'],
+      ),
+      SurveyField(
+        'f',
+        'Częstotliwość [Hz]',
+        help: 'Częstotliwość sieci. W Polsce 50 Hz.',
+        picks: ['50'],
+      ),
+      SurveyField(
+        'icc',
+        'Największy spodziewany prąd zwarciowy Icc [kA]',
+        help: 'Największy prąd zwarciowy na początku instalacji: Ik z miernika przy pomiarze pętli w rozdzielnicy głównej. Porównuje się go ze zdolnością zwarciową aparatów, np. 6 kA. Przy 3 fazach sprawdź też pętlę między fazami.',
+      ),
+      SurveyField(
+        'ze',
+        'Impedancja pętli przed instalacją Ze [Ω]',
+        help: 'Impedancja pętli L–PE na samym początku instalacji, na zasilaniu rozdzielnicy głównej. Pokazuje, ile wnosi sama sieć. Wpisz tylko zmierzoną.',
+      ),
       SurveyField(
         'typ',
         'Zabezpieczenie przedlicznikowe: typ',
+        help: 'Zabezpieczenie przy liczniku, przed instalacją: wkładka topikowa (gG) albo wyłącznik nadprądowy (B lub C). Odczytaj z aparatu; gdy jest zaplombowany i nie widać, sprawdź umowę lub warunki przyłączenia.',
         head: 'Zasilanie przychodzące',
         picks: ['wkładka gG', 'wyłącznik B', 'wyłącznik C'],
       ),
-      SurveyField('in', 'Prąd znamionowy [A]', picks: ['16', '20', '25', '32']),
-      SurveyField('rcd', 'Czułość RCD [mA]', picks: ['brak', '30', '300']),
+      SurveyField(
+        'in',
+        'Prąd znamionowy [A]',
+        help: 'Liczba z tego zabezpieczenia, np. C25 to 25 A.',
+        picks: ['16', '20', '25', '32'],
+      ),
+      SurveyField(
+        'rcd',
+        'Czułość RCD [mA]',
+        help: 'Wyłącznik różnicowoprądowy na wejściu całej instalacji, jeśli jest: jego prąd IΔn, np. 300 mA. „brak”, gdy RCD są tylko na obwodach.',
+        picks: ['brak', '30', '300'],
+      ),
       SurveyField(
         'drugie',
         'Alternatywne źródło zasilania',
+        help: 'Inne źródło, które może zasilać instalację. „brak”, gdy nie ma żadnego.',
         picks: ['brak', 'fotowoltaika', 'agregat', 'magazyn energii'],
       ),
     ],

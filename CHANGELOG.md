@@ -1,5 +1,15 @@
 # Zmiany
 
+## 0.60.0
+
+- Charakterystyka zasilania i układ uziemienia: opis pod każdym polem (co to
+  jest i skąd wziąć wartość) oraz podpowiedzi do wpisania jednym przyciskiem.
+  Ze i Icc nie są podpowiadane — tylko z pomiaru.
+- Kilku pomiarowców i sprawdzających: „Dodaj osobę” w „Danych do protokołów”,
+  wybór w protokole. Dodatkowe osoby i mierniki synchronizują się.
+- Do PDF dołączają się skany tylko tych osób i miernika, które są w protokole.
+- „Dane do protokołów” na komputerze w trzech równych kolumnach.
+
 ## 0.59.0
 
 - Seria punktów: podpowiedzi modeli zmieniają się razem z wybranym
