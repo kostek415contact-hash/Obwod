@@ -5,14 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:obwod/core/app.dart';
-import 'package:obwod/modules/protocols/data/notify.dart';
+import 'package:obwod/modules/protocols/ui/entry_sheet.dart';
 import 'package:obwod/core/ui/theme.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/protocols/data/sets.dart';
 import 'package:obwod/modules/protocols/data/protocol_files.dart';
 import 'package:obwod/modules/protocols/data/defaults.dart';
-import 'package:obwod/modules/protocols/data/reminders.dart';
+import 'package:obwod/modules/protocols/data/notify.dart';
 
 const _images = XTypeGroup(
   label: 'Zdjęcia',
@@ -77,141 +77,323 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
   Widget left(Widget child) =>
       Align(alignment: Alignment.centerLeft, child: child);
 
-  /// Dwa pola obok siebie, a na wąskim ekranie jedno pod drugim.
-  Widget pair(Widget a, Widget b) => LayoutBuilder(
-    builder: (context, size) => size.maxWidth < 420
-        ? Column(children: [a, b])
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: a),
-              const SizedBox(width: 10),
-              Expanded(child: b),
-            ],
-          ),
-  );
-
-  /// Wiersz dodatkowej osoby albo miernika.
-  Widget entry(
-    String title,
-    String subtitle,
-    String remove,
-    VoidCallback delete, {
-    Widget? extra,
+  /// Jeden wygląd wiersza dla każdej osoby i każdego miernika.
+  Widget entry({
+    required String title,
+    required List<String> details,
+    required bool scanned,
+    required bool main,
+    required VoidCallback edit,
+    required VoidCallback makeMain,
+    required VoidCallback delete,
   }) => ListTile(
     contentPadding: EdgeInsets.zero,
     title: Text(title),
-    subtitle: subtitle.isEmpty ? null : Text(subtitle),
+    subtitle: Text(
+      [...details, scanned ? 'skan dołączony' : 'bez skanu'].join(', '),
+    ),
+    onTap: edit,
     trailing: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ?extra,
+        IconButton(
+          icon: Icon(main ? Icons.star : Icons.star_border),
+          tooltip: main
+              ? 'Wpisywane do nowych protokołów'
+              : 'Ustaw jako domyślne',
+          onPressed: main ? () {} : makeMain,
+        ),
+        IconButton(
+          icon: const Icon(Icons.edit_outlined),
+          tooltip: 'Edytuj',
+          onPressed: edit,
+        ),
         IconButton(
           icon: const Icon(Icons.delete_outline),
-          tooltip: remove,
+          tooltip: 'Usuń',
           onPressed: delete,
         ),
       ],
     ),
   );
 
-  Widget meter() => card('Przyrządy pomiarowe', [
-    setting('proto.meter', 'Producent i model'),
-    pair(
-      setting('proto.meterSerial', 'Numer seryjny'),
-      setting('proto.meterCalibration', 'Wzorcowanie do', date: true),
-    ),
-    scanRow('W', 'wzorcowania', 'Dodaj świadectwo wzorcowania'),
-    const Divider(height: 24),
-    for (final m in meters(widget.app))
-      if (m.serial != widget.app.settings.get('proto.meterSerial'))
-        entry(
-          '${m.name} · nr ${m.serial}',
-          m.calibration.isEmpty ? '' : 'wzorcowanie do ${m.calibration}',
-          'Usuń miernik',
-          () async {
-            if (await confirm(context, 'Usunąć miernik ${m.name}?')) {
-              removeMeter(widget.app, m.serial);
-              if (mounted) setState(() {});
-            }
-          },
-        ),
+  String value(String key) => widget.app.settings.get('proto.$key');
+  void store(String key, String value) =>
+      widget.app.settings.set('proto.$key', value);
+
+  Future<void> writeScan(String letter, String id, Entry e) async {
+    if (e.scan case final bytes?) {
+      await files.setScan(letter, bytes, id);
+    } else if (e.removeScan) {
+      final file = files.scan(letter, id);
+      if (file.existsSync()) await file.delete();
+    }
+  }
+
+  // Domyślna osoba siedzi w ustawieniach, pozostałe w synchronizowanej tabeli.
+
+  Person? mainPerson(String role) => value(role).isEmpty
+      ? null
+      : (
+          name: value(role),
+          cert: value('${role}Cert'),
+          valid: value('${role}Valid'),
+        );
+
+  void setMain(String role, Person? person) {
+    store(role, person?.name ?? '');
+    store('${role}Cert', person?.cert ?? '');
+    store('${role}Valid', person?.valid ?? '');
+  }
+
+  List<Person> spare(String role) => [
+    for (final o in otherPeople(widget.app, role))
+      if (o.name != value(role)) o,
+  ];
+
+  /// [old] to edytowana osoba albo null przy dodawaniu.
+  Future<void> editPerson(String role, Person? old) async {
+    final letter = roleLetters[role]!;
+    final main = old == null
+        ? mainPerson(role) == null
+        : old.name == value(role);
+    final oldId = main || old == null ? '' : personScan(role, old.name);
+    final taken = {
+      for (final o in people(widget.app, role))
+        if (o.name != old?.name) o.name,
+    };
+    final e = await editEntry(
+      context,
+      title: role == 'inspector'
+          ? (old == null ? 'Nowy pomiarowiec' : 'Pomiarowiec')
+          : (old == null ? 'Nowy sprawdzający' : 'Sprawdzający'),
+      labels: [
+        'Imię i nazwisko ($letter)',
+        'Numer świadectwa $letter',
+        'Ważne do',
+      ],
+      values: [old?.name ?? '', old?.cert ?? '', old?.valid ?? ''],
+      scanName: 'świadectwo',
+      hasScan: old != null && files.scan(letter, oldId).existsSync(),
+      validate: (v) => v[0].isEmpty
+          ? 'Wpisz imię i nazwisko.'
+          : taken.contains(v[0])
+          ? 'Ta osoba jest już na liście.'
+          : null,
+    );
+    if (e == null || !mounted) return;
+    final person = (name: e.values[0], cert: e.values[1], valid: e.values[2]);
+    final id = main ? '' : personScan(role, person.name);
+    await run(() async {
+      if (main) {
+        setMain(role, person);
+      } else {
+        if (old != null && old.name != person.name) {
+          removePerson(widget.app, role, old.name);
+          await files.moveScan(letter, oldId, id);
+        }
+        savePerson(widget.app, role, person);
+      }
+      await writeScan(letter, id, e);
+    });
+  }
+
+  Future<void> promotePerson(String role, Person next) => run(() async {
+    final letter = roleLetters[role]!;
+    final previous = mainPerson(role);
+    final id = personScan(role, next.name);
+    removePerson(widget.app, role, next.name);
+    setMain(role, next);
+    if (previous == null) {
+      await files.moveScan(letter, id, '');
+    } else {
+      savePerson(widget.app, role, previous);
+      await files.swapScans(letter, '', id);
+      await files.moveScan(letter, id, personScan(role, previous.name));
+    }
+  });
+
+  Future<void> deletePerson(String role, Person person) async {
+    if (!await confirm(context, 'Usunąć: ${person.name}?') || !mounted) return;
+    final letter = roleLetters[role]!;
+    final main = person.name == value(role);
+    final next = main ? spare(role).firstOrNull : null;
+    await run(() async {
+      final id = main ? '' : personScan(role, person.name);
+      final file = files.scan(letter, id);
+      if (file.existsSync()) await file.delete();
+      if (!main) {
+        removePerson(widget.app, role, person.name);
+      } else {
+        // domyślną zostaje następna osoba z listy
+        if (next != null) {
+          removePerson(widget.app, role, next.name);
+          await files.moveScan(letter, personScan(role, next.name), '');
+        }
+        setMain(role, next);
+      }
+    });
+  }
+
+  Widget personEntry(String role, Person person) {
+    final main = person.name == value(role);
+    final letter = roleLetters[role]!;
+    return entry(
+      title: person.name,
+      details: [
+        if (person.cert.isNotEmpty) 'świadectwo ${person.cert}',
+        if (person.valid.isNotEmpty) 'ważne do ${person.valid}',
+      ],
+      scanned: files
+          .scan(letter, main ? '' : personScan(role, person.name))
+          .existsSync(),
+      main: main,
+      edit: () => editPerson(role, person),
+      makeMain: () => promotePerson(role, person),
+      delete: () => deletePerson(role, person),
+    );
+  }
+
+  /// [role] to `inspector` (E) albo `supervisor` (D).
+  Widget person(String title, String role) => card(title, [
+    for (final other in [?mainPerson(role), ...spare(role)])
+      personEntry(role, other),
     left(
       FilledButton.tonalIcon(
-        onPressed: addMeter,
+        onPressed: () => editPerson(role, null),
+        icon: const Icon(Icons.person_add_alt),
+        label: const Text('Dodaj osobę'),
+      ),
+    ),
+  ]);
+
+  Meter? mainMeter() => value('meter').isEmpty && value('meterSerial').isEmpty
+      ? null
+      : (
+          name: value('meter'),
+          serial: value('meterSerial'),
+          calibration: value('meterCalibration'),
+        );
+
+  void setMainMeter(Meter? m) {
+    store('meter', m?.name ?? '');
+    store('meterSerial', m?.serial ?? '');
+    store('meterCalibration', m?.calibration ?? '');
+  }
+
+  List<Meter> spareMeters() => [
+    for (final m in meters(widget.app))
+      if (m.serial != value('meterSerial')) m,
+  ];
+
+  bool isMainMeter(Meter m) =>
+      m.serial == value('meterSerial') && m.name == value('meter');
+
+  Future<void> editMeter(Meter? old) async {
+    final main = old == null ? mainMeter() == null : isMainMeter(old);
+    final oldId = main || old == null ? '' : meterScanId(old.serial);
+    final taken = {
+      for (final m in meters(widget.app))
+        if (m.serial != old?.serial) m.serial,
+    };
+    final e = await editEntry(
+      context,
+      title: old == null ? 'Nowy miernik' : 'Miernik',
+      labels: ['Producent i model', 'Numer seryjny', 'Wzorcowanie do'],
+      values: [old?.name ?? '', old?.serial ?? '', old?.calibration ?? ''],
+      scanName: 'świadectwo wzorcowania',
+      hasScan: old != null && files.scan('W', oldId).existsSync(),
+      // dodatkowe mierniki rozróżnia numer seryjny
+      validate: (v) => v[0].isEmpty
+          ? 'Wpisz producenta i model.'
+          : !main && v[1].isEmpty
+          ? 'Wpisz numer seryjny.'
+          : v[1].isNotEmpty && taken.contains(v[1])
+          ? 'Miernik o tym numerze jest już na liście.'
+          : null,
+    );
+    if (e == null || !mounted) return;
+    final m = (
+      name: e.values[0],
+      serial: e.values[1],
+      calibration: e.values[2],
+    );
+    final id = main ? '' : meterScanId(m.serial);
+    await run(() async {
+      if (main) {
+        setMainMeter(m);
+      } else {
+        if (old != null && old.serial != m.serial) {
+          removeMeter(widget.app, old.serial);
+          await files.moveScan('W', oldId, id);
+        }
+        saveMeter(widget.app, m);
+      }
+      await writeScan('W', id, e);
+    });
+  }
+
+  Future<void> promoteMeter(Meter next) => run(() async {
+    final previous = mainMeter();
+    final id = meterScanId(next.serial);
+    removeMeter(widget.app, next.serial);
+    setMainMeter(next);
+    if (previous == null || previous.serial.isEmpty) {
+      // miernika bez numeru nie da się trzymać jako dodatkowego
+      await files.moveScan('W', id, '');
+    } else {
+      saveMeter(widget.app, previous);
+      await files.swapScans('W', '', id);
+      await files.moveScan('W', id, meterScanId(previous.serial));
+    }
+  });
+
+  Future<void> deleteMeter(Meter m) async {
+    if (!await confirm(context, 'Usunąć miernik ${m.name}?') || !mounted)
+      return;
+    final main = isMainMeter(m);
+    final next = main ? spareMeters().firstOrNull : null;
+    await run(() async {
+      final file = files.scan('W', main ? '' : meterScanId(m.serial));
+      if (file.existsSync()) await file.delete();
+      if (!main) {
+        removeMeter(widget.app, m.serial);
+      } else {
+        if (next != null) {
+          removeMeter(widget.app, next.serial);
+          await files.moveScan('W', meterScanId(next.serial), '');
+        }
+        setMainMeter(next);
+      }
+    });
+  }
+
+  Widget meterEntry(Meter m) {
+    final main = isMainMeter(m);
+    return entry(
+      title: m.name,
+      details: [
+        if (m.serial.isNotEmpty) 'nr ${m.serial}',
+        if (m.calibration.isNotEmpty) 'wzorcowanie do ${m.calibration}',
+      ],
+      scanned: files.scan('W', main ? '' : meterScanId(m.serial)).existsSync(),
+      main: main,
+      edit: () => editMeter(m),
+      makeMain: () => promoteMeter(m),
+      delete: () => deleteMeter(m),
+    );
+  }
+
+  Widget meter() => card('Przyrządy pomiarowe', [
+    for (final m in [?mainMeter(), ...spareMeters()]) meterEntry(m),
+    left(
+      FilledButton.tonalIcon(
+        onPressed: () => editMeter(null),
         icon: const Icon(Icons.add),
         label: const Text('Dodaj miernik'),
       ),
     ),
   ]);
-
-  Future<void> addPerson(String role) async {
-    final v = await askFields(
-      context,
-      role == 'inspector' ? 'Kolejny pomiarowiec' : 'Kolejny sprawdzający',
-      {'Imię i nazwisko': '', 'Numer świadectwa': '', 'Ważne do': ''},
-      validate: (v) => v[0].isEmpty
-          ? 'Wpisz imię i nazwisko.'
-          : v[2].isNotEmpty && parseDay(v[2]) == null
-          ? 'Data w formacie dd.mm.rrrr.'
-          : null,
-    );
-    if (v == null || !mounted) return;
-    savePerson(widget.app, role, (name: v[0], cert: v[1], valid: v[2]));
-    setState(() {});
-  }
-
-  Widget otherPerson(String role, Person person) {
-    final letter = roleLetters[role]!;
-    final id = personScan(role, person.name);
-    final has = files.scan(letter, id).existsSync();
-    return entry(
-      person.name,
-      [
-        if (person.cert.isNotEmpty) 'świadectwo ${person.cert}',
-        if (person.valid.isNotEmpty) 'ważne do ${person.valid}',
-      ].join(', '),
-      'Usuń osobę',
-      () async {
-        if (await confirm(context, 'Usunąć: ${person.name}?')) {
-          removePerson(widget.app, role, person.name);
-          await run(() async {
-            final scan = files.scan(letter, id);
-            if (scan.existsSync()) await scan.delete();
-          });
-        }
-      },
-      extra: IconButton(
-        icon: Icon(has ? Icons.check : Icons.attach_file),
-        tooltip: has ? 'Zmień skan świadectwa' : 'Dodaj skan świadectwa',
-        onPressed: () => pick((b) => files.setScan(letter, b, id)),
-      ),
-    );
-  }
-
-  Future<void> addMeter() async {
-    final v = await askFields(
-      context,
-      'Inny miernik',
-      {
-        'Producent i model': '',
-        'Numer seryjny': '',
-        'Następne wzorcowanie (dd.mm.rrrr)': '',
-      },
-      validate: (v) => v[0].trim().isEmpty || v[1].trim().isEmpty
-          ? 'Wpisz model i numer seryjny.'
-          : v[2].trim().isNotEmpty && parseDay(v[2].trim()) == null
-          ? 'Data w formacie dd.mm.rrrr.'
-          : null,
-    );
-    if (v == null || !mounted) return;
-    saveMeter(widget.app, (
-      name: v[0].trim(),
-      serial: v[1].trim(),
-      calibration: v[2].trim(),
-    ));
-    setState(() {});
-  }
 
   Widget notifications() => card('Przypomnienia o przeglądach', [
     SwitchListTile(
@@ -234,96 +416,6 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
       maxLines: 14,
       decoration: const InputDecoration(labelText: 'Po jednej w wierszu'),
       onChanged: (v) => widget.app.settings.set('proto.norms', v.trim()),
-    ),
-  ]);
-
-  /// Odświeża pole po wybraniu daty z kalendarza.
-  int picked = 0;
-
-  Widget setting(String key, String label, {bool date = false}) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: TextFormField(
-      key: ValueKey('$key#$picked'),
-      initialValue: widget.app.settings.get(key),
-      textCapitalization: key.endsWith('Cert')
-          ? TextCapitalization.characters
-          : TextCapitalization.words,
-      keyboardType: date ? TextInputType.datetime : null,
-      autocorrect: false,
-      decoration: InputDecoration(
-        labelText: label,
-        suffixIcon: date
-            ? IconButton(
-                icon: const Icon(Icons.calendar_month),
-                tooltip: 'Wybierz datę',
-                onPressed: () => pickDate(key),
-              )
-            : null,
-      ),
-      onChanged: (v) => widget.app.settings.set(key, v.trim()),
-    ),
-  );
-
-  Future<void> pickDate(String key) async {
-    final now = DateTime.now();
-    final first = DateTime(now.year - 10);
-    final last = DateTime(now.year + 15, 12, 31);
-    final set = parseDay(widget.app.settings.get(key));
-    final d = await showDatePicker(
-      context: context,
-      initialDate: set == null || set.isBefore(first) || set.isAfter(last)
-          ? now
-          : set,
-      firstDate: first,
-      lastDate: last,
-    );
-    if (d == null || !mounted) return;
-    String two(int v) => v.toString().padLeft(2, '0');
-    widget.app.settings.set(key, '${two(d.day)}.${two(d.month)}.${d.year}');
-    setState(() => picked++);
-  }
-
-  Widget scanRow(String letter, String of, String add) {
-    final scan = files.scan(letter);
-    return Row(
-      children: [
-        Flexible(
-          child: OutlinedButton.icon(
-            onPressed: () => pick((b) => files.setScan(letter, b)),
-            icon: Icon(scan.existsSync() ? Icons.check : Icons.attach_file),
-            label: Text(scan.existsSync() ? 'Zmień skan' : add),
-          ),
-        ),
-        if (scan.existsSync())
-          IconButton(
-            icon: const Icon(Icons.delete_outline),
-            tooltip: 'Usuń skan $letter',
-            onPressed: () async {
-              if (await confirm(context, 'Usunąć skan świadectwa $of?')) {
-                await run(() => scan.delete());
-              }
-            },
-          ),
-      ],
-    );
-  }
-
-  /// [role] to `inspector` (E) albo `supervisor` (D).
-  Widget person(String title, String role, String letter) => card(title, [
-    setting('proto.$role', 'Imię i nazwisko ($letter)'),
-    pair(
-      setting('proto.${role}Cert', 'Numer świadectwa $letter'),
-      setting('proto.${role}Valid', 'Ważne do', date: true),
-    ),
-    scanRow(letter, letter, 'Dodaj skan świadectwa'),
-    const Divider(height: 24),
-    for (final other in otherPeople(widget.app, role)) otherPerson(role, other),
-    left(
-      FilledButton.tonalIcon(
-        onPressed: () => addPerson(role),
-        icon: const Icon(Icons.person_add_alt),
-        label: const Text('Dodaj osobę'),
-      ),
     ),
   ]);
 
@@ -356,7 +448,7 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
   ]);
 
   Widget attachments() => card('Załączniki', [
-    const Text('Dołączane na końcu protokołu.'),
+    const Text('Zdjęcia i PDF, dołączane na końcu protokołu.'),
     for (final f in files.list())
       ListTile(
         contentPadding: EdgeInsets.zero,
@@ -374,7 +466,7 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
     const SizedBox(height: 8),
     OutlinedButton.icon(
       onPressed: () => run(() async {
-        for (final f in await openFiles(acceptedTypeGroups: [_images])) {
+        for (final f in await openFiles(acceptedTypeGroups: [scanFiles])) {
           await files.add(f.name, await f.readAsBytes());
         }
       }),
@@ -386,8 +478,8 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
   @override
   Widget build(BuildContext context) {
     final who = [
-      person('Wykonujący pomiary (E)', 'inspector', 'E'),
-      person('Sprawdzający (D)', 'supervisor', 'D'),
+      person('Wykonujący pomiary (E)', 'inspector'),
+      person('Sprawdzający (D)', 'supervisor'),
     ];
     final tools = [meter(), norms()];
     final paper = [

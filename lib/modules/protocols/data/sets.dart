@@ -106,6 +106,9 @@ void saveMeter(AppData app, Meter m) =>
 void removeMeter(AppData app, String serial) =>
     _remove(app.db, 'meter', serial);
 
+/// Nazwa skanu dodatkowego miernika; domyślny ma skan bez dopisku.
+String meterScanId(String serial) => presetId('meter', serial).substring(0, 8);
+
 void useMeter(Protocol p, Meter m) {
   p.meter = m.name;
   p.extra['meterSerial'] = m.serial;

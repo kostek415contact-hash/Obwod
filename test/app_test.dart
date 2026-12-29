@@ -1052,17 +1052,21 @@ void main() {
       await t.tap(find.text('Dane do protokołów'));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
-      await t.enterText(
-        find.widgetWithText(TextFormField, 'Imię i nazwisko (E)'),
-        'Jan Testowy',
-      );
-      await t.ensureVisible(
-        find.widgetWithText(TextFormField, 'Imię i nazwisko (D)'),
-      );
-      await t.enterText(
-        find.widgetWithText(TextFormField, 'Imię i nazwisko (D)'),
-        'Anna Przykład',
-      );
+      for (final (i, letter, name) in const [
+        (0, 'E', 'Jan Testowy'),
+        (1, 'D', 'Anna Przykład'),
+      ]) {
+        final add = find.text('Dodaj osobę').at(i);
+        await t.ensureVisible(add);
+        await t.tap(add);
+        await t.pumpAndSettle();
+        await t.enterText(
+          find.widgetWithText(TextField, 'Imię i nazwisko ($letter)'),
+          name,
+        );
+        await t.tap(find.text('Zapisz'));
+        await t.pumpAndSettle();
+      }
       final protocol = blankProtocol(all.current);
       expect(protocol.inspector, 'Jan Testowy');
       expect(protocol.supervisor, 'Anna Przykład');

@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/protocols/data/defaults.dart';
+import 'package:obwod/modules/protocols/data/protocol_files.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/data/sets.dart';
 import 'package:obwod/modules/protocols/ui/files_section.dart';
@@ -54,4 +57,43 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('gwiazdka zmienia osobę domyślną razem ze skanem', (t) async {
+    t.view.physicalSize = const Size(1200, 1000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final dir = Directory.systemTemp.createTempSync('obwod');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final app = AppData(openDatabase(null), dir.path);
+    app.settings.set('proto.inspector', 'Anna Testowa');
+    savePerson(app, 'inspector', (name: 'Jan Próbny', cert: '', valid: ''));
+    final files = ProtocolFiles(dir.path);
+    files.scan('E').writeAsStringSync('anna');
+    await t.pumpWidget(MaterialApp(home: ProtocolDataScreen(app)));
+    await t.pumpAndSettle();
+    await t.runAsync(() async {
+      await t.tap(find.byTooltip('Ustaw jako domyślne'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await t.pumpAndSettle();
+    expect(app.settings.get('proto.inspector'), 'Jan Próbny');
+    expect(otherPeople(app, 'inspector').single.name, 'Anna Testowa');
+    expect(files.scan('E').existsSync(), isFalse);
+    expect(
+      files
+          .scan('E', personScan('inspector', 'Anna Testowa'))
+          .readAsStringSync(),
+      'anna',
+    );
+  });
+
+  test('świadectwo może być PDF-em, inne pliki nie', () async {
+    final dir = Directory.systemTemp.createTempSync('obwod');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final files = ProtocolFiles(dir.path);
+    final pdf = '%PDF-1.7 test'.codeUnits;
+    await files.setScan('E', pdf);
+    expect((await files.read()).single.$2, pdf);
+    await expectLater(files.setScan('D', [1, 2, 3]), throwsFormatException);
+  });
 }

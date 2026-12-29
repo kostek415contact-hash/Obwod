@@ -1,5 +1,14 @@
 # Zmiany
 
+## 0.61.1
+
+- Świadectwa i załączniki można dodać jako PDF, nie tylko jako zdjęcie.
+  Każda strona PDF trafia na osobną stronę protokołu.
+- Osoby i mierniki dodaje się i edytuje w jednym oknie, z kalendarzem i
+  skanem. Gwiazdka wskazuje, kto i który miernik wpisuje się do nowych
+  protokołów.
+- Każdy miernik może mieć własne świadectwo wzorcowania.
+
 ## 0.61.0
 
 - Import punktów z protokołu Sonel PE6 (`.pe6`): pętla zwarcia, izolacja

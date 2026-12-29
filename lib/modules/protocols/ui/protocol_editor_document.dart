@@ -86,17 +86,20 @@ extension _Document on _ProtocolEditorState {
         logo: await files.logoBytes(),
         attachments: [
           // skany tylko tych osób i miernika, które są w protokole
-          ...await files.read(
-            persons: {
-              for (final MapEntry(key: role, value: letter)
-                  in roleLetters.entries)
-                if (isOwnChoice(widget.app, p, role))
-                  letter: personScan(
-                    role,
-                    role == 'inspector' ? p.inspector : p.supervisor,
-                  ),
-            },
-            meterScan: !isOwnChoice(widget.app, p, 'meter'),
+          ...await expandPdfs(
+            await files.read(
+              persons: {
+                for (final MapEntry(key: role, value: letter)
+                    in roleLetters.entries)
+                  if (isOwnChoice(widget.app, p, role))
+                    letter: personScan(
+                      role,
+                      role == 'inspector' ? p.inspector : p.supervisor,
+                    ),
+                if (isOwnChoice(widget.app, p, 'meter'))
+                  'W': meterScanId(p.text('meterSerial')),
+              },
+            ),
           ),
           ...await ownAttachments(),
         ],

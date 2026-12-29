@@ -26,11 +26,41 @@ class ProtocolFiles {
     List<int> bytes, [
     String person = '',
   ]) async {
-    if (!isImage(bytes)) {
-      throw const FormatException('Wybierz zdjęcie JPG lub PNG.');
-    }
+    _checkScan(bytes);
     await scan(letter, person).writeAsBytes(bytes);
   }
+
+  /// Przenosi skan po zmianie nazwiska, numeru miernika albo osoby domyślnej.
+  Future<void> moveScan(String letter, String from, String to) async {
+    if (from == to) return;
+    final old = scan(letter, from);
+    final next = scan(letter, to);
+    if (old.existsSync()) {
+      await old.rename(next.path);
+    } else if (next.existsSync()) {
+      await next.delete();
+    }
+  }
+
+  /// Zamienia miejscami skany dwóch osób albo mierników.
+  Future<void> swapScans(String letter, String a, String b) async {
+    await moveScan(letter, a, 'tymczasowy');
+    await moveScan(letter, b, a);
+    await moveScan(letter, 'tymczasowy', b);
+  }
+
+  static void _checkScan(List<int> bytes) {
+    if (!isImage(bytes) && !isPdf(bytes)) {
+      throw const FormatException('Wybierz zdjęcie JPG, PNG albo plik PDF.');
+    }
+  }
+
+  static bool isPdf(List<int> b) =>
+      b.length > 4 &&
+      b[0] == 0x25 &&
+      b[1] == 0x50 &&
+      b[2] == 0x44 &&
+      b[3] == 0x46;
 
   static bool isImage(List<int> b) =>
       b.length > 8 &&
@@ -42,8 +72,7 @@ class ProtocolFiles {
           ..sort((a, b) => a.path.compareTo(b.path)));
 
   Future<void> add(String name, List<int> bytes) async {
-    if (!isImage(bytes))
-      throw const FormatException('Wybierz zdjęcie JPG lub PNG.');
+    _checkScan(bytes);
     await _attachments.create(recursive: true);
     var file = File(p.join(_attachments.path, p.basename(name)));
     for (var i = 2; file.existsSync(); i++) {
@@ -61,18 +90,19 @@ class ProtocolFiles {
   Future<Uint8List?> logoBytes() async =>
       logo.existsSync() ? logo.readAsBytes() : null;
 
-  /// [persons] to dopiski skanów osób z tego protokołu, po literze; bez
-  /// [meterScan] świadectwo wzorcowania dotyczy innego miernika.
+  /// [persons] to dopiski skanów osób (E, D) i miernika (W) z tego protokołu;
+  /// bez dopisku bierze skan domyślny.
   Future<List<(String, Uint8List)>> read({
     Map<String, String> persons = const {},
-    bool meterScan = true,
   }) async => [
-    for (final letter in ['E', 'D'])
+    for (final (letter, title) in const [
+      ('E', 'Świadectwo kwalifikacji E'),
+      ('D', 'Świadectwo kwalifikacji D'),
+      ('W', 'Świadectwo wzorcowania'),
+    ])
       if (scan(letter, persons[letter] ?? '') case final file
           when file.existsSync())
-        ('Świadectwo kwalifikacji $letter', await file.readAsBytes()),
-    if (meterScan && scan('W').existsSync())
-      ('Świadectwo wzorcowania', await scan('W').readAsBytes()),
+        (title, await file.readAsBytes()),
     for (final f in list())
       (p.basenameWithoutExtension(f.path), await f.readAsBytes()),
   ];
