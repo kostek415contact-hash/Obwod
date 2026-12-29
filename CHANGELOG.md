@@ -1,5 +1,14 @@
 # Zmiany
 
+## 0.74.0
+
+- Ekrany synchronizacji i serwera w układzie z makiet, z zakładkami: Synchronizacja, Serwer i Proxmox, Nowy serwer, Wersje i kopie.
+- Synchronizacja: konto, „Zdjęcia tylko przez Wi-Fi”, blokada, urządzenia, „Poza domem”, skrót historii.
+- Historia zmian: „Sprawdź”, zmiany połączone bez pytania i suma pobrań z magazynu przez kilka osób.
+- Serwer: od kiedy działa, dane, konta, dziennik błędów, „Uruchom ponownie”.
+- Wersje i kopie: „Co nowego”, aktualizacja PocketBase, plików i poprawek systemu, ustawienia kopii, „Kopia teraz”, sprawdzenie i przywrócenie kopii z programu (właściciel).
+- Po aktualizacji uruchom w kontenerze jeszcze raz serwer-kopie.sh.
+
 ## 0.73.0
 
 - „Nowy serwer”: jeden skrypt dla Proxmoxa (kontener, serwer, kopie, aktualizacje) i szukanie serwera w sieci domowej.

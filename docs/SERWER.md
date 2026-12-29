@@ -33,6 +33,22 @@ Panelu Proxmoxa (port 8006) nie przekierowuj na routerze — poza domem przez VP
 Migawka to nie kopia zapasowa, a jej cofnięcie usuwa z serwera wszystko, co
 przyszło później (urządzenia dosyłają tylko to, co same zrobiły).
 
+## Aktualizacje i kopie z programu
+
+Zakładka **Wersje i kopie** (tylko właściciel). Po aktualizacji do 0.74.0 pobierz
+nowe pliki i zainstaluj skrypt kopii jeszcze raz, w kontenerze:
+
+```sh
+obwod-update teraz
+curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/tools/serwer-kopie.sh | sh
+```
+
+Program zapisuje tylko prośbę. Skrypt na serwerze sprawdza ją co minutę i zna
+kilka czynności: kopia, próba przywrócenia, restart, pliki Obwodu, nowsze
+PocketBase, poprawki systemu i przywrócenie kopii z listy. Przy przywracaniu
+obecne dane są odkładane obok, nie kasowane. Cel drugiej kopii nadal ustawiasz
+poleceniem `obwod-kopia druga` w kontenerze.
+
 ## Krok 1. Zainstaluj PocketBase
 
 W Proxmoxie kliknij swój serwer po lewej, potem **Shell**:

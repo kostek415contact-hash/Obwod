@@ -139,6 +139,11 @@ robi raz dziennie kopię bazy i trzyma 7 ostatnich (folder `kopie` obok bazy).
 
 ## Serwer z poziomu programu
 
+Właściciel z zakładki **Wersje i kopie** może zaktualizować serwer (PocketBase,
+pliki Obwodu, poprawki systemu), ustawić i sprawdzić kopie oraz przywrócić
+wybraną. Program tylko zapisuje prośbę, a skrypt na serwerze co minutę wykonuje
+wyłącznie czynności ze swojej listy.
+
 **Synchronizacja → Nowy serwer:** polecenie dla Proxmoxa, szukanie serwera w
 sieci domowej i pierwsze konto. **Serwer i Proxmox** (właściciel): rozmiar danych,
 kopie, „Kopia teraz”, a po wklejeniu kodu z Proxmoxa także start, restart,

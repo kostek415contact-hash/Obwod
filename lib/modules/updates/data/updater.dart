@@ -168,6 +168,32 @@ Future<List<int>> _get(String url, [OnProgress? onProgress]) {
   return download(uri, onProgress);
 }
 
+/// Punkty z CHANGELOG.md dla jednej wersji.
+List<String> changesFor(String changelog, String version) {
+  final found = <String>[];
+  var inside = false;
+  for (final line in changelog.split('\n')) {
+    if (line.startsWith('## ')) {
+      inside = line.substring(3).trim() == version;
+    } else if (inside && line.startsWith('- ')) {
+      found.add(line.substring(2).trim());
+    }
+  }
+  return found;
+}
+
+/// Co nowego w wydaniu; pusto, gdy nie da się pobrać.
+Future<List<String>> releaseNotes(String version) async {
+  try {
+    final text = await _get(
+      'https://raw.githubusercontent.com/$repository/v$version/CHANGELOG.md',
+    );
+    return changesFor(utf8.decode(text), version);
+  } catch (_) {
+    return const [];
+  }
+}
+
 Future<Update?> findUpdate() async {
   final List<int> sums;
   try {

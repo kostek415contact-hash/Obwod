@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:obwod/core/version.dart';
 import 'package:obwod/modules/users/data/devices.dart';
 import 'package:obwod/core/data/database.dart';
+import 'package:obwod/modules/photos/data/network.dart';
 import 'package:obwod/modules/photos/data/photo_sync.dart';
 import 'package:obwod/modules/sync/data/api.dart';
 import 'package:obwod/modules/sync/data/change_api.dart';
@@ -101,7 +102,12 @@ class Sync extends SyncBase with SyncAuth, ChangeStore, SyncState {
       await send();
       forget(refused);
       result.sent = sent.length;
-      final (files, failed) = await syncPhotoFiles(db, directory, api);
+      // na danych komórkowych pliki mogą poczekać; opisy zdjęć idą od razu
+      final wait =
+          settings.get('photos.wifiOnly') == '1' && await onMeteredNetwork();
+      final (files, failed) = wait
+          ? (0, 0)
+          : await syncPhotoFiles(db, directory, api);
       result
         ..files = files
         ..failedFiles = failed;

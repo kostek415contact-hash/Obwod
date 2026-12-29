@@ -83,6 +83,9 @@ void main() {
   });
 
   testWidgets('nowy serwer: szukanie pokazuje znalezione', (t) async {
+    t.view.physicalSize = const Size(420, 2000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
     await t.pumpWidget(
       MaterialApp(
         home: NewServerScreen(
@@ -92,13 +95,18 @@ void main() {
         ),
       ),
     );
-    await t.scrollUntilVisible(
-      find.text('Szukaj w sieci domowej'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await t.ensureVisible(find.text('Szukaj w sieci domowej'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Szukaj w sieci domowej'));
     await t.pumpAndSettle();
     expect(find.text('http://192.168.1.20:8090'), findsOneWidget);
+    // wybrany adres trafia do formularza logowania
+    await t.ensureVisible(find.text('http://192.168.1.20:8090'));
+    await t.tap(find.text('http://192.168.1.20:8090'));
+    await t.pumpAndSettle();
+    expect(
+      find.widgetWithText(TextField, 'http://192.168.1.20:8090'),
+      findsOneWidget,
+    );
   });
 }

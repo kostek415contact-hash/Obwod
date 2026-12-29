@@ -151,6 +151,26 @@ void main() {
       );
       expect(await serverStatus(fitter.api), isNull);
       await expectLater(askForBackup(fitter.api), throwsA(isA<ApiException>()));
+      await askServer(owner.sync.api, 'pocketbase', '0.43.3');
+      await saveBackupSettings(
+        owner.sync.api,
+        hour: 4,
+        daily: 7,
+        weekly: 4,
+        monthly: 3,
+        night: true,
+      );
+      final after = (await serverStatus(owner.sync.api))!;
+      expect((after.action, after.hour, after.night), ('pocketbase', 4, true));
+      // spoza listy albo ze spacją serwer nie przyjmie
+      await expectLater(
+        askServer(owner.sync.api, 'skasuj'),
+        throwsA(isA<ApiException>()),
+      );
+      await expectLater(
+        askServer(owner.sync.api, 'przywroc', 'a b;c'),
+        throwsA(isA<ApiException>()),
+      );
 
       // bez logowania nic nie widać i nic nie wejdzie
       final guest = Api('http://$_address');

@@ -114,6 +114,7 @@ class AppData {
         return;
       }
       final d = DateTime.now();
+      settings.set('sync.lastOk', d.toIso8601String());
       syncProblem = false;
       syncWaiting = r.deferred;
       heldDeletes = r.held;

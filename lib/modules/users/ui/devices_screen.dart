@@ -9,8 +9,11 @@ import 'package:obwod/modules/users/data/users.dart';
 
 /// Urządzenia z dostępem do serwera i wylogowanie zgubionego.
 class DevicesScreen extends StatefulWidget {
-  const DevicesScreen(this.app, {super.key});
+  const DevicesScreen(this.app, {super.key, this.signOutMine = false});
   final AppData app;
+
+  /// Od razu okno „Wyloguj wszystkie moje urządzenia”.
+  final bool signOutMine;
   @override
   State<DevicesScreen> createState() => _DevicesScreenState();
 }
@@ -24,6 +27,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
   void initState() {
     super.initState();
     load();
+    if (widget.signOutMine) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => changeOwn());
+    }
   }
 
   Future<void> load() async {

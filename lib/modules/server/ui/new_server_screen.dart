@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:obwod/core/app.dart';
-import 'package:obwod/core/ui/basics.dart';
-import 'package:obwod/core/ui/data_list.dart';
 import 'package:obwod/modules/server/data/discover.dart';
 import 'package:obwod/modules/server/data/local_server.dart';
 import 'package:obwod/modules/server/ui/server_screen.dart';
 import 'package:obwod/modules/sync/ui/login_form.dart';
+import 'package:obwod/modules/sync/ui/net_frame.dart';
 
 const _script =
     'https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/'
@@ -62,6 +61,8 @@ class CommandBox extends StatelessWidget {
   );
 }
 
+enum _Where { proxmox, here, existing }
+
 /// Od zera do pierwszego konta: gdzie serwer, jak go znaleźć, logowanie.
 class NewServerScreen extends StatefulWidget {
   const NewServerScreen(this.app, {super.key, this.addresses, this.find});
@@ -76,16 +77,11 @@ class NewServerScreen extends StatefulWidget {
 }
 
 class _NewServerScreenState extends State<NewServerScreen> {
-  final manual = TextEditingController();
+  _Where where = _Where.proxmox;
+  String chosen = '';
   List<String>? found;
   int? progress;
   String note = '';
-
-  @override
-  void dispose() {
-    manual.dispose();
-    super.dispose();
-  }
 
   Future<void> search() async {
     setState(() {
@@ -113,130 +109,115 @@ class _NewServerScreenState extends State<NewServerScreen> {
     if (mounted) setState(() => progress = null);
   }
 
-  Future<void> signIn(String address, {required bool create}) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (context) => Scaffold(
-          appBar: AppBar(title: const Text('Konto na serwerze')),
-          body: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Narrow(
-                width: 420,
-                child: LoginForm(
-                  widget.app,
-                  address: address,
-                  create: create,
-                  onDone: () => Navigator.pop(context),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    if (mounted) setState(() {});
-  }
-
   @override
   Widget build(BuildContext context) {
-    final where = <Widget>[
-      const _Title('1. Zainstaluj serwer na Proxmoksie (zalecane)'),
-      const Text(
-        'W panelu Proxmox kliknij nazwę serwera, potem Shell, i wklej. '
-        'Skrypt zakłada kontener, instaluje serwer, włącza kopie i '
-        'aktualizacje, a na końcu daje kod do zarządzania nim z programu.',
-      ),
-      const SizedBox(height: 8),
-      const CommandBox(installCommand),
-      if (canRunServer)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.computer),
-          title: const Text('Albo na tym komputerze'),
-          subtitle: const Text('Działa tylko, gdy komputer jest włączony'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(builder: (_) => ServerScreen(widget.app)),
+    final choice = <Widget>[
+      NetCard('Gdzie ma działać?', [
+        RadioGroup<_Where>(
+          groupValue: where,
+          onChanged: (v) => setState(() => where = v!),
+          child: Column(
+            children: [
+              const RadioListTile(
+                value: _Where.proxmox,
+                title: Text('Proxmox'),
+                subtitle: Text('Zalecane, działa cały czas'),
+              ),
+              if (canRunServer)
+                const RadioListTile(
+                  value: _Where.here,
+                  title: Text('Ten komputer'),
+                  subtitle: Text('Tylko gdy włączony'),
+                ),
+              const RadioListTile(
+                value: _Where.existing,
+                title: Text('Mam już serwer'),
+              ),
+            ],
           ),
         ),
+      ]),
+      if (where == _Where.proxmox)
+        const NetCard('1. Wklej w konsoli Proxmox', [
+          Text(
+            'W panelu Proxmox kliknij nazwę serwera, potem Shell. Skrypt '
+            'zakłada kontener, instaluje serwer, włącza kopie i aktualizacje, '
+            'a na końcu daje kod do zarządzania nim z programu.',
+          ),
+          SizedBox(height: 8),
+          CommandBox(installCommand),
+        ]),
+      if (where == _Where.here)
+        NetCard('1. Zainstaluj na tym komputerze', [
+          const Text(
+            'Pobiera serwer, sprawdza sumę kontrolną i uruchamia go tutaj.',
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => ServerScreen(widget.app)),
+            ),
+            child: const Text('Zainstaluj tutaj'),
+          ),
+        ]),
     ];
     final connect = <Widget>[
-      const _Title('2. Znajdź serwer'),
-      FilledButton.icon(
-        icon: const Icon(Icons.search),
-        label: const Text('Szukaj w sieci domowej'),
-        onPressed: progress != null ? null : search,
-      ),
-      if (progress != null) ...[
-        const SizedBox(height: 8),
-        LinearProgressIndicator(value: progress! / 100),
-      ],
-      if (note.isNotEmpty) Text(note),
-      if (found != null && found!.isEmpty)
-        const Text(
-          'Nic nie odpowiada. Sprawdź, czy serwer jest włączony i w tej samej '
-          'sieci, albo wpisz adres.',
-        ),
-      for (final url in found ?? const <String>[])
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.dns_outlined),
-            title: Text(url),
-            subtitle: url.endsWith(':8091') ? const Text('Dane testowe') : null,
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => signIn(url, create: false),
+      if (where != _Where.here) ...[
+        NetCard('2. Znajdź serwer', [
+          FilledButton.icon(
+            icon: const Icon(Icons.search),
+            label: const Text('Szukaj w sieci domowej'),
+            onPressed: progress != null ? null : search,
           ),
-        ),
-      const SizedBox(height: 8),
-      TextField(
-        controller: manual,
-        keyboardType: TextInputType.url,
-        decoration: const InputDecoration(
-          labelText: 'Albo adres, np. 192.168.1.20:8090',
-        ),
-        onChanged: (_) => setState(() {}),
-      ),
-      const _Title('3. Konto'),
-      for (final (label, create) in [
-        ('Utwórz pierwsze konto właściciela', true),
-        ('Mam już konto', false),
-      ])
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: OutlinedButton(
-            onPressed: manual.text.trim().isEmpty
-                ? null
-                : () => signIn(manual.text.trim(), create: create),
-            child: Text(label),
-          ),
-        ),
-      const Text(
-        'Na nowym serwerze załóż konto od razu: dopóki go nie ma, może to '
-        'zrobić każdy w Twojej sieci.',
-      ),
-    ];
-    return Scaffold(
-      appBar: AppBar(title: const Text('Nowy serwer')),
-      body: isWide(context)
-          ? Columns([where, connect])
-          : ListView(
-              padding: const EdgeInsets.all(12),
-              children: [...where, ...connect],
+          if (progress != null) ...[
+            const SizedBox(height: 8),
+            LinearProgressIndicator(value: progress! / 100),
+          ],
+          if (note.isNotEmpty) Text(note),
+          if (found != null && found!.isEmpty)
+            const Text(
+              'Nic nie odpowiada. Sprawdź, czy serwer jest włączony i w tej '
+              'samej sieci, albo wpisz adres niżej.',
             ),
+          for (final url in found ?? const <String>[])
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                url == chosen ? Icons.check_circle : Icons.dns_outlined,
+              ),
+              title: Text(url),
+              subtitle: url.endsWith(':8091')
+                  ? const Text('Dane testowe')
+                  : null,
+              onTap: () => setState(() => chosen = url),
+            ),
+        ]),
+        NetCard(
+          where == _Where.proxmox ? '3. Konto właściciela' : '3. Logowanie',
+          [
+            if (where == _Where.proxmox)
+              const Text(
+                'Na nowym serwerze załóż konto od razu: dopóki go nie ma, może '
+                'to zrobić każdy w Twojej sieci.',
+              ),
+            // nowy klucz: formularz bierze wybrany adres i właściwy tryb
+            LoginForm(
+              widget.app,
+              key: ValueKey('$where $chosen'),
+              address: chosen.isEmpty ? null : chosen,
+              create: where == _Where.proxmox,
+              onDone: () => setState(() {}),
+            ),
+          ],
+        ),
+      ],
+    ];
+    return NetFrame(
+      widget.app,
+      tab: NetTab.fresh,
+      title: 'Nowy serwer',
+      body: netColumns(context, [choice, connect]),
     );
   }
-}
-
-class _Title extends StatelessWidget {
-  const _Title(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 12, bottom: 8),
-    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-  );
 }

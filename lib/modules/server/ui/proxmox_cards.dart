@@ -7,6 +7,7 @@ import 'package:obwod/modules/server/data/proxmox.dart';
 import 'package:obwod/modules/server/data/pve_store.dart';
 import 'package:obwod/modules/server/data/server_status.dart';
 import 'package:obwod/modules/server/ui/new_server_screen.dart';
+import 'package:obwod/modules/sync/ui/net_frame.dart';
 
 /// Kontener, obciążenie, migawki i token dostępu.
 class ProxmoxCards extends StatefulWidget {
@@ -150,16 +151,17 @@ class _ProxmoxCardsState extends State<ProxmoxCards> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: pve == null ? _setup() : _manage(),
-  );
+  Widget build(BuildContext context) => pve == null
+      ? NetCard('Proxmox', _setup())
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _manage(),
+        );
 
   Widget _errorText() =>
       Text(error, style: TextStyle(color: Theme.of(context).colorScheme.error));
 
   List<Widget> _setup() => [
-    Text('Proxmox', style: Theme.of(context).textTheme.titleMedium),
     const Text(
       'Start, restart i migawki kontenera z programu. Potrzebny jest kod z '
       'konsoli hosta Proxmox. Daje prawa tylko do tego jednego kontenera; '
@@ -219,7 +221,8 @@ class _ProxmoxCardsState extends State<ProxmoxCards> {
                 Text(
                   '${s.running ? 'włączony' : 'zatrzymany'} · Proxmox '
                   '${Uri.parse(pve!.config.url).host}'
-                  '${s.onBoot ? ' · start razem z hostem' : ''}',
+                  '${s.onBoot ? ' · start razem z hostem' : ''}'
+                  '${s.running && s.uptime >= 3600 ? '\nwłączony od ${_long(s.uptime)}' : ''}',
                 ),
                 const SizedBox(height: 8),
                 Wrap(
@@ -333,6 +336,9 @@ class _ProxmoxCardsState extends State<ProxmoxCards> {
       ),
     ];
   }
+
+  static String _long(int seconds) =>
+      seconds >= 86400 ? '${seconds ~/ 86400} dni' : '${seconds ~/ 3600} godz.';
 
   Widget _bar(String label, String value, double part) => Padding(
     padding: const EdgeInsets.only(bottom: 8),

@@ -159,6 +159,11 @@ jobs:
           /tmp/kbin/obwod-kopia prosba
           test "$(sqlite3 $db 'select requested from server_status')" = 0
           grep -q 'Ostatnia kopia' /tmp/kopie/stan.txt
+          # czynność z listy: próba przywrócenia na prośbę
+          sqlite3 $db "update server_status set action='sprawdz'"
+          /tmp/kbin/obwod-kopia prosba
+          sqlite3 $db 'select history from server_status' | grep -q 'udane'
+          test "$(sqlite3 $db 'select action from server_status')" = ''
       - name: Stare krótkie hasło działa po zmianie zasad
         run: |
           cd /tmp/pb

@@ -25,8 +25,21 @@ KEY=${KOPIE_KEY:-/root/.ssh/obwod-kopie}
 PORT=${KOPIE_PORT:-8199}
 STATE=$DEST/stan.txt
 
-DRUGA=""
-if [ -f "$CONF" ]; then DRUGA=$(sed -n 's/^DRUGA=//p' "$CONF" | tail -n 1); fi
+BIN=${BIN_DIR:-/usr/local/sbin}
+UNITS=${UNIT_DIR:-/etc/systemd/system}
+APT_CONF=${APT_CONF:-/etc/apt/apt.conf.d/20auto-upgrades}
+PB_BASE=${PB_BASE:-https://ganigeorgiev.com/meta/pocketbase/pocketbase/download}
+HISTORY=$DEST/historia.txt
+
+# ustawienia tylko czytamy, pliku nigdy nie wykonujemy
+conf() { sed -n "s/^$1=//p" "$CONF" 2>/dev/null | tail -n 1; }
+set_conf() { # set_conf KLUCZ wartość
+  { grep -v "^$1=" "$CONF" 2>/dev/null || true; echo "$1=$2"; } > "$CONF.nowy"
+  mv "$CONF.nowy" "$CONF"
+}
+number() { case "$1" in '' | *[!0-9]*) return 1 ;; esac; [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]; }
+DRUGA=$(conf DRUGA)
+keep() { v=$(conf "$1"); if number "$v" 1 60; then echo "$v"; else echo "$2"; fi; }
 
 fail() { echo "BŁĄD: $*" >&2; exit 1; }
 note() { # note KLUCZ treść
@@ -68,9 +81,9 @@ backup_one() { # backup_one glowna|testowa
   if [ ! -f "$base/.miesiac" ] || [ "$(cat "$base/.miesiac")" != "$month" ]; then
     cp "$file" "$base/miesieczne/"; echo "$month" > "$base/.miesiac"
   fi
-  prune "$base/dzienne" 7
-  prune "$base/tygodniowe" 4
-  prune "$base/miesieczne" 3
+  prune "$base/dzienne" "$(keep DZIENNE 7)"
+  prune "$base/tygodniowe" "$(keep TYGODNIOWE 4)"
+  prune "$base/miesieczne" "$(keep MIESIECZNE 3)"
   echo "Kopia ($1): $file ($(du -h "$file" | cut -f1))"
 }
 
@@ -142,30 +155,174 @@ restore_test() {
   fi
 }
 
-# stan dla właściciela w programie; tylko gdy serwer działa (są pliki -wal)
+# --- stan i prośby z programu (tylko właściciel może je zapisać) ---
+live_db() { db=$(data_of glowna)/data.db; [ -f "$db-wal" ]; }
+sql() { sqlite3 "$db" ".timeout 10000" "$1"; }
+quote() { printf '%s' "$1" | sed "s/'/''/g"; }
+pb_version() { "$DIR/pocketbase" --version 2>/dev/null | awk '{print $NF}' | tr -cd '0-9.'; }
+history_add() { mkdir -p "$DEST"; { cat "$HISTORY" 2>/dev/null || true; echo "$(now) · $1"; } | tail -n 20 > "$HISTORY.nowy"; mv "$HISTORY.nowy" "$HISTORY"; }
+
 status() {
-  db=$(data_of glowna)/data.db
-  [ -f "$db-wal" ] || return 0
-  line() { sed -n "s/^$1: //p" "$STATE" 2>/dev/null | tail -n 1 | sed "s/'/''/g"; }
+  live_db || return 0
+  line() { sed -n "s/^$1: //p" "$STATE" 2>/dev/null | tail -n 1; }
   size=$(($(du -sk "$(dirname "$db")" | cut -f1) * 1024))
   files=0
   if [ -d "$(dirname "$db")/storage" ]; then
     files=$(($(du -sk "$(dirname "$db")/storage" | cut -f1) * 1024))
   fi
-  version=$("$DIR/pocketbase" --version 2>/dev/null | awk '{print $NF}' | tr -cd '0-9.')
-  sqlite3 "$db" ".timeout 10000" "UPDATE server_status SET
-    data_bytes=$((size - files)), files_bytes=$files, version='$version',
-    backup='$(line 'Ostatnia kopia')', second='$(line 'Druga kopia')',
-    restore='$(line 'Próba przywrócenia')', updated='$(now)';" 2>/dev/null || true
+  sql "UPDATE server_status SET
+    data_bytes=$((size - files)), files_bytes=$files, version='$(pb_version)',
+    backup='$(quote "$(line 'Ostatnia kopia')")', second='$(quote "$(line 'Druga kopia')")',
+    restore='$(quote "$(line 'Próba przywrócenia')")', updated='$(now)';" 2>/dev/null || return 0
+  # starsza tabela nie ma tych pól: wtedy tylko podstawy
+  since=$(systemctl show pocketbase -p ActiveEnterTimestamp --value 2>/dev/null || true)
+  since=$([ -n "$since" ] && date -d "$since" +%s 2>/dev/null || echo 0)
+  system=$(apt-get -s upgrade 2>/dev/null | grep -c '^Inst ' || true)
+  log=$(journalctl -u pocketbase -p warning -n 30 --no-pager -o short-iso 2>/dev/null | cut -c1-200 || true)
+  list=$(cd "$DEST" 2>/dev/null && ls -1 */*/obwod-*.tar.gz 2>/dev/null | sort -t/ -k3 -r || true)
+  auto=0
+  grep -q 'Unattended-Upgrade "1"' "$APT_CONF" 2>/dev/null && auto=1
+  sql "UPDATE server_status SET running_since=$since, system_updates=${system:-0},
+    log='$(quote "$log")', backups='$(quote "$list")', history='$(quote "$(cat "$HISTORY" 2>/dev/null || true)")',
+    hour=$(keep_hour), keep_daily=$(keep DZIENNE 7), keep_weekly=$(keep TYGODNIOWE 4),
+    keep_monthly=$(keep MIESIECZNE 3), night='$auto';" 2>/dev/null || true
+}
+keep_hour() { v=$(conf GODZINA); if number "$v" 0 23; then echo "$v"; else echo 2; fi; }
+
+# godzina kopii, liczba trzymanych i poprawki w nocy
+apply_settings() {
+  row=$(sql "SELECT hour||' '||keep_daily||' '||keep_weekly||' '||keep_monthly FROM server_status;" 2>/dev/null) || return 0
+  read -r h d w m <<EOF2
+$row
+EOF2
+  if number "${d:-}" 1 60 && number "${w:-}" 1 60 && number "${m:-}" 1 60 && number "${h:-}" 0 23; then
+    set_conf DZIENNE "$d"; set_conf TYGODNIOWE "$w"; set_conf MIESIECZNE "$m"
+    if [ "$h" != "$(keep_hour)" ]; then
+      set_conf GODZINA "$h"
+      mkdir -p "$UNITS/obwod-kopia.timer.d"
+      printf '[Timer]\nOnCalendar=\nOnCalendar=*-*-* %02d:30\n' "$h" > "$UNITS/obwod-kopia.timer.d/godzina.conf"
+      [ -n "${SKIP_SERVICE:-}" ] || { systemctl daemon-reload; systemctl restart obwod-kopia.timer; }
+      history_add "kopie o $h:30"
+    fi
+  fi
+  night=$(sql "SELECT night FROM server_status;" 2>/dev/null) || return 0
+  auto=0
+  grep -q 'Unattended-Upgrade "1"' "$APT_CONF" 2>/dev/null && auto=1
+  case "$night" in 0 | 1) ;; *) return 0 ;; esac
+  [ "$night" != "$auto" ] || return 0
+  if [ "$night" = 1 ] && [ -z "${SKIP_SERVICE:-}" ]; then
+    apt-get install -y unattended-upgrades >/dev/null 2>&1 || return 0
+  fi
+  printf 'APT::Periodic::Update-Package-Lists "%s";\nAPT::Periodic::Unattended-Upgrade "%s";\n' "$night" "$night" > "$APT_CONF"
+  history_add "poprawki systemu w nocy: $([ "$night" = 1 ] && echo włączone || echo wyłączone)"
 }
 
-# „Kopia teraz” z programu: tylko znacznik w bazie, żadnych poleceń
+service() { [ -n "${SKIP_SERVICE:-}" ] || systemctl "$@"; }
+healthy() {
+  [ -z "${SKIP_SERVICE:-}" ] || return 0
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    for u in ${PB_URL:-http://127.0.0.1:8090 http://127.0.0.1:8080}; do
+      curl -fsS "$u/api/health" >/dev/null 2>&1 && return 0
+    done
+    sleep 1
+  done
+  return 1
+}
+
+# tylko nowsza wersja, z oficjalnego źródła i po sprawdzeniu sumy
+update_pocketbase() {
+  new=$1
+  old=$(pb_version)
+  [ "$new" != "$old" ] && [ "$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -n 1)" = "$new" ] ||
+    fail "wersja $new nie jest nowsza niż $old"
+  case "$(uname -m)" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; *) fail "nieznany procesor" ;; esac
+  command -v unzip >/dev/null || apt-get install -y unzip
+  t=$(mktemp -d)
+  zip=pocketbase_${new}_linux_$arch.zip
+  curl -fsSL -o "$t/$zip" "$PB_BASE/v$new/$zip"
+  curl -fsSL -o "$t/checksums.txt" "$PB_BASE/v$new/checksums.txt"
+  (cd "$t" && grep " $zip\$" checksums.txt | sha256sum -c - >/dev/null) || fail "zła suma kontrolna"
+  unzip -q "$t/$zip" pocketbase -d "$t"
+  backup_one glowna
+  backup_one testowa
+  data=$(data_of glowna)
+  service stop pocketbase
+  cp -p "$DIR/pocketbase" "$DIR/pocketbase.poprzedni"
+  mkdir -p "$t/db"
+  cp -p "$data"/data.db* "$t/db/"
+  install -m 755 "$t/pocketbase" "$DIR/pocketbase"
+  service start pocketbase
+  if ! healthy; then
+    service stop pocketbase
+    cp -p "$DIR/pocketbase.poprzedni" "$DIR/pocketbase"
+    rm -f "$data"/data.db*
+    cp -p "$t/db"/data.db* "$data/"
+    service start pocketbase
+    rm -rf "$t"
+    fail "serwer nie wstał na $new, wróciłem do $old"
+  fi
+  service try-restart pocketbase-test || true
+  rm -rf "$t"
+}
+
+update_system() {
+  backup_one glowna
+  backup_one testowa
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -o Dpkg::Options::=--force-confold
+}
+
+# kopia z listy programu: nazwa musi wyglądać dokładnie jak nasze pliki
+restore_named() {
+  printf '%s' "$1" | grep -qE '^(glowna|testowa)/(dzienne|tygodniowe|miesieczne)/obwod-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar\.gz$' &&
+    [ -f "$DEST/$1" ] || fail "nie ma takiej kopii"
+  TAK=1 restore "$DEST/$1"
+}
+
+do_action() { # do_action CZYNNOŚĆ argument
+  case "$1" in
+    kopia) run ;;
+    sprawdz) restore_test ;;
+    restart) service restart pocketbase; healthy ;;
+    pliki) "$BIN/obwod-update" teraz ;;
+    pocketbase) update_pocketbase "$2" ;;
+    system) update_system ;;
+    przywroc) restore_named "$2" ;;
+    stan) apt-get update >/dev/null 2>&1 || true ;;
+    *) fail "nieznana czynność" ;;
+  esac
+}
+
+clear_action() { sql "UPDATE server_status SET requested=0, action='', action_arg='';" 2>/dev/null || true; }
+
 asked() {
-  db=$(data_of glowna)/data.db
-  [ -f "$db-wal" ] || return 0
-  [ "$(sqlite3 "$db" ".timeout 10000" 'SELECT requested FROM server_status;' 2>/dev/null)" = 1 ] || return 0
-  sqlite3 "$db" ".timeout 10000" 'UPDATE server_status SET requested=0;'
-  run
+  live_db || return 0
+  apply_settings
+  requested=$(sql 'SELECT requested FROM server_status;' 2>/dev/null) || return 0
+  action=$(sql 'SELECT action FROM server_status;' 2>/dev/null || true)
+  arg=$(sql 'SELECT action_arg FROM server_status;' 2>/dev/null || true)
+  [ "$requested" != 1 ] || [ -n "$action" ] || action=kopia
+  [ -n "$action" ] || return 0
+  # znacznik znika przed wykonaniem: nieudana czynność nie powtarza się co minutę
+  clear_action
+  case "$action" in kopia | sprawdz | restart | pliki | pocketbase | system | przywroc | stan) ;; *) return 0 ;; esac
+  # w argumencie nie ma prawa być spacji ani nowej linii
+  case "$arg" in *[!A-Za-z0-9./_-]*) arg="" ;; esac
+  set +e
+  ( set -e; do_action "$action" "$arg" )
+  code=$?
+  set -e
+  words=$action
+  case "$action" in
+    kopia) words="kopia na prośbę" ;; sprawdz) words="próba przywrócenia" ;; restart) words="restart serwera" ;;
+    pliki) words="pliki serwera" ;; pocketbase) words="PocketBase $arg" ;; system) words="poprawki systemu" ;;
+    przywroc) words="przywrócenie $arg" ;; stan) words="" ;;
+  esac
+  [ -z "$words" ] || history_add "$words: $([ "$code" = 0 ] && echo udane || echo NIEUDANE)"
+  # przywrócona baza mogła mieć w sobie starą prośbę
+  for _ in 1 2 3 4 5; do live_db && break; sleep 1; done
+  live_db && clear_action
+  status
 }
 
 run() {
@@ -220,8 +377,17 @@ restore() { # restore PLIK [glowna|testowa]
   echo "Wróciły też konta i hasła z dnia kopii. Urządzenia pobiorą dane przy następnej synchronizacji." 
 }
 
+# dwie czynności naraz mogłyby sobie przeszkodzić
+if command -v flock >/dev/null; then
+  mkdir -p "$DEST"
+  case "${1:-teraz}" in
+    prosba) exec 9>"$DEST/.blokada"; flock -n 9 || exit 0 ;;
+    teraz | test | przywroc) exec 9>"$DEST/.blokada"; flock 9 ;;
+  esac
+fi
+
 case "${1:-teraz}" in
-  teraz) run ;;
+  teraz) run; history_add "kopia codzienna"; status ;;
   prosba) asked ;;
   test) restore_test ;;
   stan)
@@ -251,7 +417,7 @@ case "${1:-teraz}" in
           echo "UWAGA: ten katalog jest na tym samym dysku co serwer. Przy awarii dysku przepadnie razem z nim."
         ;;
     esac
-    echo "DRUGA=$target" > "$CONF"
+    set_conf DRUGA "$target"
     echo "Zapisano."
     ;;
   *) fail "polecenia: stan, teraz, test, lista, przywroc PLIK, druga CEL" ;;

@@ -2,6 +2,7 @@ package pl.obwod.obwod
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import android.os.Build
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -15,6 +16,11 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result ->
                 if (call.method == "device") {
                     result.success("${Build.MANUFACTURER} ${Build.MODEL}".take(80))
+                    return@setMethodCallHandler
+                }
+                if (call.method == "metered") {
+                    val network = getSystemService(ConnectivityManager::class.java)
+                    result.success(network?.isActiveNetworkMetered ?: false)
                     return@setMethodCallHandler
                 }
                 if (call.method != "schedule") {

@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- odblokowanie programu odciskiem palca -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- zdjęcia tylko przez Wi-Fi: czy połączenie jest taryfowe -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- dodawane przez wtyczkę open_filex, program ich nie potrzebuje -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove" />
