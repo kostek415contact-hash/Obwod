@@ -21,6 +21,7 @@ Future<Uint8List> buildQuotePdf({
   Uint8List? logo,
   Report? progress,
   int paid = 0,
+  bool proForma = false,
 }) async {
   progress?.call(.1);
   // pusta stopka liczy strony: raz przy układaniu i raz przy rysowaniu
@@ -123,14 +124,25 @@ Future<Uint8List> buildQuotePdf({
         if (setting('email').isNotEmpty) pw.Text(setting('email')),
         pw.SizedBox(height: 16),
         pw.Text(
-          'Wycena z dnia $date',
+          proForma
+              ? 'Faktura pro forma PF-${d.year}-${quote.id.substring(0, 6)}'
+              : 'Wycena z dnia $date',
           style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
         ),
+        if (proForma) ...[
+          pw.Text('Data: $date'),
+          pw.Text(
+            'Dokument informacyjny, nie jest fakturą VAT.',
+            style: const pw.TextStyle(fontSize: 9),
+          ),
+        ],
         if (quote.title.isNotEmpty) pw.Text(quote.title),
         if (client != null)
           pw.Text(
             [
-              if (client.name.isNotEmpty) 'Klient: ${client.name}',
+              if (client.name.isNotEmpty)
+                '${proForma ? 'Nabywca' : 'Klient'}: ${client.name}',
+              if (client.company && client.nip.isNotEmpty) 'NIP ${client.nip}',
               client.fullAddress,
               client.phone,
             ].where((s) => s.isNotEmpty).join(', '),
@@ -153,7 +165,7 @@ Future<Uint8List> buildQuotePdf({
         if (quote.material > 0)
           row('Materiały netto', formatMoney(quote.material)),
         row('Razem netto', formatMoney(quote.net)),
-        row('VAT ${quote.vat}%', formatMoney(quote.vatValue)),
+        row('VAT ${quote.vatLabel}', formatMoney(quote.vatValue)),
         row('Razem brutto', formatMoney(quote.gross), strong: true),
         if (paid > 0) ...[
           row('Wpłacono', formatMoney(-paid)),
@@ -163,11 +175,17 @@ Future<Uint8List> buildQuotePdf({
             strong: true,
           ),
         ],
+        if (quote.vat == 0 && setting('vat_basis').isNotEmpty)
+          pw.Text('Zwolnienie z VAT: ${setting('vat_basis')}'),
+        if (proForma && setting('bank').isNotEmpty) ...[
+          pw.SizedBox(height: 12),
+          pw.Text('Konto do wpłaty: ${setting('bank')}'),
+        ],
         if (setting('footer').isNotEmpty) ...[
           pw.SizedBox(height: 20),
           pw.Text(setting('footer')),
         ],
-        if (quote.signed case final sign?) ...[
+        if (quote.signed case final sign? when !proForma) ...[
           pw.SizedBox(height: 20),
           pw.Text('Zaakceptował(a): ${sign.name}, ${sign.date}'),
           pw.SizedBox(
@@ -206,6 +224,7 @@ PdfJob quotePdfJob({
   required ByteData bold,
   required Uint8List? logo,
   int paid = 0,
+  bool proForma = false,
 }) =>
     (report) => buildQuotePdf(
       quote: quote,
@@ -216,4 +235,5 @@ PdfJob quotePdfJob({
       logo: logo,
       progress: report,
       paid: paid,
+      proForma: proForma,
     );

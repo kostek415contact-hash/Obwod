@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.77.0
+
+- Faktury: przycisk „Faktura” w wycenie pokazuje dane do przepisania (dotknięcie kopiuje), rabat rozłożony na pozycje, pro forma w PDF i pole na numer wystawionej faktury. Obwód sam faktur nie wystawia i nie łączy się z KSeF.
+- NIP przy kliencie-firmie, numer konta i zwolnienie z VAT w danych firmy, stawka „zw.” w wycenie.
+- Przed wpisywaniem NIP i numerów faktur zaktualizuj wszystkie urządzenia: starsza wersja przy edycji mogłaby je wyczyścić.
+
 ## 0.76.0
 
 - Kod QR na protokole (PDF pełny i skrócony): zwykły aparat pokazuje numer, datę, termin i wynik; skan w „Protokołach” otwiera cały protokół.

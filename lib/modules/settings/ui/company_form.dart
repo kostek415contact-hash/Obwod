@@ -85,6 +85,18 @@ class _CompanyFormState extends State<CompanyForm> {
       ),
       field('email'),
       field('footer'),
+      field('bank'),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(SettingsRepo.fields['vat_exempt']!),
+        subtitle: const Text('Nowe wyceny dostają „zw.” zamiast stawki'),
+        value: widget.app.settings.get('vat_exempt') == '1',
+        onChanged: (v) => setState(() {
+          widget.app.settings.set('vat_exempt', v ? '1' : '');
+          saved = true;
+        }),
+      ),
+      if (widget.app.settings.get('vat_exempt') == '1') field('vat_basis'),
     ],
   );
 }

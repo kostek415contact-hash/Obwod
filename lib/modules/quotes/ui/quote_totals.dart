@@ -18,7 +18,7 @@ class QuoteTotals extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              'Netto ${formatMoney(q.net)} · VAT ${q.vat}%'
+              'Netto ${formatMoney(q.net)} · VAT ${q.vatLabel}'
               '${q.discount > 0 ? ' · rabat ${formatMoney(q.discount)}' : ''}'
               '${paid > 0 ? '\nBrutto ${formatMoney(q.gross)} · wpłacono ${formatMoney(paid)}\n${q.gross < paid ? 'Nadpłata' : 'Do zapłaty'}:' : ''}',
               style: const TextStyle(color: Color(0xFFC4C9CF), fontSize: 12),

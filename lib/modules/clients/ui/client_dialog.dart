@@ -48,6 +48,7 @@ class _ClientDialogState extends State<_ClientDialog> {
   late final zip = TextEditingController(text: client.zip);
   late final city = TextEditingController(text: client.city);
   late final notes = TextEditingController(text: client.notes);
+  late final nip = TextEditingController(text: client.nip);
   String? error;
 
   List<TextEditingController> get all => [
@@ -58,6 +59,7 @@ class _ClientDialogState extends State<_ClientDialog> {
     zip,
     city,
     notes,
+    nip,
   ];
 
   @override
@@ -84,7 +86,8 @@ class _ClientDialogState extends State<_ClientDialog> {
       ..address = street.text.trim()
       ..zip = zip.text.trim()
       ..city = city.text.trim()
-      ..notes = notes.text.trim();
+      ..notes = notes.text.trim()
+      ..nip = nip.text.trim();
     Navigator.pop(context, result);
   }
 
@@ -188,6 +191,15 @@ class _ClientDialogState extends State<_ClientDialog> {
             words: true,
             autofocus: isNew,
           ),
+          if (company) ...[
+            gap,
+            field(
+              'NIP',
+              nip,
+              keyboard: TextInputType.number,
+              formatters: nipInput,
+            ),
+          ],
           gap,
           pair(
             field(

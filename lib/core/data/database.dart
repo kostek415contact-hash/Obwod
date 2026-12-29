@@ -208,6 +208,11 @@ const _migrations = <List<String>>[
     'DELETE FROM sync_state',
     "DELETE FROM settings WHERE key IN ('sync.cursor', 'crdt.joined')",
   ],
+  // faktury: NIP nabywcy i numer wystawionej faktury
+  [
+    'ALTER TABLE clients ADD COLUMN nip TEXT',
+    'ALTER TABLE quotes ADD COLUMN invoice TEXT',
+  ],
 ];
 
 /// Indeksy nie zmieniają danych, więc nie podnoszą wersji bazy: starszy

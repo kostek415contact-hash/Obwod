@@ -12,6 +12,9 @@ class SettingsRepo {
     'phone': 'Telefon',
     'email': 'E-mail',
     'footer': 'Uwagi na wycenie (np. termin ważności)',
+    'bank': 'Numer konta (na pro formę)',
+    'vat_exempt': 'Zwolniony z VAT',
+    'vat_basis': 'Podstawa zwolnienia z VAT',
   };
 
   String get(String key) =>

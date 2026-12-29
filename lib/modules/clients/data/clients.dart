@@ -15,11 +15,12 @@ class Client {
     this.city = '',
     this.notes = '',
     this.company = false,
+    this.nip = '',
   }) : id = id ?? newId();
   final String id;
 
   /// [address] to ulica i numer (w starych wpisach cały adres).
-  String name, phone, address, email, zip, city, notes;
+  String name, phone, address, email, zip, city, notes, nip;
   bool company;
 
   /// Nazwa do list i nagłówków; żadne pole klienta nie jest wymagane.
@@ -64,6 +65,7 @@ class ClientRepo {
     city: r['city'] as String? ?? '',
     notes: r['notes'] as String? ?? '',
     company: r['company'] == 1,
+    nip: r['nip'] as String? ?? '',
   );
 
   /// Posortowane po nazwie.
@@ -101,8 +103,8 @@ class ClientRepo {
   }
 
   void _write(Client c) => db.execute(
-    'INSERT OR REPLACE INTO clients(id,name,phone,address,email,zip,city,notes,company,updated_at,deleted) '
-    'VALUES(?,?,?,?,?,?,?,?,?,?,0)',
+    'INSERT OR REPLACE INTO clients(id,name,phone,address,email,zip,city,notes,company,nip,updated_at,deleted) '
+    'VALUES(?,?,?,?,?,?,?,?,?,?,?,0)',
     [
       c.id,
       c.name,
@@ -111,6 +113,7 @@ class ClientRepo {
       // puste zostają NULL, żeby stare wpisy nie wyglądały na zmienione
       for (final v in [c.email, c.zip, c.city, c.notes]) v.isEmpty ? null : v,
       c.company ? 1 : null,
+      c.nip.isEmpty ? null : c.nip,
       now(),
     ],
   );

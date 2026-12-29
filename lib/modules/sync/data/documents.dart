@@ -62,7 +62,17 @@ const _columns = {
   'preset': ('presets', ['type', 'name', 'value']),
   'client': (
     'clients',
-    ['name', 'phone', 'address', 'email', 'zip', 'city', 'notes', 'company'],
+    [
+      'name',
+      'phone',
+      'address',
+      'email',
+      'zip',
+      'city',
+      'notes',
+      'company',
+      'nip',
+    ],
   ),
   'item': (
     'items',
@@ -79,6 +89,7 @@ const _columns = {
       'discount_amount',
       'draft',
       'signature',
+      'invoice',
     ],
   ),
   'job': (
@@ -115,6 +126,8 @@ const _optional = {
   'city',
   'notes',
   'company',
+  'nip',
+  'invoice',
 };
 const _line = ['id', 'kind', 'name', 'unit', 'price', 'qty', 'buy_price'];
 
@@ -249,7 +262,7 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
   if (kind == 'client') {
     (d['name'] as String, d['phone'] as String, d['address'] as String);
     (d['email'] as String?, d['zip'] as String?, d['city'] as String?);
-    (d['notes'] as String?, d['company'] as int?);
+    (d['notes'] as String?, d['company'] as int?, d['nip'] as String?);
   }
   if (kind == 'item') {
     (d['name'] as String, d['price'] as int, d['min_qty'] as int?);
@@ -280,7 +293,9 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
       d['done'] as int,
     );
   }
-  if (kind == 'quote') (d['draft'] as int?, d['signature'] as String?);
+  if (kind == 'quote') {
+    (d['draft'] as int?, d['signature'] as String?, d['invoice'] as String?);
+  }
   if (kind == 'stock') {
     (
       d['item_id'] as String,

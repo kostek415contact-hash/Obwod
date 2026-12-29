@@ -6,6 +6,7 @@ import 'package:obwod/modules/protocols/data/protocol_files.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/util/files.dart';
 import 'package:obwod/core/util/money.dart';
+import 'package:obwod/modules/invoices/ui/invoice_screen.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/clients/ui/client_picker.dart';
@@ -43,10 +44,10 @@ class _QuoteEditorState extends State<QuoteEditor> {
   @override
   void initState() {
     super.initState();
+    final fresh = !widget.app.quotes.all().any((x) => x.id == q.id);
     // nowa wycena pracownika jest szkicem i nie ma rabatu
-    if (limited && !widget.app.quotes.all().any((x) => x.id == q.id)) {
-      q.draft = true;
-    }
+    if (limited && fresh) q.draft = true;
+    if (fresh && widget.app.settings.get('vat_exempt') == '1') q.vat = 0;
     presence.start();
   }
 
@@ -160,10 +161,11 @@ class _QuoteEditorState extends State<QuoteEditor> {
     );
   }
 
-  Future<void> pdf() async {
+  Future<void> pdf({bool proForma = false}) async {
     final bytes = await withProgress(context, 'Tworzę PDF…', (report) async {
       final job = quotePdfJob(
         paid: paid,
+        proForma: proForma,
         quote: q,
         client: widget.app.clients.byId(q.clientId),
         settings: {
@@ -180,10 +182,26 @@ class _QuoteEditorState extends State<QuoteEditor> {
     final d = DateTime.fromMillisecondsSinceEpoch(q.createdAt);
     await deliverFile(
       context,
-      'Wycena-${d.year}-${d.month}-${d.day}-${q.id.substring(0, 6)}.pdf',
+      '${proForma ? 'ProForma' : 'Wycena'}-${d.year}-${d.month}-${d.day}-'
+          '${q.id.substring(0, 6)}.pdf',
       bytes,
       'application/pdf',
     );
+  }
+
+  Future<void> invoice() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => InvoiceScreen(
+          widget.app,
+          q,
+          paid: paid,
+          proForma: () => pdf(proForma: true),
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   Future<void> remove() async {
@@ -348,9 +366,9 @@ class _QuoteEditorState extends State<QuoteEditor> {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         const Text('VAT'),
-        for (final v in [8, 23])
+        for (final v in [23, 8, 0])
           ChoiceChip(
-            label: Text('$v%'),
+            label: Text(v == 0 ? 'zw.' : '$v%'),
             selected: q.vat == v,
             onSelected: (_) => change(() => q.vat = v),
           ),
@@ -419,10 +437,15 @@ class _QuoteEditorState extends State<QuoteEditor> {
       bottomNavigationBar: ActionBar(header: QuoteTotals(q, paid: paid), [
         if (!locked) BarAction('+ Dodaj', addItems, accent: true),
         if (!locked && canScan) BarAction('Skanuj', scanItem),
+        if (!limited && seesMoney(widget.app))
+          BarAction(
+            q.invoice.isEmpty ? 'Faktura' : 'Faktura ✓',
+            q.lines.isEmpty ? null : invoice,
+          ),
         // szkic pracownika nie trafia do klienta
         BarAction(
           'PDF',
-          q.lines.isEmpty || (limited && q.draft) ? null : pdf,
+          q.lines.isEmpty || (limited && q.draft) ? null : () => pdf(),
           accent: locked,
         ),
       ]),

@@ -65,6 +65,7 @@ class Quote {
     this.discountAmount = 0,
     this.draft = false,
     this.signature = '',
+    this.invoice = '',
     List<QuoteLine>? lines,
   }) : id = id ?? newId(),
        createdAt = createdAt ?? now(),
@@ -84,6 +85,12 @@ class Quote {
 
   /// Zapisany podpis klienta albo pusty napis.
   String signature;
+
+  /// Numer faktury wystawionej poza programem, pusty gdy jej nie ma.
+  String invoice;
+
+  /// „23%”, a dla stawki 0 „zw.” (program nie stosuje stawki 0%).
+  String get vatLabel => vat == 0 ? 'zw.' : '$vat%';
 
   /// Odcisk tego, co klient akceptuje.
   String get fingerprint => Signature.fingerprint({
@@ -144,6 +151,7 @@ class QuoteRepo {
     discountAmount: r['discount_amount'] as int,
     draft: r['draft'] == 1,
     signature: r['signature'] as String? ?? '',
+    invoice: r['invoice'] as String? ?? '',
     lines: [
       for (final l
           in groupedRows(
@@ -188,7 +196,7 @@ class QuoteRepo {
     final t = now();
     db.execute('BEGIN');
     db.execute(
-      'INSERT OR REPLACE INTO quotes(id,client_id,title,created_at,vat,discount_percent,discount_amount,draft,signature,updated_at,deleted) VALUES(?,?,?,?,?,?,?,?,?,?,0)',
+      'INSERT OR REPLACE INTO quotes(id,client_id,title,created_at,vat,discount_percent,discount_amount,draft,signature,invoice,updated_at,deleted) VALUES(?,?,?,?,?,?,?,?,?,?,?,0)',
       [
         q.id,
         q.clientId,
@@ -199,6 +207,7 @@ class QuoteRepo {
         q.discountAmount,
         q.draft ? 1 : null,
         q.signature.isEmpty ? null : q.signature,
+        q.invoice.isEmpty ? null : q.invoice,
         t,
       ],
     );

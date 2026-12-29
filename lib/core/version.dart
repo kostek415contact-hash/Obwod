@@ -1,3 +1,3 @@
 /// Zgodna z pubspec.yaml (pilnuje tego test/version_test.dart).
-const appVersion = '0.76.0';
+const appVersion = '0.77.0';
 const repository = 'kostek415contact-hash/Obwod';

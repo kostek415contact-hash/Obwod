@@ -10,11 +10,13 @@ typedef PdfJob = Future<Uint8List> Function(Report report);
 /// Ustawienia, z których korzystają dokumenty (dane firmy).
 const documentSettings = [
   'address',
+  'bank',
   'company',
   'email',
   'footer',
   'nip',
   'phone',
+  'vat_basis',
 ];
 
 /// Wykonuje [job] w osobnym wątku, żeby okno nie stawało, i przekazuje
