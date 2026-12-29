@@ -237,7 +237,11 @@ class Circuit {
       phases: (j['phases'] as num?)?.toInt() ?? 1,
       testVoltage: (j['testVoltage'] as num?)?.toInt() ?? 500,
       riso: n('riso'),
-      iso: (j['iso'] as Map<String, dynamic>?)?.cast<String, String>(),
+      // kopia, bo mapa źródłowa bywa zapamiętana
+      iso: switch (j['iso']) {
+        final Map<String, dynamic> m => Map<String, String>.from(m),
+        _ => null,
+      },
       rcdMa: (j['rcdMa'] as num?)?.toInt(),
       rcdType: s('rcdType', 'AC'),
       rcdButton: j['rcdButton'] as bool? ?? true,

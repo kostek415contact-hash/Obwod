@@ -12,6 +12,8 @@ import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/protocols_screen.dart';
 import 'package:obwod/modules/protocols/ui/instructions_screen.dart';
 
+part 'quick_entry_fields.dart';
+
 /// Kolejne punkty bez wyniku: wpisz odczyt, Enter i następny.
 class QuickEntry extends StatefulWidget {
   const QuickEntry(
@@ -47,6 +49,9 @@ class QuickEntry extends StatefulWidget {
 }
 
 class _QuickEntryState extends State<QuickEntry> {
+  /// [setState] dla części ekranu w osobnych plikach.
+  void update(VoidCallback f) => setState(f);
+
   late Test test = widget.test;
   late List<String> points = widget.points;
   int at = 0;
@@ -56,7 +61,7 @@ class _QuickEntryState extends State<QuickEntry> {
   final secondFocus = FocusNode();
 
   /// Wcześniejsze badania tego klienta, do podglądu obok nowego odczytu.
-  late final older = earlier(widget.p, widget.app.protocols.all());
+  late final older = earlier(widget.p, widget.app.protocols.peek());
 
   @override
   void initState() {
@@ -145,65 +150,8 @@ class _QuickEntryState extends State<QuickEntry> {
     go(0);
   }
 
-  void key(String k) {
-    final target = secondFocus.hasFocus ? second : value;
-    setState(() => target.text = typed(target.text, k));
-  }
-
   /// Niski ekran: klawiatura i wynik muszą się zmieścić razem.
   bool get short => MediaQuery.sizeOf(context).height < 700;
-
-  Widget field(
-    TextEditingController controller,
-    String label, {
-    bool first = false,
-  }) => TextField(
-    controller: controller,
-    focusNode: first ? focus : secondFocus,
-    autofocus: first,
-    // znak „>” przy izolacji wymaga innej klawiatury
-    keyboardType: usesKeypad
-        ? TextInputType.none
-        : test == Test.insulation
-        ? TextInputType.visiblePassword
-        : const TextInputType.numberWithOptions(decimal: true),
-    showCursor: true,
-    inputFormatters: test == Test.insulation ? insulationInput : decimalInput,
-    textInputAction: TextInputAction.done,
-    style: TextStyle(fontSize: short ? 28 : 44, fontWeight: FontWeight.bold),
-    decoration: InputDecoration(
-      isDense: short,
-      labelText: label,
-      border: const OutlineInputBorder(),
-    ),
-    onChanged: (_) => setState(() {}),
-    // kursor zostaje w polu na kolejny punkt
-    onEditingComplete: enter,
-  );
-
-  /// Pasek pokazujący, jak blisko granicy jest odczyt.
-  Widget gauge(double now, double limit) {
-    final over = now > limit;
-    final color = verdictColor(over ? Verdict.fail : Verdict.ok);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        LinearProgressIndicator(
-          value: (now / limit).clamp(0.0, 1.0),
-          minHeight: 10,
-          color: color,
-          borderRadius: BorderRadius.circular(5),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          over
-              ? 'za duża · dopuszczalnie ${formatNumber(limit, 3)} Ω'
-              : 'mieści się · dopuszczalnie ${formatNumber(limit, 3)} Ω',
-          style: TextStyle(color: color, fontWeight: FontWeight.bold),
-        ),
-      ],
-    );
-  }
 
   Widget warning(String text) => Container(
     margin: const EdgeInsets.only(top: 10),
@@ -244,18 +192,6 @@ class _QuickEntryState extends State<QuickEntry> {
       ],
     ),
   );
-
-  /// Na komputerze obok wpisywania jest lista punktów.
-  Widget entry(BuildContext context, Widget Function() list, Widget pad) {
-    if (!isWide(context)) return pad;
-    return Row(
-      children: [
-        SizedBox(width: 360, child: list()),
-        const VerticalDivider(width: 1),
-        Expanded(child: pad),
-      ],
-    );
-  }
 
   @override
   Widget build(BuildContext context) {

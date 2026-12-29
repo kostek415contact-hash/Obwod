@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import 'package:obwod/core/data/cache.dart';
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/protocols/data/protocol.dart';
 import 'package:obwod/modules/protocols/data/circuit.dart';
@@ -10,8 +11,23 @@ class ProtocolRepo {
   ProtocolRepo(this.db);
   final Database db;
 
+  /// Odczytany zapis każdego protokołu. Od nowa rozbierany jest tylko ten,
+  /// którego treść się zmieniła; rozbiór wszystkich zacinał pisanie. Obiekty
+  /// do edycji powstają z tego za każdym razem od nowa, więc nic z zapisanej
+  /// mapy nie może do nich trafić bez kopii.
+  static final _decoded =
+      Expando<Map<String, (String, Map<String, dynamic>)>>();
+
+  Map<String, dynamic> _data(String id, String text) {
+    final cache = _decoded[db] ??= {};
+    if (cache[id] case (final was, final data) when was == text) return data;
+    final data = jsonDecode(text) as Map<String, dynamic>;
+    cache[id] = (text, data);
+    return data;
+  }
+
   Protocol _from(Row r) {
-    final d = jsonDecode(r['data'] as String) as Map<String, dynamic>;
+    final d = _data(r['id'] as String, r['data'] as String);
     String s(String k) => d[k] as String? ?? '';
     return Protocol(
       id: r['id'] as String,
@@ -54,12 +70,46 @@ class ProtocolRepo {
     );
   }
 
-  List<Protocol> all() => db
-      .select(
-        'SELECT * FROM protocols WHERE deleted=0 ORDER BY created_at DESC',
-      )
-      .map(_from)
-      .toList();
+  static const _select =
+      'SELECT id,client_id,title,created_at,data FROM protocols WHERE deleted=0';
+
+  static final _shared = Expando<Map<String, (List<Object?>, Protocol)>>();
+
+  ResultSet _rows() => db.select('$_select ORDER BY created_at DESC');
+
+  /// Świeże obiekty, które wolno zmieniać.
+  List<Protocol> all() => _rows().map(_from).toList();
+
+  /// Te same protokoły tylko do czytania: list, przypomnień i porównań.
+  /// Obiekt powstaje od nowa dopiero po zmianie jego zapisu, więc nie wolno
+  /// go zmieniać ani otwierać w edytorze (do tego jest [byId]).
+  List<Protocol> peek() {
+    final cache = _shared[db] ??= {};
+    return memo(db, 'protocols', () {
+      final result = <Protocol>[];
+      for (final r in _rows()) {
+        final id = r['id'] as String;
+        final row = [r['client_id'], r['title'], r['created_at'], r['data']];
+        var hit = cache[id];
+        if (hit == null || !_same(hit.$1, row)) {
+          hit = cache[id] = (row, _from(r));
+        }
+        result.add(hit.$2);
+      }
+      return result;
+    }).toList();
+  }
+
+  static bool _same(List<Object?> a, List<Object?> b) {
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// Jeden protokół do edycji.
+  Protocol? byId(String id) =>
+      db.select('$_select AND id=?', [id]).map(_from).firstOrNull;
 
   void save(Protocol p) => db.execute(
     'INSERT OR REPLACE INTO protocols(id,client_id,title,created_at,data,updated_at,deleted) '
@@ -104,7 +154,7 @@ class ProtocolRepo {
 
   void delete(String id) {
     // zdjęć bez klienta nie widać nigdzie poza protokołem
-    for (final p in all().where((p) => p.id == id)) {
+    if (byId(id) case final p?) {
       for (final picture in [...p.pictures, ...p.attachments]) {
         db.execute(
           "UPDATE photos SET deleted=1, updated_at=? WHERE id=? AND client_id=''",

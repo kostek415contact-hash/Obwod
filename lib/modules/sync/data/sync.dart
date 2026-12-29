@@ -63,7 +63,7 @@ class Sync extends SyncBase with SyncAuth, SyncState {
   }
 
   /// Czy coś na tym urządzeniu czeka na wysłanie.
-  bool hasPending() => kinds.any((kind) {
+  bool hasPending([Iterable<String> only = kinds]) => only.any((kind) {
     final sent = sentDocs(kind);
     return readDocs(db, kind).entries.any(
       (e) => sent.containsKey(e.key)

@@ -69,6 +69,6 @@ int dueCount(AppData app) {
   return memo(
     app.db,
     'due:$today',
-    () => reminders(app.protocols.all()).length,
+    () => reminders(app.protocols.peek()).length,
   );
 }

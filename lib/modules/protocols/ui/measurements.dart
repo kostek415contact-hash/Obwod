@@ -13,6 +13,9 @@ import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/measurement_tree.dart';
 import 'package:obwod/modules/protocols/ui/pictures.dart';
 
+part 'measurements_toolbar.dart';
+part 'measurements_panels.dart';
+
 /// Zakładka pomiarów: na dużym ekranie drzewo i tabela, na telefonie lista
 /// punktów pogrupowana tak jak drzewo.
 class Measurements extends StatefulWidget {
@@ -24,6 +27,7 @@ class Measurements extends StatefulWidget {
     required this.onPictures,
     required this.onData,
     required this.change,
+    required this.typed,
     required this.onEdit,
     required this.onSeries,
     required this.onAdd,
@@ -38,7 +42,7 @@ class Measurements extends StatefulWidget {
   final VoidCallback onPictures, onData, onDescribe;
   final void Function(Test) onQuick;
   final VoidCallback saveSet;
-  final void Function(VoidCallback) change;
+  final void Function(VoidCallback) change, typed;
   final void Function(Circuit) onEdit, onDuplicate, onRemove;
   final void Function(String floor, String room) onSeries, onAdd;
 
@@ -50,6 +54,9 @@ class Measurements extends StatefulWidget {
 }
 
 class _MeasurementsState extends State<Measurements> {
+  /// [setState] dla części ekranu w osobnych plikach.
+  void update(VoidCallback f) => setState(f);
+
   Test test = Test.loop;
 
   /// Wybrana gałąź drzewa; null to wszystko.
@@ -66,7 +73,7 @@ class _MeasurementsState extends State<Measurements> {
   bool sheet = true;
 
   /// Starsze protokoły klienta do ostrzeżeń o nietypowym wyniku.
-  late final older = earlier(widget.p, widget.app.protocols.all());
+  late final older = earlier(widget.p, widget.app.protocols.peek());
 
   bool measured(Circuit c) => switch (test) {
     Test.rcd => c.testsRcd,
@@ -112,36 +119,6 @@ class _MeasurementsState extends State<Measurements> {
       .where((o) => o.level == c.level && o.room == c.room)
       .toList();
 
-  Future<void> fillDown(Circuit c) async {
-    final targets = below(c);
-    final device = c.breaker.isNotEmpty
-        ? c.breaker
-        : protectionLabel(c.type, formatNumber(c.amps ?? c.ia));
-    if (!await confirm(
-          context,
-          'Przenieść zabezpieczenie $device i ustawienia RCD do punktów '
-          'poniżej (${targets.length})? Odczyty się nie zmienią.',
-        ) ||
-        !mounted) {
-      return;
-    }
-    widget.change(() {
-      for (final t in targets) {
-        // nowy obiekt, żeby pola tabeli pokazały nowe wartości
-        final copy = Circuit.fromJson(t.toJson(), t.id);
-        copySettings(c, copy);
-        widget.p.circuits[widget.p.circuits.indexOf(t)] = copy;
-      }
-    });
-  }
-
-  Future<void> note(Circuit c) async {
-    final v = await askFields(context, 'Uwaga do punktu ${c.name}', {
-      'Uwaga': c.note,
-    });
-    if (v != null && mounted) widget.change(() => c.note = v[0]);
-  }
-
   Widget chips() => Wrap(
     spacing: 6,
     runSpacing: 6,
@@ -154,58 +131,6 @@ class _MeasurementsState extends State<Measurements> {
         ),
     ],
   );
-
-  /// Układ sieci dla widocznych punktów: cały protokół, piętro albo
-  /// pomieszczenie wybrane w drzewie.
-  Widget networkButton() {
-    final p = widget.p;
-    final shown = [
-      for (final c in p.circuits)
-        if ((floor == null || c.level == floor) &&
-            (room == null || c.room == room))
-          c,
-    ];
-    final used = {for (final c in shown) p.networkOf(c)};
-    final label = used.length > 1 ? 'mieszany' : used.firstOrNull ?? p.network;
-    return PopupMenuButton<String>(
-      tooltip: 'Układ sieci dla widocznych punktów',
-      onSelected: (n) => widget.change(() {
-        if (floor == null) p.network = n;
-        for (final c in shown) {
-          c.network = n;
-        }
-      }),
-      itemBuilder: (_) => [
-        for (final n in networks) PopupMenuItem(value: n, child: Text(n)),
-      ],
-      child: Chip(
-        avatar: const Icon(Icons.hub_outlined, size: 18),
-        label: Text('Układ: $label'),
-      ),
-    );
-  }
-
-  /// Przypisuje budynek punktom widocznym w wybranej gałęzi drzewa.
-  Future<void> setBuilding() async {
-    final shown = [
-      for (final c in widget.p.circuits)
-        if ((floor == null || c.level == floor) &&
-            (room == null || c.room == room))
-          c,
-    ];
-    final v = await askFields(
-      context,
-      'Budynek dla punktów (${shown.length})',
-      {'Budynek (puste: jeden)': shown.firstOrNull?.building ?? ''},
-    );
-    if (v == null || !mounted) return;
-    floor = room = null;
-    widget.change(() {
-      for (final c in shown) {
-        c.building = v[0].trim();
-      }
-    });
-  }
 
   /// Rzadsze działania na liście punktów.
   Widget more() => PopupMenuButton<VoidCallback>(
@@ -232,189 +157,6 @@ class _MeasurementsState extends State<Measurements> {
     ),
   );
 
-  /// W arkuszu pasek ma jeden wiersz, a rzadsze działania są w menu.
-  Widget sheetToolbar() {
-    final c = current;
-    PopupMenuItem<VoidCallback> item(String label, VoidCallback? action) =>
-        PopupMenuItem(
-          value: action,
-          enabled: action != null,
-          child: Text(label),
-        );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          sheetSwitch(),
-          FilledButton.icon(
-            onPressed: () => widget.onAdd(floor ?? '', room ?? ''),
-            icon: const Icon(Icons.add),
-            label: const Text('Punkt'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => widget.onSeries(floor ?? '', room ?? ''),
-            icon: const Icon(Icons.playlist_add),
-            label: const Text('Seria'),
-          ),
-          FilledButton.tonalIcon(
-            onPressed: () => widget.onQuick(test),
-            icon: const Icon(Icons.bolt),
-            label: const Text('Szybkie wpisywanie'),
-          ),
-          networkButton(),
-          PopupMenuButton<VoidCallback>(
-            tooltip: 'Wczytaj punkty',
-            onSelected: (action) => action(),
-            itemBuilder: (_) => [
-              item('Z opisu', widget.onDescribe),
-              for (final (_, label, action) in widget.imports)
-                item(label, action),
-            ],
-            child: const Chip(
-              avatar: Icon(Icons.download_outlined, size: 18),
-              label: Text('Wczytaj'),
-            ),
-          ),
-          PopupMenuButton<VoidCallback>(
-            tooltip: 'Więcej działań',
-            icon: const Icon(Icons.more_horiz),
-            onSelected: (action) => action(),
-            itemBuilder: (_) => [
-              item('Powiel', c == null ? null : () => widget.onDuplicate(c)),
-              item(
-                'Wypełnij w dół',
-                c == null || below(c).isEmpty ? null : () => fillDown(c),
-              ),
-              item('Uwaga', c == null ? null : () => note(c)),
-              item('Dopuszczalne R PE', askLimit),
-              item('Budynek', setBuilding),
-              if (widget.p.circuits.isNotEmpty)
-                item('Zapisz jako zestaw', widget.saveSet),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> askLimit() async {
-    final p = widget.p;
-    final v = await askFields(context, 'Dopuszczalne R PE', {
-      'Ω (puste: bez oceny)': p.forms['limit.pe'] ?? '',
-    });
-    if (v == null || !mounted) return;
-    widget.change(() {
-      final value = v[0].trim();
-      value.isEmpty ? p.forms.remove('limit.pe') : p.forms['limit.pe'] = value;
-    });
-  }
-
-  /// Pod arkuszem: ile punktów w jakim stanie i skróty.
-  Widget footer(List<CircuitGroup> visible) {
-    var good = 0, bad = 0, open = 0;
-    for (final g in visible) {
-      for (final c in g.circuits) {
-        switch (widget.p.assessCircuit(c).verdict) {
-          case Verdict.ok:
-            good++;
-          case Verdict.fail:
-            bad++;
-          case Verdict.incomplete:
-            open++;
-        }
-      }
-    }
-    final style = Theme.of(context).textTheme.bodySmall;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        spacing: 16,
-        children: [
-          Text(
-            'Punktów ${good + bad + open} · dobrych $good · złych $bad · '
-            'bez pomiaru $open',
-            style: style,
-          ),
-          Text(
-            'Enter: w dół · Tab: w prawo · Ctrl+D: powiel · Ctrl+Z: cofnij',
-            style: style,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget toolbar({required bool wide}) {
-    final c = wide ? current : null;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (!wide) chips(),
-          if (wide) sheetSwitch(),
-          FilledButton.tonalIcon(
-            onPressed: () => widget.onQuick(test),
-            icon: const Icon(Icons.bolt),
-            label: const Text('Szybkie wpisywanie'),
-          ),
-          if (wide)
-            FilledButton.icon(
-              onPressed: () => widget.onAdd(floor ?? '', room ?? ''),
-              icon: const Icon(Icons.add),
-              label: const Text('Punkt'),
-            ),
-          OutlinedButton.icon(
-            onPressed: () => widget.onSeries(floor ?? '', room ?? ''),
-            icon: const Icon(Icons.playlist_add),
-            label: const Text('Seria'),
-          ),
-          networkButton(),
-          if (widget.p.circuits.isNotEmpty) more(),
-          OutlinedButton.icon(
-            onPressed: widget.onDescribe,
-            icon: const Icon(Icons.edit_note),
-            label: const Text('Z opisu'),
-          ),
-          if (wide) ...[
-            OutlinedButton.icon(
-              onPressed: c == null ? null : () => widget.onDuplicate(c),
-              icon: const Icon(Icons.copy),
-              label: const Text('Powiel'),
-            ),
-            Tooltip(
-              message: 'Przenosi zabezpieczenie w dół, bez odczytów',
-              child: OutlinedButton.icon(
-                onPressed: c == null || below(c).isEmpty
-                    ? null
-                    : () => fillDown(c),
-                icon: const Icon(Icons.vertical_align_bottom),
-                label: const Text('Wypełnij w dół'),
-              ),
-            ),
-            OutlinedButton.icon(
-              onPressed: c == null ? null : () => note(c),
-              icon: const Icon(Icons.sticky_note_2_outlined),
-              label: const Text('Uwaga'),
-            ),
-          ],
-          for (final (icon, label, action) in widget.imports)
-            OutlinedButton.icon(
-              onPressed: action,
-              icon: Icon(icon),
-              label: Text(label),
-            ),
-        ],
-      ),
-    );
-  }
-
   /// Ścieżka wybranej gałęzi, np. „Pętla zwarcia › Parter › Kuchnia”.
   Widget path() => Padding(
     padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
@@ -428,140 +170,6 @@ class _MeasurementsState extends State<Measurements> {
       style: Theme.of(context).textTheme.bodySmall,
     ),
   );
-
-  /// Wyjaśnienie oceny zaznaczonego punktu albo pierwszego z błędem.
-  Widget? problem(List<CircuitGroup> visible, Map<String, int> numbers) {
-    final points = [?current, for (final g in visible) ...g.circuits];
-    for (final c in points) {
-      final why = explain(widget.p, c);
-      if (why.isEmpty) continue;
-      final error = Theme.of(context).colorScheme.error;
-      return Container(
-        margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          border: Border.all(color: error),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Text(
-          'Punkt ${numbers[c.id]} ${c.name}: ${why.join('; ')}',
-          style: TextStyle(color: error),
-        ),
-      );
-    }
-    return null;
-  }
-
-  /// Podpowiedź o nietypowym wyniku: zaznaczony punkt albo pierwszy taki.
-  Widget? odd(List<CircuitGroup> visible, Map<String, int> numbers) {
-    final points = [?current, for (final g in visible) ...g.circuits];
-    for (final c in points) {
-      final found = unusualOf(widget.p, c, older).firstOrNull;
-      if (found == null) continue;
-      final (reading, why) = found;
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-        child: Row(
-          children: [
-            Icon(Icons.warning_amber, color: Colors.amber.shade700),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Punkt ${numbers[c.id]} ${c.name}, wynik nietypowy. $why',
-              ),
-            ),
-            TextButton(
-              onPressed: () =>
-                  widget.change(() => keepReading(widget.p, c, reading)),
-              child: const Text('Zostaw, zmierzyłem tak'),
-            ),
-          ],
-        ),
-      );
-    }
-    return null;
-  }
-
-  /// Czego brakuje, choć punkty na to liczą.
-  Widget missing() {
-    final all = missingShared(widget.p.circuits);
-    if (all.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-      child: Text(
-        all.join('. '),
-        style: TextStyle(color: Theme.of(context).colorScheme.error),
-      ),
-    );
-  }
-
-  /// Granica dla ciągłości: bez niej odczyty są tylko zapisane.
-  Widget limit() {
-    final p = widget.p;
-    void set(String v) => widget.change(
-      () => v.isEmpty ? p.forms.remove('limit.pe') : p.forms['limit.pe'] = v,
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          const Text('Dopuszczalne R PE:'),
-          for (final v in const ['0,5', '1', '2'])
-            ChoiceChip(
-              label: Text('$v Ω'),
-              selected: p.forms['limit.pe'] == v,
-              onSelected: (on) => set(on ? v : ''),
-            ),
-          ActionChip(
-            label: Text(
-              const [null, '0,5', '1', '2'].contains(p.forms['limit.pe'])
-                  ? 'inna'
-                  : '${p.forms['limit.pe']} Ω',
-            ),
-            onPressed: () async {
-              final v = await askFields(context, 'Dopuszczalne R PE', {
-                'Ω (puste: bez oceny)': p.forms['limit.pe'] ?? '',
-              });
-              if (v != null && mounted) set(v[0].trim());
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget pictures() {
-    final place = placeName(floor ?? '', room ?? '');
-    final photos = protocolPhotos(
-      widget.app,
-      widget.p,
-    ).where((ph) => place.isEmpty || ph.room.startsWith(place)).take(6);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            'Zdjęcia i rysunki${place.isEmpty ? '' : ' · $place'}',
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-          for (final ph in photos)
-            PhotoThumbnail(widget.app, ph, onClosed: () => setState(() {})),
-          PictureButtons(
-            widget.app,
-            widget.p,
-            change: widget.change,
-            place: place,
-          ),
-        ],
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -640,7 +248,7 @@ class _MeasurementsState extends State<Measurements> {
                   Expanded(
                     child: CircuitTable(
                       p,
-                      own: ownProtections([...widget.app.protocols.all(), p]),
+                      own: ownProtections([...widget.app.protocols.peek(), p]),
                       visible,
                       test,
                       sheet: sheet,
@@ -650,6 +258,7 @@ class _MeasurementsState extends State<Measurements> {
                         if (selected != c.id) setState(() => selected = c.id);
                       },
                       change: widget.change,
+                      typed: widget.typed,
                       onEdit: widget.onEdit,
                       onDuplicate: widget.onDuplicate,
                       onRemove: widget.onRemove,

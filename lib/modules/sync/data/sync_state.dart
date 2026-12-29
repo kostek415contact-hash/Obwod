@@ -25,8 +25,7 @@ mixin SyncState on SyncBase {
     );
   }
 
-  static String encodeDoc(Doc doc) =>
-      jsonEncode({'data': doc.data, 'deleted': doc.deleted});
+  static String encodeDoc(Doc doc) => doc.encoded;
 
   /// Czy rekord jest taki sam, jak ostatnio na serwerze. Najpierw porównanie
   /// zapisu znak w znak, dopiero potem rozbieranie obu wersji.

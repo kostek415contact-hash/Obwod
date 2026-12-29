@@ -48,7 +48,7 @@ class _NewProtocolPanelState extends State<NewProtocolPanel> {
   @override
   Widget build(BuildContext context) {
     final client = widget.app.clients.byId(clientId);
-    final older = widget.app.protocols.all().any((p) => p.circuits.isNotEmpty);
+    final older = widget.app.protocols.peek().any((p) => p.circuits.isNotEmpty);
     final starts = <(String?, String)>[
       ('', 'pusty'),
       if (older) (null, 'z poprzedniego'),

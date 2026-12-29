@@ -3,20 +3,20 @@ import 'dart:async';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/modules/sync/data/live.dart';
 
-/// Tabele, których zmiana oznacza coś do wysłania.
+/// Tabele, których zmiana oznacza coś do wysłania, i rodzaj rekordu z każdej.
 const _watched = {
-  'clients',
-  'items',
-  'quotes',
-  'quote_lines',
-  'protocols',
-  'shopping',
-  'photos',
-  'visits',
-  'boards',
-  'payments',
-  'jobs',
-  'stock_moves',
+  'clients': 'client',
+  'items': 'item',
+  'quotes': 'quote',
+  'quote_lines': 'quote',
+  'protocols': 'protocol',
+  'shopping': 'shopping',
+  'photos': 'photo',
+  'visits': 'visit',
+  'boards': 'board',
+  'payments': 'payment',
+  'jobs': 'job',
+  'stock_moves': 'stock',
 };
 
 /// Synchronizacja po każdej zmianie, po sygnale z serwera i co pewien czas.
@@ -37,12 +37,16 @@ class AutoSync {
   StreamSubscription<Object?>? _changes;
   LiveUpdates? _live;
 
+  /// Rodzaje zmienione od ostatniego sprawdzenia: tylko je trzeba porównać.
+  final _dirty = <String>{};
+
   bool get enabled => app.sync.loggedIn && app.settings.get('sync.auto') != '0';
 
   void start() {
     _changes = app.db.updates
-        .where((u) => _watched.contains(u.tableName))
-        .listen((_) {
+        .where((u) => _watched.containsKey(u.tableName))
+        .listen((u) {
+          _dirty.add(_watched[u.tableName]!);
           if (!enabled) return;
           // czekamy, aż użytkownik skończy serię zmian
           _debounce?.cancel();
@@ -86,7 +90,9 @@ class AutoSync {
 
   /// Zapis pobranych danych też zmienia bazę: wtedy nie ma czego wysyłać.
   void _changed() {
-    if (app.sync.hasPending()) now();
+    final changed = {..._dirty};
+    _dirty.clear();
+    if (app.sync.hasPending(changed)) now();
   }
 
   Future<void> now() async {

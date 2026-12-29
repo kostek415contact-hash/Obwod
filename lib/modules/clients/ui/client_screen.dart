@@ -108,7 +108,7 @@ class _ClientScreenState extends State<ClientScreen> {
   Widget build(BuildContext context) {
     final app = widget.app;
     final protocols = app.protocols
-        .all()
+        .peek()
         .where((p) => p.clientId == client.id)
         .toList();
     final quotes = app.quotes
@@ -183,7 +183,7 @@ class _ClientScreenState extends State<ClientScreen> {
             if (p.nextDate.isNotEmpty) 'następne: ${p.nextDate}',
           ].join(' · '),
           amount: '',
-          open: () => open(ProtocolEditor(app, p)),
+          open: () => open(ProtocolEditor(app, app.protocols.byId(p.id) ?? p)),
           delete: () => askDelete(
             'Usunąć ten protokół?',
             () => app.protocols.delete(p.id),
@@ -299,7 +299,8 @@ class _ClientScreenState extends State<ClientScreen> {
                 if (p.nextDate.isNotEmpty) 'następne: ${p.nextDate}',
               ].join(' · '),
             ),
-            onTap: () => open(ProtocolEditor(app, p)),
+            onTap: () =>
+                open(ProtocolEditor(app, app.protocols.byId(p.id) ?? p)),
             trailing: trash(
               'Usunąć ten protokół?',
               () => app.protocols.delete(p.id),

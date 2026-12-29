@@ -27,16 +27,34 @@ int? parseQty(String s) => parseDecimal(s, 1000);
 
 /// Wyszukiwanie bez polskich znaków i po fragmentach słów.
 String fold(String s) {
-  const from = 'ąćęłńóśźż';
-  const to = 'acelnoszz';
-  var r = s.toLowerCase();
-  for (var i = 0; i < from.length; i++) {
-    r = r.replaceAll(from[i], to[i]);
+  final lower = s.toLowerCase();
+  // jedno przejście: wyszukiwanie woła to dla każdej pozycji po każdym znaku
+  StringBuffer? out;
+  var from = 0;
+  for (var i = 0; i < lower.length; i++) {
+    final plain = _plain[lower.codeUnitAt(i)];
+    if (plain == null) continue;
+    (out ??= StringBuffer())
+      ..write(lower.substring(from, i))
+      ..write(plain);
+    from = i + 1;
   }
-  return r;
+  return out == null ? lower : (out..write(lower.substring(from))).toString();
 }
 
+final _plain = {
+  for (var i = 0; i < 9; i++) 'ąćęłńóśźż'.codeUnitAt(i): 'acelnoszz'[i],
+};
+
+final _spaces = RegExp(r'\s+');
+var _query = '';
+var _words = const <String>[''];
+
 bool matches(String haystack, String query) {
-  final h = fold(haystack);
-  return fold(query).split(RegExp(r'\s+')).every(h.contains);
+  if (query.isEmpty) return true;
+  if (query != _query) {
+    _query = query;
+    _words = fold(query).split(_spaces);
+  }
+  return _words.every(fold(haystack).contains);
 }

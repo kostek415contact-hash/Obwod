@@ -28,7 +28,7 @@ String _valueOf(Protocol p, String key) => switch (key) {
 /// Przy pierwszym otwarciu ekranu przenosi tam dane z ostatniego protokołu.
 void seedProtocolData(AppData app) {
   if (app.settings.get('proto.seeded') == '1') return;
-  final last = app.protocols.all().firstOrNull;
+  final last = app.protocols.peek().firstOrNull;
   final from = last ?? Protocol(meter: 'Sonel MPI-520');
   for (final key in _keys) {
     if (app.settings.get('proto.$key').isEmpty) {
@@ -72,9 +72,9 @@ void applyProtocolData(AppData app, Protocol p) {
 
 /// Nowy protokół z numerem i stałymi danymi.
 Protocol blankProtocol(AppData app) {
-  final last = app.protocols.all().firstOrNull;
+  final last = app.protocols.peek().firstOrNull;
   final d = DateTime.now();
-  final thisYear = app.protocols.all().where(
+  final thisYear = app.protocols.peek().where(
     (p) => DateTime.fromMillisecondsSinceEpoch(p.createdAt).year == d.year,
   );
   final p = Protocol(

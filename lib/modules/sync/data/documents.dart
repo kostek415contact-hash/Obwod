@@ -17,6 +17,9 @@ class Doc {
   final Map<String, dynamic> data;
   final bool deleted;
 
+  /// Zapis do tabeli stanu synchronizacji.
+  late final String encoded = jsonEncode({'data': data, 'deleted': deleted});
+
   /// Zapis niezależny od kolejności kluczy, do porównań.
   late final String canonical = deleted ? 'deleted' : jsonEncode(_sorted(data));
 
@@ -116,8 +119,50 @@ const _optional = {
 const _line = ['id', 'kind', 'name', 'unit', 'price', 'qty', 'buy_price'];
 
 /// Wszystkie lokalne rekordy danego rodzaju, także usunięte.
-Map<String, Doc> readDocs(Database db, String kind) =>
-    memo(db, 'docs:$kind', () => _readDocs(db, kind));
+Map<String, Doc> readDocs(Database db, String kind) => memo(
+  db,
+  'docs:$kind',
+  () {
+    // niezmieniony rekord zostaje tym samym obiektem, razem z gotowym
+    // zapisem: inaczej każda zmiana kazała kodować całą bazę od nowa
+    final last = (_last[db] ??= {})[kind] ?? const <String, Doc>{};
+    final docs = _readDocs(db, kind).map((id, doc) {
+      final old = last[id];
+      return MapEntry(
+        id,
+        old != null && old.deleted == doc.deleted && _equal(old.data, doc.data)
+            ? old
+            : doc,
+      );
+    });
+    return _last[db]![kind] = docs;
+  },
+);
+
+final _last = Expando<Map<String, Map<String, Doc>>>();
+
+/// Czy dane rekordu są takie same, razem z kolejnością kluczy.
+bool _equal(Object? a, Object? b) {
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    final other = b.entries.iterator;
+    for (final e in a.entries) {
+      other.moveNext();
+      if (e.key != other.current.key || !_equal(e.value, other.current.value)) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_equal(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
+}
 
 Map<String, Doc> _readDocs(Database db, String kind) {
   if (kind == 'company') {

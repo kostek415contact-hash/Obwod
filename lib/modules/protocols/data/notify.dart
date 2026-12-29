@@ -14,7 +14,7 @@ typedef Notice = ({int at, String title, String text});
 List<Notice> notices(AppData app, {DateTime? now}) {
   final from = now ?? DateTime.now();
   final result = <Notice>[];
-  for (final r in reminders(app.protocols.all(), today: from, ahead: 3650)) {
+  for (final r in reminders(app.protocols.peek(), today: from, ahead: 3650)) {
     for (final before in [14, 0]) {
       final at = DateTime(r.due.year, r.due.month, r.due.day - before, 9);
       if (!at.isAfter(from)) continue;

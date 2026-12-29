@@ -41,7 +41,10 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
   /// Filtr szerokiej listy: 0 wszystkie, 1 w toku, 2 do ponowienia.
   int filter = 0;
 
-  Future<void> open(Protocol p) async {
+  /// [shown] bywa wierszem listy tylko do czytania, więc edytor dostaje
+  /// własną kopię z bazy.
+  Future<void> open(Protocol shown) async {
+    final p = widget.app.protocols.byId(shown.id) ?? shown;
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => ProtocolEditor(widget.app, p)),
@@ -51,7 +54,7 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
 
   /// Terminy kolejnych badań w tabeli, z kontaktem i nowym protokołem.
   Widget dueTable() {
-    final list = reminders(widget.app.protocols.all());
+    final list = reminders(widget.app.protocols.peek());
     if (list.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(16),
@@ -99,7 +102,7 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
   }
 
   List<Widget> dueSoon() {
-    final list = reminders(widget.app.protocols.all());
+    final list = reminders(widget.app.protocols.peek());
     if (list.isEmpty) return [];
     return [
       Card(
@@ -183,12 +186,10 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final names = widget.app.clients.names();
     final rows = [
-      for (final p in widget.app.protocols.all())
-        (
-          protocol: p,
-          client: widget.app.clients.byId(p.clientId)?.name ?? 'Bez klienta',
-        ),
+      for (final p in widget.app.protocols.peek())
+        (protocol: p, client: names[p.clientId] ?? 'Bez klienta'),
     ].where((r) => matches('${r.client} ${r.protocol.title}', query)).toList();
     final wide = MediaQuery.sizeOf(context).width >= 800;
     final panel = MediaQuery.sizeOf(context).width >= railFrom;

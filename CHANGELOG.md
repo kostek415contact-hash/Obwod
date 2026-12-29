@@ -1,5 +1,18 @@
 # Zmiany
 
+## 0.58.0
+
+Płynność (w wyglądzie i obsłudze nic się nie zmienia):
+
+- Wpisywanie odczytów w tabeli pomiarów: zapis nadal po każdym znaku, a oceny
+  i ostrzeżenia odświeżają się po 0,2 s przerwy w pisaniu.
+- Protokoły nie są już czytane z bazy od nowa przy każdym przerysowaniu.
+- Sprawdzenie, czy jest co wysłać na serwer, porównuje tylko to, co się
+  zmieniło.
+- Szybsze wyszukiwanie.
+
+Porządek w kodzie: osiem dużych plików podzielonych na mniejsze.
+
 ## 0.57.0
 
 Układy komputerowe na pozostałych ekranach. Telefon bez zmian.
