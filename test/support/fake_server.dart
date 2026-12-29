@@ -15,7 +15,7 @@ class FakeServer {
       r: {
         'id': 'id-$r',
         'email': '$r@test.pl',
-        'password': 'test-haslo-123',
+        'password': 'test-haslo-12345',
         'role': r,
         'can_prices': false,
         'can_delete': false,
@@ -24,6 +24,7 @@ class FakeServer {
       },
   };
   final groups = <Map<String, dynamic>>[];
+  final devices = <Map<String, dynamic>>[];
   var _clock = 0;
 
   /// Otwarte połączenia realtime i te, które poprosiły o zmiany rekordów.
@@ -111,6 +112,36 @@ class FakeServer {
       status = 401;
     } else if (me['blocked'] == true) {
       status = 403;
+    } else if (path.contains('/devices/')) {
+      final id = path.split('/').last;
+      if (req.method == 'GET') {
+        final filter = req.uri.queryParameters['filter'] ?? '';
+        final v = [
+          for (final m in RegExp('"([^"]*)"').allMatches(filter)) m[1]!,
+        ];
+        reply = {
+          'items': [
+            for (final d in devices)
+              if ((role == 'owner' || d['user'] == me['id']) &&
+                  (v.isEmpty || (d['user'] == v[0] && d['device'] == v[1])))
+                d,
+          ],
+        };
+      } else if (req.method == 'POST') {
+        final d = {
+          ...body,
+          'id': 'd${++_clock}',
+          'seen': DateTime.now().toUtc().toIso8601String(),
+        };
+        devices.add(d);
+        reply = d;
+      } else if (req.method == 'DELETE') {
+        devices.removeWhere((d) => d['id'] == id);
+        reply = {};
+      } else {
+        final d = devices.firstWhere((d) => d['id'] == id)..addAll(body);
+        reply = d;
+      }
     } else if (path.contains('/groups/')) {
       final id = path.split('/').last;
       final found = groups.where((g) => g['id'] == id);
@@ -208,6 +239,11 @@ class FakeServer {
         reply = {
           'items': role == 'owner' ? users.values.toList() : [me],
         };
+      } else if (req.method == 'PATCH' &&
+          id == me['id'] &&
+          body['oldPassword'] == me['password']) {
+        me['password'] = body['password'];
+        reply = me;
       } else if (role != 'owner' || id == me['id']) {
         status = 403;
       } else if (req.method == 'POST') {

@@ -961,7 +961,7 @@ void main() {
     final app = AppData(openDatabase(null), '.');
     await t.runAsync(() async {
       await fake.start();
-      await app.sync.login(fake.url, 'owner@test.pl', 'test-haslo-123');
+      await app.sync.login(fake.url, 'owner@test.pl', 'test-haslo-12345');
     });
     addTearDown(() => fake.http.close(force: true));
     // bez pumpAndSettle: kręciołek czekania przewinąłby zegar testu

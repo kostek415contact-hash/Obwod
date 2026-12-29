@@ -47,15 +47,19 @@ for m in 1798000000_obwod.js 1798400000_users.js 1798500000_photos.js 1798600000
   1798700000_shopping.js 1798800000_editing.js 1798900000_visits.js 1799000000_boards.js \
   1799100000_payments.js 1799200000_jobs.js \
   1799300000_stock.js 1799400000_first_owner.js \
-  1799500000_presets.js 1799600000_permissions.js 1799700000_approval.js 1799800000_mine.js; do
+  1799500000_presets.js 1799600000_permissions.js 1799700000_approval.js 1799800000_mine.js 1799900000_security.js; do
   curl -fL -o "/opt/pocketbase/pb_migrations/$m" \
     "https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/server/pb_migrations/$m"
 done
 
 printf 'E-mail administratora: '
 read -r email
-printf 'Hasło (minimum 10 znaków): '
+printf 'Hasło (minimum 15 znaków): '
 stty -echo; read -r pass; stty echo; echo
+while [ "${#pass}" -lt 15 ]; do
+  printf 'Za krótkie. Hasło (minimum 15 znaków): '
+  stty -echo; read -r pass; stty echo; echo
+done
 runuser -u pocketbase -- /opt/pocketbase/pocketbase superuser upsert "$email" "$pass" --dir=/opt/pocketbase/pb_data
 unset pass
 

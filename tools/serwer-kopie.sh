@@ -156,6 +156,15 @@ run() {
   return $result
 }
 
+# urządzenia po tym znaku poznają, że mają przyjąć stan z serwera od nowa
+mark_restored() { # mark_restored PLIK_BAZY
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    sqlite3 "$1" ".timeout 10000" "UPDATE users SET epoch='$(date +%s)-$$';" 2>/dev/null && return 0
+    sleep 1
+  done
+  echo "UWAGA: nie zapisałem znaku przywrócenia. Na urządzeniach wyloguj się, zmień serwer i zaloguj od nowa." >&2
+}
+
 restore() { # restore PLIK [glowna|testowa]
   file=$1; set=${2:-}
   [ -f "$file" ] || fail "nie ma pliku $file (lista: obwod-kopia lista)"
@@ -177,7 +186,10 @@ restore() { # restore PLIK [glowna|testowa]
   tar -xzf "$file" -C "$data" --exclude=./pb_migrations
   chown -R "$owner" "$data" 2>/dev/null || true
   [ -n "${SKIP_SERVICE:-}" ] || systemctl start "$service"
+  mark_restored "$data/data.db"
+  chown -R "$owner" "$data" 2>/dev/null || true
   echo "Przywrócono. Poprzednie dane: $aside"
+  echo "Wróciły też konta i hasła z dnia kopii. Urządzenia pobiorą dane przy następnej synchronizacji." 
 }
 
 case "${1:-teraz}" in

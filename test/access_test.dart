@@ -55,7 +55,7 @@ void main() {
       final dir = await Directory.systemTemp.createTemp('obwod-access');
       addTearDown(() => dir.delete(recursive: true));
       final app = AppData(openDatabase(null), dir.path);
-      await app.sync.login(url!, email, 'test-haslo-123');
+      await app.sync.login(url!, email, 'test-haslo-12345');
       return app;
     }
 
@@ -68,7 +68,7 @@ void main() {
     var group = (await repo.groups()).singleWhere((g) => g.name == mine);
     await repo.save(
       User(email: mine, group: group.id, perms: group.perms),
-      password: 'test-haslo-123',
+      password: 'test-haslo-12345',
     );
     Future<User> account() async =>
         (await repo.all()).singleWhere((u) => u.email == mine);
@@ -133,7 +133,7 @@ void main() {
       final dir = await Directory.systemTemp.createTemp('obwod-approve');
       addTearDown(() => dir.delete(recursive: true));
       final app = AppData(openDatabase(null), dir.path);
-      await app.sync.login(url!, email, 'test-haslo-123');
+      await app.sync.login(url!, email, 'test-haslo-12345');
       return app;
     }
 
@@ -142,7 +142,7 @@ void main() {
     final mail = 'pomiar${DateTime.now().microsecondsSinceEpoch}@test.pl';
     await repo.save(
       User(email: mail, perms: starterGroups()['Pomiarowiec']!),
-      password: 'test-haslo-123',
+      password: 'test-haslo-12345',
     );
     final client = Client(name: 'Zatwierdzanie');
     owner.clients.save(client);
@@ -188,7 +188,7 @@ void main() {
       final dir = await Directory.systemTemp.createTemp('obwod-mine');
       addTearDown(() => dir.delete(recursive: true));
       final app = AppData(openDatabase(null), dir.path);
-      await app.sync.login(url!, email, 'test-haslo-123');
+      await app.sync.login(url!, email, 'test-haslo-12345');
       return app;
     }
 
@@ -200,7 +200,7 @@ void main() {
         email: mail,
         perms: {...starterGroups()['Pomiarowiec']!, 'client.mine'},
       ),
-      password: 'test-haslo-123',
+      password: 'test-haslo-12345',
     );
     final mineClient = Client(name: 'Przydzielony');
     final other = Client(name: 'Cudzy');

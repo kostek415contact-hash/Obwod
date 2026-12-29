@@ -6,6 +6,7 @@ import 'package:obwod/core/util/input.dart';
 import 'package:obwod/modules/scanner/ui/scanner.dart';
 import 'package:obwod/modules/sync/data/api.dart';
 import 'package:obwod/modules/sync/data/pairing.dart';
+import 'package:obwod/modules/sync/data/sync_auth.dart';
 
 /// Logowanie do serwera albo założenie pierwszego konta właściciela.
 class LoginForm extends StatefulWidget {
@@ -76,8 +77,10 @@ class _LoginFormState extends State<LoginForm> {
         );
       }
       if (creating) {
-        if (password.text.length < 8) {
-          throw const FormatException('Hasło musi mieć co najmniej 8 znaków.');
+        if (password.text.length < minPassword) {
+          throw const FormatException(
+            'Hasło musi mieć co najmniej $minPassword znaków.',
+          );
         }
         if (password.text != repeat.text) {
           throw const FormatException('Hasła nie są takie same.');
@@ -173,7 +176,11 @@ class _LoginFormState extends State<LoginForm> {
       ],
       field(server, 'Adres serwera, np. 192.168.1.50:8090'),
       field(email, 'E-mail'),
-      field(password, 'Hasło', hidden: true),
+      field(
+        password,
+        creating ? 'Hasło (min. $minPassword znaków)' : 'Hasło',
+        hidden: true,
+      ),
       if (creating) field(repeat, 'Powtórz hasło', hidden: true),
       const SizedBox(height: 12),
       mainButton(context, creating ? 'Utwórz konto i zaloguj' : 'Zaloguj', () {

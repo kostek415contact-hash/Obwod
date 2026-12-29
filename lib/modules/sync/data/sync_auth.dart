@@ -1,6 +1,9 @@
 import 'package:obwod/modules/sync/data/api.dart';
 import 'package:obwod/modules/sync/data/sync_base.dart';
 
+/// Najkrótsze nowe hasło; serwer pilnuje tego samego.
+const minPassword = 15;
+
 /// Konto na serwerze: zakładanie, logowanie i wylogowanie.
 mixin SyncAuth on SyncBase {
   /// Zakłada pierwsze konto na pustym serwerze i od razu się loguje.
@@ -46,6 +49,8 @@ mixin SyncAuth on SyncBase {
       db.execute('DELETE FROM photo_uploads');
       settings.set('sync.cursor', '');
       settings.set('sync.account', account);
+      settings.set('sync.epoch', '');
+      settings.set('sync.restored', '');
     }
     settings.set('sync.server', url);
     settings.set('sync.email', identity.trim());
@@ -54,8 +59,9 @@ mixin SyncAuth on SyncBase {
 
   void remember(Map<String, dynamic> auth) {
     final record = auth['record'] as Map<String, dynamic>;
+    _noteRestore(record);
     settings.set('sync.users', record.containsKey('can_prices') ? '1' : '0');
-    settings.set('sync.token', auth['token'] as String);
+    token = auth['token'] as String;
     String flag(String key) => record[key] == true ? '1' : '0';
     final next = {
       'sync.role': record['role'] as String? ?? '',
@@ -76,5 +82,35 @@ mixin SyncAuth on SyncBase {
     );
   }
 
-  void logout() => settings.set('sync.token', '');
+  /// Serwer przywrócono z kopii: zapomniany stan synchronizacji sprawia, że
+  /// obowiązuje wersja z serwera, różniące się wersje z tego urządzenia idą do
+  /// odłożonych zmian, a to, czego w kopii nie było, zostaje wysłane od nowa.
+  void _noteRestore(Map<String, dynamic> record) {
+    if (!record.containsKey('epoch')) return;
+    final epoch = record['epoch'] as String? ?? '';
+    if (epoch == settings.get('sync.epoch')) return;
+    settings.set('sync.epoch', epoch);
+    if (db.select('SELECT 1 FROM sync_state LIMIT 1').isEmpty) return;
+    db.execute('DELETE FROM sync_state');
+    db.execute('DELETE FROM photo_uploads');
+    settings.set('sync.cursor', '');
+    settings.set('sync.restored', '1');
+  }
+
+  void logout() => token = '';
+
+  /// Zmiana własnego hasła. Serwer unieważnia wszystkie logowania tej osoby,
+  /// więc to urządzenie loguje się od razu od nowa.
+  Future<void> changePassword(String old, String password) async {
+    await api.call(
+      'PATCH',
+      '$usersPath/records/$userId',
+      body: {
+        'oldPassword': old,
+        'password': password,
+        'passwordConfirm': password,
+      },
+    );
+    await login(server, email, password);
+  }
 }

@@ -27,7 +27,7 @@ jobs:
         with:
           flutter-version: 3.50.4
           channel: stable
-      - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev ninja-build clang cmake pkg-config
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libsecret-1-dev ninja-build clang cmake pkg-config
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
@@ -112,18 +112,18 @@ jobs:
           curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8090/api/health
           # konta zakłada ten sam skrypt, którego używa się na serwerze
           for n in 1:owner 2:worker 3:viewer; do
-            printf '%s@test.pl\ntest-haslo-123\n%s\n' "${n#*:}" "${n%:*}" |
+            printf '%s@test.pl\ntest-haslo-12345\n%s\n' "${n#*:}" "${n%:*}" |
               PB_DIR=/tmp/pb SKIP_SERVICE=1 sh "$GITHUB_WORKSPACE/tools/konto.sh"
           done
           api=http://127.0.0.1:8090/api/collections
           # nikt nie może sam założyć konta
           code=$(curl -s -o /dev/null -w '%{http_code}' $api/users/records -H 'content-type: application/json' \
-            -d '{"email":"x@test.pl","password":"test-haslo-123","passwordConfirm":"test-haslo-123","role":"owner"}')
+            -d '{"email":"x@test.pl","password":"test-haslo-12345","passwordConfirm":"test-haslo-12345","role":"owner"}')
           echo "Rejestracja bez logowania: HTTP $code"
           case "$code" in 400|403) ;; *) exit 1 ;; esac
           # i takie konto naprawdę nie istnieje
           login=$(curl -s -o /dev/null -w '%{http_code}' $api/users/auth-with-password -H 'content-type: application/json' \
-            -d '{"identity":"x@test.pl","password":"test-haslo-123"}')
+            -d '{"identity":"x@test.pl","password":"test-haslo-12345"}')
           test "$login" = 400
       - name: Pierwsze konto na pustym serwerze (tak jak zakłada je program)
         run: |
@@ -133,7 +133,7 @@ jobs:
           api=http://127.0.0.1:8092/api/collections/users
           create() {
             curl -s -o /dev/null -w '%{http_code}' $api/records -H 'content-type: application/json' \
-              -d "{\"email\":\"$1\",\"password\":\"test-haslo-123\",\"passwordConfirm\":\"test-haslo-123\",\"role\":\"$2\"}"
+              -d "{\"email\":\"$1\",\"password\":\"test-haslo-12345\",\"passwordConfirm\":\"test-haslo-12345\",\"role\":\"$2\"}"
           }
           code=$(create pracownik@test.pl worker); echo "pracownik: $code"
           case "$code" in 400|403) ;; *) exit 1 ;; esac
@@ -142,7 +142,7 @@ jobs:
           code=$(create drugi@test.pl owner); echo "drugi: $code"
           case "$code" in 400|403) ;; *) exit 1 ;; esac
           curl -fsS $api/auth-with-password -H 'content-type: application/json' \
-            -d '{"identity":"pierwszy@test.pl","password":"test-haslo-123"}' >/dev/null
+            -d '{"identity":"pierwszy@test.pl","password":"test-haslo-12345"}' >/dev/null
       - name: Kopie serwera i przywracanie na prawdziwym PocketBase
         run: |
           export PB_DIR=/tmp/pb PB_DATA=/tmp/pb/pb_data KOPIE_DIR=/tmp/kopie KOPIE_CONF=/tmp/kopie.conf
@@ -151,6 +151,54 @@ jobs:
           sh "$GITHUB_WORKSPACE/tools/serwer-kopie.sh"
           /tmp/kbin/obwod-kopia teraz
           grep -q 'udana' /tmp/kopie/stan.txt
+      - name: Stare krótkie hasło działa po zmianie zasad
+        run: |
+          cd /tmp/pb
+          mkdir stare && cp pb_migrations/*.js stare/ && rm stare/1799900000_security.js
+          serve() { ./pocketbase serve --http=127.0.0.1:8094 --dir=/tmp/pb/pb_data_stare --migrationsDir="$1" > serve3.log 2>&1 & pid=$!
+            curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8094/api/health; }
+          api=http://127.0.0.1:8094/api/collections
+          code() { curl -s -o /dev/null -w '%{http_code}' "$@" -H 'content-type: application/json'; }
+          login() { code $api/users/auth-with-password -d "{\"identity\":\"$1\",\"password\":\"$2\"}"; }
+          serve stare
+          got=$(code $api/users/records -d '{"email":"stary@test.pl","password":"krotkie8","passwordConfirm":"krotkie8","role":"owner"}')
+          test "$got" = 200
+          kill $pid; wait $pid || true
+          serve pb_migrations
+          test "$(login stary@test.pl krotkie8)" = 200
+          ./pocketbase superuser upsert ci@test.pl ci-haslo-tylko-do-testow --dir=/tmp/pb/pb_data_stare
+          token=$(curl -fsS $api/_superusers/auth-with-password -H 'content-type: application/json' \
+            -d '{"identity":"ci@test.pl","password":"ci-haslo-tylko-do-testow"}' | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+          id=$(curl -fsS $api/users/records -H "authorization: $token" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+          # zmiana innych danych konta nie wymaga nowego hasła
+          test "$(code -X PATCH $api/users/records/$id -H "authorization: $token" -d '{"name":"Jan"}')" = 200
+          # nowe hasło musi mieć 15 znaków
+          test "$(code -X PATCH $api/users/records/$id -H "authorization: $token" -d '{"password":"krotkie9","passwordConfirm":"krotkie9"}')" = 400
+          test "$(login stary@test.pl krotkie8)" = 200
+          kill $pid
+      - name: Limit prób logowania działa, a potem nie przeszkadza testom
+        run: |
+          api=http://127.0.0.1:8090/api
+          /tmp/pb/pocketbase superuser upsert ci@test.pl ci-haslo-tylko-do-testow --dir=/tmp/pb/pb_data
+          # żeton administratora bierzemy, zanim wyczerpiemy limit
+          token=$(curl -fsS $api/collections/_superusers/auth-with-password -H 'content-type: application/json' \
+            -d '{"identity":"ci@test.pl","password":"ci-haslo-tylko-do-testow"}' | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+          test -n "$token"
+          guess() {
+            curl -s -o /dev/null -w '%{http_code}' $api/collections/users/auth-with-password \
+              -H 'content-type: application/json' -d '{"identity":"x@test.pl","password":"zle-haslo-do-proby"}'
+          }
+          for n in 1 2 3 4 5 6 7 8 9 10 11 12; do code=$(guess); done
+          echo "Po dwunastu próbach: HTTP $code"
+          test "$code" = 429
+          # testy logują się często z jednego adresu: na tym serwerze wyłączamy limit
+          curl -fsS -X PATCH $api/settings -H "authorization: $token" -H 'content-type: application/json' \
+            -d '{"rateLimits":{"enabled":false}}' >/dev/null
+          for n in $(seq 30); do test "$(guess)" != 429; done
+      - name: Kopia i przywrócenie bazy testowej, od programu do programu
+        run: flutter test test/restore_test.dart
+        env:
+          OBWOD_TEST_PB: /tmp/pb/pocketbase
       - run: flutter test test/sync_test.dart
         env:
           OBWOD_TEST_SERVER: http://127.0.0.1:8090

@@ -1,5 +1,15 @@
 # Zmiany
 
+## 0.69.0
+
+- Klucz logowania w magazynie kluczy systemu, nie w bazie (starsze logowanie przenosi się samo).
+- PIN przy otwieraniu programu (Ustawienia → Zabezpieczenia), na telefonie także odcisk palca. Działa bez sieci.
+- Nowe hasła od 15 znaków; dotychczasowe działają.
+- Serwer: limit 10 prób logowania na minutę.
+- Synchronizacja → „Urządzenia i hasło”: lista urządzeń, zmiana hasła i wylogowanie zgubionego (wylogowuje wszystkie urządzenia tej osoby).
+- Adresy Tailscale (100.x i *.ts.net) działają po http.
+- Po przywróceniu kopii serwera aplikacja sama przyjmuje stan z serwera; różnice trafiają do odłożonych zmian.
+
 ## 0.68.0
 
 - Serwer na Proxmoksie: codzienne kopie (7 dziennych, 4 tygodniowe, 3 miesięczne), druga kopia poza serwerem, cotygodniowa próba przywrócenia i przywracanie (`tools/serwer-kopie.sh`).

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' show ValueNotifier;
 import 'package:sqlite3/sqlite3.dart';
 
+import 'package:obwod/core/data/secrets.dart';
 import 'package:obwod/modules/boards/data/boards.dart';
 import 'package:obwod/modules/clients/data/clients.dart';
 import 'package:obwod/modules/clients/data/visits.dart';
@@ -21,7 +22,7 @@ import 'package:obwod/modules/users/data/access.dart';
 import 'package:obwod/core/ui/theme.dart';
 
 class AppData {
-  AppData(this.db, this.directory)
+  AppData(this.db, this.directory, {Secrets? secrets})
     : clients = ClientRepo(db),
       prices = PriceRepo(db),
       quotes = QuoteRepo(db),
@@ -34,7 +35,7 @@ class AppData {
       payments = PaymentRepo(db),
       jobs = JobRepo(db),
       stock = StockRepo(db),
-      sync = Sync(db, directory) {
+      sync = Sync(db, directory, secrets) {
     importPresets(db);
     clients.scope = quotes.scope = protocols.scope = _mine;
     clients.added = (id) => settings.set(

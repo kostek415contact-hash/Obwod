@@ -119,6 +119,22 @@ class ServerBackups {
     }
     final target = dataDirectory;
     await Isolate.run(() => extractFileToDisk(path, target));
+    _markRestored(p.join(target, 'data.db'));
+  }
+}
+
+/// Urządzenia po tym poznają, że mają przyjąć stan z serwera od nowa.
+void _markRestored(String database) {
+  final db = sqlite3.open(database);
+  try {
+    final columns = db.select('PRAGMA table_info(users)');
+    if (columns.any((c) => c['name'] == 'epoch')) {
+      db.execute('UPDATE users SET epoch = ?', [
+        '${DateTime.now().millisecondsSinceEpoch}',
+      ]);
+    }
+  } finally {
+    db.close();
   }
 }
 

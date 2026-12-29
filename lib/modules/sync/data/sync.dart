@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:obwod/core/version.dart';
+import 'package:obwod/modules/users/data/devices.dart';
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/photos/data/photo_sync.dart';
 import 'package:obwod/modules/sync/data/api.dart';
@@ -17,7 +19,34 @@ const deleteLimit = 10;
 
 /// Logowanie i synchronizacja. Stan trzymany w bazie programu.
 class Sync extends SyncBase with SyncAuth, SyncState {
-  Sync(super.db, super.directory);
+  Sync(super.db, super.directory, [super.secrets]);
+
+  /// Nazwa tego urządzenia na liście w programie.
+  static String deviceName = 'komputer';
+
+  DateTime? _reported;
+
+  /// Najwyżej raz na godzinę dopisuje to urządzenie do listy na serwerze.
+  Future<void> _report(Api api) async {
+    final now = DateTime.now();
+    final last = _reported;
+    if (last != null && now.difference(last) < const Duration(hours: 1)) {
+      return;
+    }
+    try {
+      await DeviceRepo(api).report(
+        user: userId,
+        device: device,
+        name: deviceName,
+        version: appVersion,
+      );
+      _reported = now;
+    } on ApiException catch (e) {
+      // serwer bez listy urządzeń albo starsze zasady: synchronizacja idzie dalej
+      if (e.status == 401) rethrow;
+      _reported = now;
+    }
+  }
 
   /// [canApply] wstrzymuje zapis do bazy, gdy użytkownik coś właśnie edytuje;
   /// wysyłanie działa wtedy nadal. [confirmDeletes] przepuszcza masowe usunięcia.
@@ -26,7 +55,7 @@ class Sync extends SyncBase with SyncAuth, SyncState {
     bool confirmDeletes = false,
   }) async {
     if (!loggedIn) return null;
-    final api = Api(server, settings.get('sync.token'));
+    final api = Api(server, token);
     bool free() => canApply?.call() ?? true;
     try {
       try {
@@ -36,7 +65,8 @@ class Sync extends SyncBase with SyncAuth, SyncState {
         logout();
         throw ApiException(403, 'Konto zostało zablokowane.');
       }
-      api.token = settings.get('sync.token');
+      api.token = token;
+      await _report(api);
       final result = SyncResult();
       final remote = await _fetch(api);
       var apply = free();

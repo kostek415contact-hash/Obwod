@@ -100,7 +100,11 @@ void main() {
     await server.start();
     expect(await server.running(), isTrue);
     final app = AppData(openDatabase(null), dir.path);
-    await app.sync.createOwner('127.0.0.1:8095', 'a@test.pl', 'test-haslo-123');
+    await app.sync.createOwner(
+      '127.0.0.1:8095',
+      'a@test.pl',
+      'test-haslo-12345',
+    );
     expect(app.sync.loggedIn, isTrue);
     expect(app.sync.role, 'owner');
 
@@ -112,7 +116,7 @@ void main() {
 
     // drugi start na tych samych danych
     await server.start();
-    await app.sync.login('127.0.0.1:8095', 'a@test.pl', 'test-haslo-123');
+    await app.sync.login('127.0.0.1:8095', 'a@test.pl', 'test-haslo-12345');
     await server.stop();
     dir.deleteSync(recursive: true);
   }, skip: binary == null ? 'brak OBWOD_TEST_PB' : false);

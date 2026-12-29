@@ -1,10 +1,16 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:obwod/core/app.dart';
+import 'package:obwod/core/data/secrets.dart';
+import 'package:obwod/modules/lock/data/app_lock.dart';
+import 'package:obwod/modules/lock/ui/lock_gate.dart';
+import 'package:obwod/modules/sync/data/sync.dart';
 import 'package:obwod/core/ui/theme.dart';
 import 'package:obwod/modules/account/ui/welcome_screen.dart';
 import 'package:obwod/modules/databases/ui/database_bar.dart';
@@ -18,9 +24,11 @@ Future<void> main() async {
   try {
     final dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);
-    final databases = Databases(dir.path);
+    Sync.deviceName = await _deviceName();
+    final secrets = await Secrets.load(const SystemSecretStore());
+    final databases = Databases(dir.path, secrets: secrets);
     databases.current; // błąd otwarcia ma trafić do komunikatu niżej
-    runApp(ObwodRoot(databases));
+    runApp(ObwodRoot(databases, lock: AppLock(dir.path)));
     if (canRunServer) _runServer(localServer(databases.root));
   } catch (e) {
     runApp(
@@ -30,6 +38,17 @@ Future<void> main() async {
         ),
       ),
     );
+  }
+}
+
+Future<String> _deviceName() async {
+  try {
+    if (!Platform.isAndroid) return Platform.localHostname;
+    return await const MethodChannel('obwod/przypomnienia')
+            .invokeMethod<String>('device') ??
+        'telefon';
+  } on Exception {
+    return Platform.isAndroid ? 'telefon' : 'komputer';
   }
 }
 
@@ -65,8 +84,9 @@ void _runServer(LocalServer server) {
 
 /// Po przełączeniu bazy cały program buduje się od nowa na innych danych.
 class ObwodRoot extends StatelessWidget {
-  const ObwodRoot(this.databases, {super.key});
+  const ObwodRoot(this.databases, {super.key, this.lock});
   final Databases databases;
+  final AppLock? lock;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -74,6 +94,7 @@ class ObwodRoot extends StatelessWidget {
     builder: (_, _) => ObwodApp(
       databases.current,
       key: ValueKey(databases.activeId),
+      appLock: lock,
       checkUpdates: databases.switches == 0,
       welcome: databases.switches == 0 && !databases.isTest,
     ),
@@ -86,8 +107,12 @@ class ObwodApp extends StatelessWidget {
     super.key,
     this.checkUpdates = false,
     this.welcome = false,
+    this.appLock,
   });
   final AppData app;
+
+  /// Blokada PIN; bez niej (testy) program otwiera się od razu.
+  final AppLock? appLock;
   final bool checkUpdates;
 
   /// Przy pierwszym uruchomieniu pokaż logowanie.
@@ -117,7 +142,11 @@ class ObwodApp extends StatelessWidget {
           ),
           child: child!,
         );
-        return app.databases == null ? page : DatabaseBar(app.databases!, page);
+        final shown = app.databases == null
+            ? page
+            : DatabaseBar(app.databases!, page);
+        final lock = appLock;
+        return lock == null ? shown : LockGate(app, lock, shown);
       },
       home: _Start(app, checkUpdates: checkUpdates, welcome: welcome),
     ),

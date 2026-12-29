@@ -51,8 +51,10 @@ class _UserDialogState extends State<_UserDialog> {
 
   void save() {
     if ((u.id.isEmpty || password.text.isNotEmpty) &&
-        password.text.length < 8) {
-      setState(() => error = 'Hasło musi mieć co najmniej 8 znaków.');
+        password.text.length < minPassword) {
+      setState(
+        () => error = 'Hasło musi mieć co najmniej $minPassword znaków.',
+      );
       return;
     }
     run(

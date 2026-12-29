@@ -30,7 +30,9 @@ bool isLocalHost(String host) {
   if (host == 'localhost' ||
       host.endsWith('.local') ||
       host.endsWith('.lan') ||
-      host.endsWith('.home.arpa')) {
+      host.endsWith('.home.arpa') ||
+      // nazwy i adresy Tailscale: ruch szyfruje sam VPN
+      host.endsWith('.ts.net')) {
     return true;
   }
   final ip = InternetAddress.tryParse(host);
@@ -38,6 +40,7 @@ bool isLocalHost(String host) {
   final b = ip.rawAddress;
   return b[0] == 10 ||
       b[0] == 127 ||
+      (b[0] == 100 && b[1] >= 64 && b[1] < 128) ||
       (b[0] == 172 && b[1] >= 16 && b[1] < 32) ||
       (b[0] == 192 && b[1] == 168);
 }
@@ -109,6 +112,9 @@ class Api {
   Map<String, dynamic> _json(({int status, List<int> bytes}) r) {
     final text = utf8.decode(r.bytes);
     final json = text.isEmpty ? <String, dynamic>{} : jsonDecode(text);
+    if (r.status == 429) {
+      throw ApiException(429, 'Za dużo prób. Odczekaj minutę.');
+    }
     if (r.status >= 300 || json is! Map<String, dynamic>) {
       final message = json is Map ? json['message'] : null;
       throw ApiException(

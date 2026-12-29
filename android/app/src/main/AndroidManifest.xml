@@ -6,6 +6,8 @@
     <!-- przypomnienia o przeglądach, także po restarcie telefonu -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- odblokowanie programu odciskiem palca -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- dodawane przez wtyczkę open_filex, program ich nie potrzebuje -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove" />

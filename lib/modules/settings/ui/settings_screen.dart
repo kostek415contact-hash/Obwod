@@ -7,6 +7,7 @@ import 'package:obwod/core/version.dart';
 import 'package:obwod/modules/updates/ui/update_screen.dart';
 import 'package:obwod/modules/settings/ui/company_form.dart';
 import 'package:obwod/modules/settings/ui/backup_panel.dart';
+import 'package:obwod/modules/lock/ui/lock_panel.dart';
 
 /// Na komputerze karty w dwóch kolumnach, na telefonie krótka lista.
 class SettingsScreen extends StatelessWidget {
@@ -100,6 +101,12 @@ class SettingsScreen extends StatelessWidget {
               ),
               entry(
                 context,
+                'Zabezpieczenia',
+                'PIN i odcisk palca',
+                (_) => LockPanel(app),
+              ),
+              entry(
+                context,
                 'Kopia zapasowa',
                 'zapis i przywracanie',
                 (_) => BackupPanel(app),
@@ -122,6 +129,7 @@ class SettingsScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     section('Firma', CompanyForm(app)),
+                    section('Zabezpieczenia', LockPanel(app)),
                     section('Program', programPanel(context)),
                   ],
                 ),

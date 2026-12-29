@@ -132,6 +132,20 @@ pobiera cudze. Stan pokazuje pasek na dole. Gdy 10 lub więcej rekordów ma zost
 usuniętych naraz, program czeka na potwierdzenie. Przed przyjęciem zmian z serwera
 robi raz dziennie kopię bazy i trzyma 7 ostatnich (folder `kopie` obok bazy).
 
+## Zabezpieczenia
+
+- **PIN:** Ustawienia → Zabezpieczenia. Program prosi o niego przy otwarciu i po
+  minucie w tle; działa bez sieci. Nie szyfruje bazy. Zapomniany PIN zdejmiesz
+  hasłem do serwera.
+- **Klucz logowania** leży w magazynie kluczy systemu (na Linuksie portfel
+  KWallet lub GNOME Keyring; bez niego zostaje w bazie).
+- **Hasła** od 15 znaków, serwer przyjmuje 10 prób logowania na minutę.
+- **Zgubiony telefon:** Synchronizacja → Urządzenia i hasło. Nowe hasło
+  wylogowuje wszystkie urządzenia tej osoby; dane już pobrane zostają na
+  telefonie, więc ustaw PIN.
+- Po `http` program łączy się tylko w sieci domowej i przez VPN (także
+  Tailscale). Portu serwera nie przekierowuj na routerze.
+
 ## Kopie na serwerze
 
 **Proxmox** (w kontenerze z PocketBase; nowa instalacja włącza to sama):
@@ -161,6 +175,21 @@ obwod-kopia stan                  # kiedy ostatnia, czy druga i próba się uda�
 obwod-kopia lista
 obwod-kopia przywroc PLIK         # obecne dane są odkładane obok, nie kasowane
 ```
+
+Po przywróceniu aplikacja przy następnej synchronizacji sama przyjmuje stan z
+serwera. To, co na urządzeniu było inne, trafia do „Odłożonych zmian”, a to,
+czego w kopii nie było, zostaje wysłane od nowa. Wracają też konta i hasła z
+dnia kopii.
+
+**Sprawdź przywracanie na bazie testowej:** włącz w aplikacji bazę testową,
+dodaj klienta „Próba” i zsynchronizuj. W kontenerze `obwod-kopia teraz`. Usuń
+klienta w aplikacji i zsynchronizuj. Potem:
+
+```
+obwod-kopia przywroc /opt/obwod-kopie/testowa/dzienne/obwod-DATA.tar.gz
+```
+
+Po synchronizacji „Próba” powinna wrócić. Baza główna zostaje nietknięta.
 
 **Serwer na komputerze:** kopie robi program (okno „Serwer na tym komputerze”).
 

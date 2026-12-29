@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/data/database.dart';
+import 'package:obwod/core/data/secrets.dart';
 import 'package:obwod/modules/settings/data/settings.dart';
 
 class DatabaseEntry {
@@ -19,7 +20,8 @@ class DatabaseEntry {
 /// Osobne bazy na jednym urządzeniu. Każda ma własne dane, zdjęcia, kopie
 /// i logowanie do serwera. Dokładnie jedna jest główna, pozostałe testowe.
 class Databases extends ChangeNotifier {
-  Databases(this.root) {
+  Databases(this.root, {Secrets? secrets})
+    : secrets = secrets ?? Secrets.none() {
     final file = File(p.join(root, 'bazy.json'));
     if (!file.existsSync()) return;
     final json = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
@@ -35,6 +37,7 @@ class Databases extends ChangeNotifier {
   }
 
   final String root;
+  final Secrets secrets;
   final list = <DatabaseEntry>[DatabaseEntry('', 'Główna')];
   String mainId = '', activeId = '';
 
@@ -52,6 +55,7 @@ class Databases extends ChangeNotifier {
     return AppData(
       openDatabase(p.join(directory(id), 'obwod.db')),
       directory(id),
+      secrets: secrets,
     )..databases = this;
   });
 
@@ -135,6 +139,7 @@ class Databases extends ChangeNotifier {
 
   void remove(String id) {
     if (!canRemove(id)) return;
+    open(id).sync.logout();
     _open.remove(id)?.db.close();
     list.removeWhere((e) => e.id == id);
     _save();

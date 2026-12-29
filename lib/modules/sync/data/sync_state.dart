@@ -110,15 +110,19 @@ mixin SyncState on SyncBase {
   void applyRemote(List<Map<String, dynamic>> remote, SyncResult result) {
     if (remote.isEmpty) return;
     final local = {for (final k in kinds) k: readDocs(db, k)};
+    final reason = settings.get('sync.restored') == '1'
+        ? 'serwer przywrócono z kopii'
+        : 'zmienione też na innym urządzeniu';
     db.execute('BEGIN');
     for (final r in remote) {
       final docs = local[r['kind']];
       if (docs == null) continue; // rodzaj z nowszej wersji programu
       final base = baseOf(r['kind'] as String, r['rid'] as String);
       if (base != null && base.rev >= (r['rev'] as int)) continue;
-      take(r, docs[r['rid']], result, 'zmienione też na innym urządzeniu');
+      take(r, docs[r['rid']], result, reason);
     }
     settings.set('sync.cursor', remote.last['updated'] as String);
+    settings.set('sync.restored', '');
     db.execute('COMMIT');
   }
 

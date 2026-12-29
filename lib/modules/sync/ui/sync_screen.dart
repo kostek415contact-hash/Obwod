@@ -8,6 +8,7 @@ import 'package:obwod/modules/server/data/local_server.dart';
 import 'package:obwod/modules/server/ui/pairing_screen.dart';
 import 'package:obwod/modules/server/ui/server_screen.dart';
 import 'package:obwod/modules/users/data/users.dart';
+import 'package:obwod/modules/users/ui/devices_screen.dart';
 import 'package:obwod/modules/users/ui/users_screen.dart';
 import 'package:obwod/modules/sync/ui/login_form.dart';
 
@@ -61,6 +62,17 @@ class _SyncScreenState extends State<SyncScreen> {
               title: Text(sync.email),
               subtitle: Text(
                 '${sync.server}\nRola: ${roleNames[sync.role] ?? sync.role}',
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.devices),
+              title: const Text('Urządzenia i hasło'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => DevicesScreen(widget.app),
+                ),
               ),
             ),
             if (sync.role == 'owner')

@@ -31,10 +31,10 @@ void main() {
     await server.start();
     addTearDown(server.http.close);
     final app = AppData(openDatabase(null), '.');
-    await app.sync.createOwner(server.url, 'a@test.pl', 'test-haslo-123');
+    await app.sync.createOwner(server.url, 'a@test.pl', 'test-haslo-12345');
     expect(app.sync.role, 'owner');
     await expectLater(
-      app.sync.createOwner(server.url, 'b@test.pl', 'test-haslo-123'),
+      app.sync.createOwner(server.url, 'b@test.pl', 'test-haslo-12345'),
       throwsFormatException,
     );
   });
@@ -60,7 +60,7 @@ void main() {
       final dir = await Directory.systemTemp.createTemp('obwod-test');
       addTearDown(() => dir.delete(recursive: true));
       final app = AppData(openDatabase(null), dir.path);
-      await app.sync.login(fake.url, 'owner@test.pl', 'test-haslo-123');
+      await app.sync.login(fake.url, 'owner@test.pl', 'test-haslo-12345');
       return app;
     }
 
@@ -113,7 +113,7 @@ void main() {
       final dir = await Directory.systemTemp.createTemp('obwod-test');
       addTearDown(() => dir.delete(recursive: true));
       final app = AppData(openDatabase(null), dir.path);
-      await app.sync.login(url!, '$who@test.pl', 'test-haslo-123');
+      await app.sync.login(url!, '$who@test.pl', 'test-haslo-12345');
       return app;
     }
 
@@ -172,7 +172,7 @@ void main() {
     expect(a.sync.managesUsers, isTrue);
     final repo = UserRepo(a.sync.api);
     final before = (await repo.all()).length;
-    await repo.save(User(email: 'nowy@test.pl'), password: 'test-haslo-123');
+    await repo.save(User(email: 'nowy@test.pl'), password: 'test-haslo-12345');
     expect(await repo.all(), hasLength(before + 1));
     final n = await device('nowy');
     await expectLater(
@@ -311,7 +311,7 @@ void main() {
       final dir = await Directory.systemTemp.createTemp('obwod-test');
       addTearDown(() => dir.delete(recursive: true));
       final app = AppData(openDatabase(null), dir.path);
-      await app.sync.login(url!, '$who@test.pl', 'test-haslo-123');
+      await app.sync.login(url!, '$who@test.pl', 'test-haslo-12345');
       return app;
     }
 

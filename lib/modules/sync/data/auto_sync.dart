@@ -70,14 +70,10 @@ class AutoSync {
     _live?.stop();
     _live = null;
     if (!enabled) return;
-    _live = LiveUpdates(
-      app.sync.server,
-      () => app.settings.get('sync.token'),
-      () {
-        _remote?.cancel();
-        _remote = Timer(const Duration(milliseconds: 700), now);
-      },
-    )..start();
+    _live = LiveUpdates(app.sync.server, () => app.sync.token, () {
+      _remote?.cancel();
+      _remote = Timer(const Duration(milliseconds: 700), now);
+    })..start();
   }
 
   /// Po powrocie z tła stare połączenie bywa martwe.
