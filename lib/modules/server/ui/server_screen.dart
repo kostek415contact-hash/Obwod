@@ -5,6 +5,7 @@ import 'package:obwod/core/app.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/modules/server/data/local_server.dart';
 import 'package:obwod/modules/server/ui/pairing_screen.dart';
+import 'package:obwod/modules/server/ui/server_backup_view.dart';
 import 'package:obwod/modules/sync/ui/login_form.dart';
 
 /// Serwer synchronizacji uruchamiany na tym komputerze.
@@ -182,11 +183,8 @@ class _ServerScreenState extends State<ServerScreen> {
           'sudo firewall-cmd --reload',
         ),
       ],
-      const Divider(),
-      SelectableText(
-        'Dane serwera: ${server.dataDirectory}\n'
-        'Ten katalog warto co jakiś czas skopiować na inny dysk.',
-      ),
+      ServerBackupView(server, onChanged: check),
+      SelectableText('Dane serwera: ${server.dataDirectory}'),
     ];
     return Scaffold(
       appBar: AppBar(title: const Text('Serwer na tym komputerze')),

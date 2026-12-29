@@ -96,7 +96,8 @@ void main() {
     expect(p.approvalLine, isEmpty);
     p.mark('approved', 'Jan Testowy');
     expect(p.approvalLine, startsWith('Zatwierdził: Jan Testowy, '));
-    final row = addOtherRow(p, 'r1')..set('wartosci', 'l [m]: 12; ρ: 50;  opis');
+    final row = addOtherRow(p, 'r1')
+      ..set('wartosci', 'l [m]: 12; ρ: 50;  opis');
     expect(row.values, [('l [m]', '12'), ('ρ', '50'), ('', 'opis')]);
     row.setValues([('l [m]', '13;5'), ('', 'opis')]);
     expect(row.get('wartosci'), 'l [m]: 13,5; opis');

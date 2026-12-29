@@ -63,4 +63,7 @@ systemctl daemon-reload
 systemctl enable --now pocketbase
 sleep 3
 curl -fsS http://127.0.0.1:8090/api/health && echo
+# codzienne kopie danych
+curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/tools/serwer-kopie.sh | sh ||
+  echo "UWAGA: kopie się nie włączyły. Uruchom później tools/serwer-kopie.sh (README)."
 echo "Gotowe. Panel: http://$(hostname -I | awk '{print $1}'):8090/_/"

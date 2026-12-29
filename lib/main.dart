@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:obwod/modules/account/ui/welcome_screen.dart';
 import 'package:obwod/modules/databases/ui/database_bar.dart';
 import 'package:obwod/modules/databases/data/databases.dart';
 import 'package:obwod/modules/server/data/local_server.dart';
+import 'package:obwod/modules/server/data/server_backup.dart';
 import 'package:obwod/shell/home.dart';
 
 Future<void> main() async {
@@ -43,6 +45,22 @@ void _runServer(LocalServer server) {
     // błąd widać w oknie „Serwer na tym komputerze” po ręcznym uruchomieniu
     server.start().catchError((Object e) => debugPrint('serwer: $e'));
   }
+  // codzienna kopia danych serwera, sprawdzana co godzinę
+  final backups = ServerBackups(server.directory);
+  var busy = false;
+  Future<void> backup() async {
+    if (busy || !backups.due(DateTime.now())) return;
+    busy = true;
+    try {
+      await backups.run();
+    } catch (e) {
+      debugPrint('kopia serwera: $e');
+    }
+    busy = false;
+  }
+
+  Timer(const Duration(minutes: 1), backup);
+  Timer.periodic(const Duration(hours: 1), (_) => backup());
 }
 
 /// Po przełączeniu bazy cały program buduje się od nowa na innych danych.

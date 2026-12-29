@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.68.0
+
+- Serwer na Proxmoksie: codzienne kopie (7 dziennych, 4 tygodniowe, 3 miesięczne), druga kopia poza serwerem, cotygodniowa próba przywrócenia i przywracanie (`tools/serwer-kopie.sh`).
+- Serwer na komputerze: to samo w oknie „Serwer na tym komputerze”.
+- Android: baza programu nie trafia już do kopii systemowej.
+
 ## 0.67.0
 
 - **Skanowanie rozdzielnicy kamerą (telefon).** „Skanuj aparaty kamerą”: ustawiasz

@@ -132,6 +132,38 @@ pobiera cudze. Stan pokazuje pasek na dole. Gdy 10 lub więcej rekordów ma zost
 usuniętych naraz, program czeka na potwierdzenie. Przed przyjęciem zmian z serwera
 robi raz dziennie kopię bazy i trzyma 7 ostatnich (folder `kopie` obok bazy).
 
+## Kopie na serwerze
+
+**Proxmox** (w kontenerze z PocketBase; nowa instalacja włącza to sama):
+
+```
+curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/tools/serwer-kopie.sh | sh
+```
+
+Codziennie około 2:30 powstaje kopia bazy i zdjęć (także bazy testowej) w
+`/opt/obwod-kopie`: 7 dziennych, 4 tygodniowe, 3 miesięczne. Raz w tygodniu
+serwer sam rozpakowuje ostatnią kopię i uruchamia ją na osobnym porcie.
+
+Druga kopia poza serwerem (bez niej awaria dysku zabiera wszystko):
+
+```
+obwod-kopia druga uzytkownik@192.168.1.20:kopie-obwodu   # drugi komputer z SSH
+obwod-kopia druga /mnt/dysk                              # albo podmontowany dysk
+obwod-kopia teraz
+```
+
+Przy drugim komputerze polecenie wypisze klucz, który dopisujesz tam do
+`~/.ssh/authorized_keys` (na Fedorze: `sudo systemctl enable --now sshd`).
+W kopiach są dane klientów i skróty haseł, więc trzymaj je tylko u siebie.
+
+```
+obwod-kopia stan                  # kiedy ostatnia, czy druga i próba się udały
+obwod-kopia lista
+obwod-kopia przywroc PLIK         # obecne dane są odkładane obok, nie kasowane
+```
+
+**Serwer na komputerze:** kopie robi program (okno „Serwer na tym komputerze”).
+
 ## Kopia zapasowa
 **Ustawienia → Kopia zapasowa → Zrób kopię zapasową bazy.** Na telefonie wyślij ją poza telefon.
 

@@ -143,6 +143,14 @@ jobs:
           case "$code" in 400|403) ;; *) exit 1 ;; esac
           curl -fsS $api/auth-with-password -H 'content-type: application/json' \
             -d '{"identity":"pierwszy@test.pl","password":"test-haslo-123"}' >/dev/null
+      - name: Kopie serwera i przywracanie na prawdziwym PocketBase
+        run: |
+          export PB_DIR=/tmp/pb PB_DATA=/tmp/pb/pb_data KOPIE_DIR=/tmp/kopie KOPIE_CONF=/tmp/kopie.conf
+          export BIN_DIR=/tmp/kbin UNIT_DIR=/tmp/kunits SKIP_SERVICE=1
+          sudo apt-get install -y sqlite3
+          sh "$GITHUB_WORKSPACE/tools/serwer-kopie.sh"
+          /tmp/kbin/obwod-kopia teraz
+          grep -q 'udana' /tmp/kopie/stan.txt
       - run: flutter test test/sync_test.dart
         env:
           OBWOD_TEST_SERVER: http://127.0.0.1:8090
