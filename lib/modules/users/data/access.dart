@@ -30,6 +30,17 @@ typedef Extra = ({String key, String area, String label});
 
 const extras = <Extra>[
   (
+    key: 'client.mine',
+    area: 'client',
+    label:
+        'Tylko klienci z przydzielonych mu zleceń i dodani na tym urządzeniu',
+  ),
+  (
+    key: 'protocol.approve',
+    area: 'protocol',
+    label: 'Zatwierdza i odblokowuje protokoły',
+  ),
+  (
     key: 'quote.full',
     area: 'quote',
     label: 'Rabat, podpis i zatwierdzanie wycen (bez tego tylko szkice)',
@@ -143,7 +154,7 @@ Map<String, Set<String>> starterGroups() {
         'stock': edit,
         'shopping': edit,
       },
-      ['job.all'],
+      ['job.all', 'protocol.approve'],
     ),
     'Monter': make({
       'quote': edit,
@@ -184,6 +195,13 @@ class Access {
     }
     return role == 'worker' && _set.contains(permission);
   }
+
+  /// Może zatwierdzać protokoły.
+  bool get approves => edits('protocol') && can('protocol.approve');
+
+  /// Ma widzieć tylko swoich klientów. To porządek na ekranie, nie zamek:
+  /// dane innych i tak trafiają na urządzenie.
+  bool get onlyMine => role == 'worker' && can('client.mine');
 
   bool sees(String area) => can('$area.view');
   bool edits(String area) => can('$area.edit');

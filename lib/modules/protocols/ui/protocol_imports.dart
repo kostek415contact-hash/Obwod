@@ -276,6 +276,7 @@ Future<void> importFromPe6(
       ? ''
       : ' Nie wczytano $left wierszy z innych badań '
             '(${data.skipped.keys.map((k) => pe6TableNames[k] ?? k).join(', ')}).';
+  final plain = data.rows.where((r) => r.survey == 'other').length;
   // punkty wczytane starszą wersją: oznacz te bez pętli
   final bare = {
     for (final c in data.circuits)
@@ -320,6 +321,7 @@ Future<void> importFromPe6(
     '${rated == 0 ? '' : 'Oględziny: $rated pozycji jako zgodne. '}'
     '${data.unrated == 0 ? '' : 'Oceń ręcznie oględziny: ${data.unrated}. '}'
     '${rows.isEmpty ? '' : 'Inne pomiary, wierszy: ${rows.length}. '}'
+    '${plain == 0 ? '' : 'W „Pozostałych pomiarach” ($plain) sprawdź jednostki i wpisz ocenę. '}'
     'Sprawdź wszystko przed wydrukiem.$rest',
   );
 }

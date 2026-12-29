@@ -13,14 +13,41 @@ import 'package:obwod/modules/protocols/data/protocols.dart';
 /// Wiersz tabeli z „Innych pomiarów”: badanie, stały znak i pola.
 typedef Pe6Row = ({String survey, String id, Map<String, String> fields});
 
-/// Czego jeszcze nie umiemy wczytać, po ludzku.
+/// Nazwy tabel PE6 bez własnego odpowiednika w programie.
 const pe6TableNames = {
-  'TableR09': 'rezystancja przewodów',
-  'TableR12': 'urządzenia elektryczne',
-  'TableR17': 'rezystancja ścian i podłóg',
-  'TableR26': 'rezystywność gruntu',
-  'TableR28': 'urządzenia przeciwpożarowe',
-  'TableR37': 'badanie RCD z wykresem',
+  'TableR02': 'Ochrona: układ TT/IT',
+  'TableR03': 'Ochrona: wyłącznik RCD i pętla',
+  'TableR09': 'Rezystancja przewodów',
+  'TableR12': 'Urządzenia elektryczne',
+  'TableR17': 'Rezystancja ścian i podłóg',
+  'TableR26': 'Rezystywność gruntu',
+  'TableR28': 'Urządzenia przeciwpożarowe',
+  'TableR32': 'Moduły PV: izolacja',
+  'TableR33': 'Moduły PV: prąd zwarcia',
+  'TableR34': 'Moduły PV: napięcie',
+  'TableR35': 'Inwerter PV',
+  'TableR37': 'Badanie RCD z wykresem',
+};
+
+/// Nazwy kolumn zapisane w samym pliku.
+Map<String, String> _labels(Database db, Set<String> tables, String table) {
+  if (!tables.contains('Settings')) return const {};
+  return {
+    for (final r in db.select(
+      'SELECT SET_Key, SET_Value FROM Settings WHERE SET_Key LIKE ?',
+      ['$table.TAB_%.text'],
+    ))
+      (r['SET_Key'] as String).split('.')[1]: '${r['SET_Value'] ?? ''}'
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim(),
+  };
+}
+
+/// Kolumny porządkowe, których nie pokazujemy wśród wartości.
+const _service = {
+  'TAB_TreID', 'TAB_RowTyp', 'TAB_Index', 'TAB_ImportFrom', 'TAB_Name', //
+  'TAB_NameID', 'TAB_Symbol', 'TAB_Warnings', 'TAB_Evaluate', //
+  'TAB_User1', 'TAB_User2', 'TAB_User3', 'TAB_FuseSetup',
 };
 
 class Pe6Import {
@@ -386,8 +413,27 @@ Pe6Import readPe6(String path) {
       if (t == 'TableR13' || t == 'TableR14') continue;
       final columns = db.select('PRAGMA table_info($t)');
       if (!columns.any((c) => c['name'] == 'TAB_RowTyp')) continue;
-      final n = rows(t).length;
-      if (n > 0) skipped[t] = n;
+      final found = rows(t);
+      if (found.isEmpty) continue;
+      final labels = _labels(db, tables, t);
+      for (final r in found) {
+        final values = [
+          for (final column in r.keys)
+            if (column.startsWith('TAB_') &&
+                !_service.contains(column) &&
+                _text(r, column.substring(4)).isNotEmpty)
+              '${labels[column] ?? column.substring(4)}: ${_text(r, column.substring(4))}',
+        ];
+        // wiersz bez żadnej wartości to nie pomiar
+        if (values.isEmpty) {
+          skipped[t] = (skipped[t] ?? 0) + 1;
+          continue;
+        }
+        row(t, r, 'other', {
+          'rodzaj': pe6TableNames[t] ?? t,
+          'wartosci': values.join('; '),
+        });
+      }
     }
     final (forms, unrated) = _inspection(db, tables);
     return Pe6Import(

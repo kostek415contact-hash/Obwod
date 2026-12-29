@@ -43,6 +43,7 @@ import 'package:obwod/modules/protocols/ui/structure_screen.dart';
 import 'package:obwod/modules/protocols/ui/data_step.dart';
 import 'package:obwod/modules/protocols/ui/supply_section.dart';
 import 'package:obwod/modules/protocols/ui/summary_step.dart';
+import 'package:obwod/modules/protocols/ui/approval.dart';
 import 'package:obwod/modules/protocols/ui/instructions_screen.dart';
 import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/series_dialog.dart';
@@ -278,6 +279,9 @@ class _ProtocolEditorState extends State<ProtocolEditor>
 
   @override
   Widget build(BuildContext context) {
+    if (isLocked(widget.app, p)) {
+      return LockedProtocol(widget.app, p, change: change, onPdf: pdf);
+    }
     final rail = MediaQuery.sizeOf(context).width >= railFrom;
     final page = Scaffold(
       appBar: AppBar(

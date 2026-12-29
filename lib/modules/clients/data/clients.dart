@@ -48,6 +48,12 @@ class ClientRepo {
   ClientRepo(this.db);
   final Database db;
 
+  /// Klienci widoczni dla zalogowanej osoby; null to wszyscy.
+  Set<String>? Function()? scope;
+
+  /// Zapamiętuje klienta dodanego tutaj przez osobę z zawężonym widokiem.
+  void Function(String id)? added;
+
   Client _from(Row r) => Client(
     id: r['id'] as String,
     name: r['name'] as String,
@@ -67,7 +73,13 @@ class ClientRepo {
     return rows..sort((a, b) => keys[a]!.compareTo(keys[b]!));
   });
 
-  List<Client> all() => _rows().map(_from).toList();
+  List<Client> all() {
+    final only = scope?.call();
+    return [
+      for (final r in _rows())
+        if (only == null || only.contains(r['id'])) _from(r),
+    ];
+  }
 
   /// Nazwy wszystkich klientów po id, do list i wyszukiwania.
   Map<String, String> names() => memo(
@@ -83,7 +95,12 @@ class ClientRepo {
             .map(_from)
             .firstOrNull;
 
-  void save(Client c) => db.execute(
+  void save(Client c) {
+    if (scope?.call() != null && byId(c.id) == null) added?.call(c.id);
+    _write(c);
+  }
+
+  void _write(Client c) => db.execute(
     'INSERT OR REPLACE INTO clients(id,name,phone,address,email,zip,city,notes,company,updated_at,deleted) '
     'VALUES(?,?,?,?,?,?,?,?,?,?,0)',
     [

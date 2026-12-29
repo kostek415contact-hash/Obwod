@@ -295,6 +295,8 @@ extension _Steps on _ProtocolEditorState {
       ]),
       extra('Niezgodności z normami', 'deviations'),
       const Divider(),
+      ApprovalCard(widget.app, p, change: change),
+      const Divider(),
       SignatureTile(
         p,
         onSign: sign,

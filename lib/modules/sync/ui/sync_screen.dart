@@ -47,6 +47,7 @@ class _SyncScreenState extends State<SyncScreen> {
         final sync = widget.app.sync;
         final conflicts = sync.conflicts();
         final account = <Widget>[
+          _StatusCard(widget.app, conflicts.length),
           if (!sync.loggedIn) ...[
             const Text(
               'Konta pracowników zakłada właściciel w programie. Po zalogowaniu '
@@ -54,7 +55,9 @@ class _SyncScreenState extends State<SyncScreen> {
             ),
             LoginForm(widget.app),
           ] else ...[
+            const _Heading('Konto'),
             ListTile(
+              leading: const Icon(Icons.account_circle_outlined),
               title: Text(sync.email),
               subtitle: Text(
                 '${sync.server}\nRola: ${roleNames[sync.role] ?? sync.role}',
@@ -108,11 +111,6 @@ class _SyncScreenState extends State<SyncScreen> {
                   ),
                 ),
               ),
-            FilledButton.icon(
-              onPressed: () => widget.app.syncNow(),
-              icon: const Icon(Icons.sync),
-              label: const Text('Synchronizuj teraz'),
-            ),
             TextButton(
               onPressed: () => setState(sync.logout),
               child: const Text('Wyloguj (dane zostają na urządzeniu)'),
@@ -120,6 +118,7 @@ class _SyncScreenState extends State<SyncScreen> {
           ],
         ];
         final rest = <Widget>[
+          const _Heading('Urządzenia i serwer'),
           if (sync.loggedIn)
             ListTile(
               leading: const Icon(Icons.qr_code_2),
@@ -147,8 +146,7 @@ class _SyncScreenState extends State<SyncScreen> {
                 if (mounted) setState(() {});
               },
             ),
-          const SizedBox(height: 8),
-          Text(widget.app.syncStatus.value),
+          if (sync.backupFiles().isNotEmpty) const _Heading('Kopie'),
           if (sync.backupFiles().isNotEmpty)
             TextButton.icon(
               onPressed: () async {
@@ -169,8 +167,7 @@ class _SyncScreenState extends State<SyncScreen> {
               ),
             ),
           if (conflicts.isNotEmpty) ...[
-            const Divider(height: 32),
-            const Text('Odłożone zmiany (obowiązuje wersja z serwera)'),
+            const _Heading('Odłożone zmiany (obowiązuje wersja z serwera)'),
             for (final c in conflicts)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -210,4 +207,71 @@ class _SyncScreenState extends State<SyncScreen> {
       },
     ),
   );
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 16, bottom: 4),
+    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+  );
+}
+
+/// Jednym spojrzeniem: czy dane są na serwerze.
+class _StatusCard extends StatelessWidget {
+  const _StatusCard(this.app, this.conflicts);
+  final AppData app;
+  final int conflicts;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final sync = app.sync;
+    final status = app.syncStatus.value;
+    final busy = status == 'Synchronizacja…';
+    final (icon, title, color) = !sync.loggedIn
+        ? (Icons.cloud_off, 'Praca na lokalnej kopii', colors.tertiaryContainer)
+        : busy
+        ? (Icons.sync, 'Synchronizuję…', colors.surfaceContainerHigh)
+        : app.syncProblem
+        ? (Icons.cloud_off, 'Brak synchronizacji', colors.errorContainer)
+        : conflicts > 0 || app.heldDeletes > 0
+        ? (Icons.warning_amber, 'Wymaga uwagi', colors.errorContainer)
+        : (Icons.cloud_done_outlined, 'Połączono', colors.primaryContainer);
+    return Card(
+      color: color,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            Icon(icon, size: 48),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            if (status.isNotEmpty && !busy) ...[
+              const SizedBox(height: 4),
+              Text(status, textAlign: TextAlign.center),
+            ],
+            if (busy) ...const [
+              SizedBox(height: 14),
+              LinearProgressIndicator(),
+            ],
+            if (sync.loggedIn) ...[
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: busy ? null : () => app.syncNow(),
+                icon: const Icon(Icons.sync),
+                label: const Text('Synchronizuj teraz'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

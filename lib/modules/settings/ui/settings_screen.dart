@@ -4,8 +4,7 @@ import 'package:obwod/core/app.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/modules/settings/ui/look_screen.dart';
 import 'package:obwod/core/version.dart';
-import 'package:obwod/modules/updates/ui/update_dialog.dart';
-import 'package:obwod/modules/settings/ui/auto_update_switch.dart';
+import 'package:obwod/modules/updates/ui/update_screen.dart';
 import 'package:obwod/modules/settings/ui/company_form.dart';
 import 'package:obwod/modules/settings/ui/backup_panel.dart';
 
@@ -17,11 +16,13 @@ class SettingsScreen extends StatelessWidget {
   Widget programPanel(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      AutoUpdateSwitch(app),
       OutlinedButton.icon(
-        onPressed: () => checkForUpdate(context, app, manual: true),
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(builder: (_) => UpdateScreen(app)),
+        ),
         icon: const Icon(Icons.system_update_alt),
-        label: const Text('Sprawdź aktualizacje'),
+        label: const Text('Aktualizacje'),
       ),
       const SizedBox(height: 8),
       const Text('Obwód $appVersion'),

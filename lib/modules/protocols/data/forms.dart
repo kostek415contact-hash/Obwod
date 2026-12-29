@@ -2,6 +2,7 @@ import 'package:obwod/modules/protocols/data/circuit.dart';
 import 'package:obwod/modules/protocols/data/cables.dart';
 import 'package:obwod/modules/protocols/data/earth.dart';
 import 'package:obwod/modules/protocols/data/machines.dart';
+import 'package:obwod/modules/protocols/data/other.dart';
 import 'package:obwod/modules/protocols/data/rows.dart';
 import 'package:obwod/modules/protocols/data/protocol.dart';
 
@@ -123,6 +124,7 @@ const surveys = <Survey>[
     table: true,
     fields: [SurveyField('uwagi', 'Uwagi', lines: 4)],
   ),
+  Survey('other', 'Pomiary', 'Pozostałe pomiary', table: true),
   Survey(
     'lightningVisual',
     'Oględziny',
@@ -331,6 +333,7 @@ List<(String, String)> surveyItems(Protocol p, Survey s) {
 List<MeasureRow> tableRows(Protocol p, String survey) => switch (survey) {
   'cables' => cableRows(p),
   'earth' => earthRows(p),
+  'other' => otherRows(p),
   _ => machineRows(p, survey),
 };
 
@@ -384,6 +387,10 @@ List<String> surveyFaults(Protocol p) => [
       if (r.verdict == Verdict.fail)
         'Uziom ${i + 1}${r.name.isEmpty ? '' : ' ${r.name}'}: rezystancja '
             '${formatNumber(r.corrected)} Ω przekracza ${r.get('ra')} Ω',
+  if (p.forms['other'] != null)
+    for (final r in otherRows(p))
+      if (r.verdict == Verdict.fail)
+        '${r.get('rodzaj')} ${r.name}: ocena negatywna'.trim(),
   for (final s in surveysOf(p))
     for (final (key, text) in surveyItems(p, s))
       if (p.forms['${s.id}.$key'] == 'NC')

@@ -233,7 +233,7 @@ class FakeServer {
       final exists = records.any(
         (r) => r['kind'] == body['kind'] && r['rid'] == body['rid'],
       );
-      if (exists || !_canCreate(me, body)) {
+      if (exists || !_canCreate(me, body) || !_unlocked(me, null, body)) {
         status = 400;
       } else {
         final r = {
@@ -249,7 +249,8 @@ class FakeServer {
       final r = records.where((r) => r['id'] == path.split('/').last);
       if (r.isEmpty ||
           (body['rev'] as int) <= (r.first['rev'] as int) ||
-          !_canUpdate(me, r.first, body)) {
+          !_canUpdate(me, r.first, body) ||
+          !_unlocked(me, r.first, body)) {
         status = 404;
       } else {
         r.first.addAll({...body, 'updated': _stamp()});
@@ -307,6 +308,19 @@ class FakeServer {
       p.contains('client.edit') ||
       p.contains('protocol.edit') ||
       p.contains('job.view');
+
+  /// Jak w 1799700000_approval.js.
+  static bool _unlocked(
+    Map<String, dynamic> u,
+    Map<String, dynamic>? r,
+    Map<String, dynamic> body,
+  ) {
+    if ((r ?? body)['kind'] != 'protocol' || u['role'] == 'owner') return true;
+    if (_perms(u)?.contains('protocol.approve') ?? false) return true;
+    bool approved(Object? data) =>
+        data is Map && '${data['data']}'.contains('"protocolState":"approved"');
+    return !approved(r?['data']) && !approved(body['data']);
+  }
 
   bool _canCreate(Map<String, dynamic> u, Map<String, dynamic> body) {
     final kind = body['kind'], p = _perms(u);

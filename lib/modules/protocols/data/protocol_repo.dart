@@ -11,6 +11,12 @@ class ProtocolRepo {
   ProtocolRepo(this.db);
   final Database db;
 
+  /// Klienci widoczni dla zalogowanej osoby; null to wszyscy.
+  Set<String>? Function()? scope;
+
+  bool _visible(String? client, Set<String>? only) =>
+      only == null || client == null || only.contains(client);
+
   /// Odczytany zapis każdego protokołu. Od nowa rozbierany jest tylko ten,
   /// którego treść się zmieniła; rozbiór wszystkich zacinał pisanie. Obiekty
   /// do edycji powstają z tego za każdym razem od nowa, więc nic z zapisanej
@@ -78,12 +84,20 @@ class ProtocolRepo {
   ResultSet _rows() => db.select('$_select ORDER BY created_at DESC');
 
   /// Świeże obiekty, które wolno zmieniać.
-  List<Protocol> all() => _rows().map(_from).toList();
+  List<Protocol> all() {
+    final only = scope?.call();
+    return [
+      for (final r in _rows())
+        if (_visible(r['client_id'] as String?, only)) _from(r),
+    ];
+  }
 
   /// Te same protokoły tylko do czytania: list, przypomnień i porównań.
   /// Obiekt powstaje od nowa dopiero po zmianie jego zapisu, więc nie wolno
   /// go zmieniać ani otwierać w edytorze (do tego jest [byId]).
-  List<Protocol> peek() {
+  /// [everyone] pomija zawężenie widoku: numeracja musi liczyć wszystkie.
+  List<Protocol> peek({bool everyone = false}) {
+    final only = everyone ? null : scope?.call();
     final cache = _shared[db] ??= {};
     return memo(db, 'protocols', () {
       final result = <Protocol>[];
@@ -97,7 +111,7 @@ class ProtocolRepo {
         result.add(hit.$2);
       }
       return result;
-    }).toList();
+    }).where((p) => _visible(p.clientId, only)).toList();
   }
 
   static bool _same(List<Object?> a, List<Object?> b) {

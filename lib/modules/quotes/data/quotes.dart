@@ -164,13 +164,25 @@ class QuoteRepo {
     ],
   );
 
-  List<Quote> all() => memo(
-    db,
-    'quotes',
-    () => db.select(
-      'SELECT * FROM quotes WHERE deleted=0 ORDER BY created_at DESC',
-    ),
-  ).map(_from).toList();
+  /// Klienci widoczni dla zalogowanej osoby; null to wszyscy.
+  Set<String>? Function()? scope;
+
+  List<Quote> all() {
+    final only = scope?.call();
+    return [
+      for (final r in memo(
+        db,
+        'quotes',
+        () => db.select(
+          'SELECT * FROM quotes WHERE deleted=0 ORDER BY created_at DESC',
+        ),
+      ))
+        if (only == null ||
+            r['client_id'] == null ||
+            only.contains(r['client_id']))
+          _from(r),
+    ];
+  }
 
   void save(Quote q) {
     final t = now();

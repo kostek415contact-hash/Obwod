@@ -55,6 +55,29 @@ void main() {
     expect(data.skipped, {'TableR09': 1});
   });
 
+  test('PE6: pozostałe tabele z nazwami kolumn z pliku', () {
+    final data = readPe6(
+      _file([
+        'CREATE TABLE Tree(TREk_1_ID INTEGER, TRE_Parent INTEGER, TRE_Name TEXT)',
+        "INSERT INTO Tree VALUES(1,0,'Pole')",
+        'CREATE TABLE Settings(SETk_1_ID INTEGER, SET_Key, SET_Value)',
+        "INSERT INTO Settings VALUES(1,'TableR26.TAB_ro.text','ρ'),"
+            "(2,'TableR26.TAB_L.text','L')",
+        'CREATE TABLE TableR26(TAB_TreID, TAB_RowTyp, TAB_Index, TAB_Name, '
+            'TAB_L, TAB_ro)',
+        "INSERT INTO TableR26 VALUES(1,1,0,'Profil 1','5','120')",
+      ]),
+    );
+    final row = data.rows.single;
+    expect(row.survey, 'other');
+    expect(row.fields, {
+      'name': 'Pole, Profil 1',
+      'rodzaj': 'Rezystywność gruntu',
+      'wartosci': 'L: 5; ρ: 120',
+    });
+    expect(data.skipped, isEmpty);
+  });
+
   test('PE6: oględziny i obwód z samą izolacją', () {
     final data = readPe6(
       _file([

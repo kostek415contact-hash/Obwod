@@ -7,6 +7,7 @@ import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/clients/data/clients.dart';
 import 'package:obwod/modules/jobs/data/jobs.dart';
 import 'package:obwod/modules/pricelist/data/pricelist.dart';
+import 'package:obwod/modules/protocols/data/defaults.dart';
 import 'package:obwod/modules/users/data/access.dart';
 import 'package:obwod/modules/users/data/users.dart';
 import 'package:obwod/shell/modules.dart';
@@ -118,5 +119,60 @@ void main() {
     expect((await account()).group, '');
     expect((await account()).perms, more);
     await repo.delete(await account());
+  });
+
+  test('zatwierdzonego protokołu pracownik nie zmieni', () async {
+    var url = Platform.environment['OBWOD_TEST_SERVER'];
+    if (url == null) {
+      final fake = FakeServer();
+      await fake.start();
+      addTearDown(() => fake.http.close(force: true));
+      url = fake.url;
+    }
+    Future<AppData> device(String email) async {
+      final dir = await Directory.systemTemp.createTemp('obwod-approve');
+      addTearDown(() => dir.delete(recursive: true));
+      final app = AppData(openDatabase(null), dir.path);
+      await app.sync.login(url!, email, 'test-haslo-123');
+      return app;
+    }
+
+    final owner = await device('owner@test.pl');
+    final repo = UserRepo(owner.sync.api);
+    final mail = 'pomiar${DateTime.now().microsecondsSinceEpoch}@test.pl';
+    await repo.save(
+      User(email: mail, perms: starterGroups()['Pomiarowiec']!),
+      password: 'test-haslo-123',
+    );
+    final client = Client(name: 'Zatwierdzanie');
+    owner.clients.save(client);
+    final p = blankProtocol(owner)..clientId = client.id;
+    owner.protocols.save(p);
+    await owner.sync.run();
+    final worker = await device(mail);
+    await worker.sync.run();
+
+    // sam sobie nie zatwierdzi
+    worker.protocols.save(
+      worker.protocols.byId(p.id)!..mark('approved', 'sam'),
+    );
+    expect((await worker.sync.run())!.sent, 0);
+    await owner.sync.run();
+    expect(owner.protocols.byId(p.id)!.approved, isFalse);
+
+    owner.protocols.save(owner.protocols.byId(p.id)!..mark('approved', 'Szef'));
+    await owner.sync.run();
+    await worker.sync.run();
+    expect(worker.protocols.byId(p.id)!.approved, isTrue);
+    worker.protocols.save(
+      worker.protocols.byId(p.id)!
+        ..title = 'Po fakcie'
+        ..mark('', 'sam'),
+    );
+    expect((await worker.sync.run())!.sent, 0);
+    await owner.sync.run();
+    expect(owner.protocols.byId(p.id)!.title, '');
+    expect(owner.protocols.byId(p.id)!.approved, isTrue);
+    await repo.delete((await repo.all()).singleWhere((u) => u.email == mail));
   });
 }

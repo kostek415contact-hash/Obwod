@@ -71,8 +71,11 @@ extension _Document on _ProtocolEditorState {
   }
 
   Future<void> pdf() async {
-    widget.app.protocols.save(p);
-    if (!await checked() || !mounted) return;
+    // zablokowanego nie zapisujemy i nie wchodzimy z listy braków w punkty
+    if (!isLocked(widget.app, p)) {
+      widget.app.protocols.save(p);
+      if (!await checked() || !mounted) return;
+    }
     final short = await askPdfKind(context);
     if (short == null || !mounted) return;
     final bytes = await withProgress(context, 'Tworzę PDF…', (report) async {

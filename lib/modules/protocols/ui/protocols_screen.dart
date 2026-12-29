@@ -159,11 +159,13 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
               ),
               title: Text(r.client),
               subtitle: Text(
-                '${formatDay(r.protocol.createdAt)}  ${r.protocol.title}\nobwody: ${r.protocol.circuits.length}, ${r.protocol.verdict.label}',
+                '${formatDay(r.protocol.createdAt)}  ${r.protocol.title}\nobwody: ${r.protocol.circuits.length}, ${r.protocol.verdict.label}'
+                '${r.protocol.stateLabel.isEmpty ? '' : ' · ${r.protocol.stateLabel}'}',
               ),
               isThreeLine: true,
               onTap: () => open(r.protocol),
-              trailing: !widget.app.access.deletes('protocol')
+              trailing:
+                  !widget.app.access.deletes('protocol') || r.protocol.approved
                   ? null
                   : IconButton(
                       icon: const Icon(Icons.delete_outline),

@@ -20,12 +20,16 @@ List<pw.Widget> surveysSection(PdfContext x) {
       result.add(switch (s.id) {
         'cables' => _cables(x),
         'earth' => _earth(x),
+        'other' => _other(x),
         _ => _machines(x, s.id),
       });
       result.add(pw.SizedBox(height: 4));
       result.add(
         pw.Text(
-          s.id != 'earth'
+          s.id == 'other'
+              ? 'Wartości w jednostkach z przyrządu lub programu źródłowego; '
+                    'ocenę wpisał wykonujący.'
+              : s.id != 'earth'
               ? 'U: napięcie probiercze; Ra: wartość wymagana. Ocena pozytywna, '
                     'gdy każdy wynik jest nie mniejszy niż Ra.'
               : 'RE: zmierzona rezystancja uziemienia; Kp: współczynnik '
@@ -167,6 +171,27 @@ pw.Widget _cables(PdfContext x) => x.grid(
     6: pw.FlexColumnWidth(1.5),
   },
   left: 1,
+);
+
+pw.Widget _other(PdfContext x) => x.grid(
+  ['Lp.', 'Badany punkt', 'Rodzaj', 'Wartości', 'Ocena'],
+  [
+    for (final (n, r) in otherRows(x.protocol).indexed)
+      [
+        '${n + 1}',
+        r.name,
+        r.get('rodzaj'),
+        r.get('wartosci'),
+        _ocena(r.verdict),
+      ],
+  ],
+  widths: const {
+    0: pw.FixedColumnWidth(18),
+    1: pw.FlexColumnWidth(2),
+    2: pw.FlexColumnWidth(1.5),
+    3: pw.FlexColumnWidth(4),
+    4: pw.FlexColumnWidth(1),
+  },
 );
 
 pw.Widget _machines(PdfContext x, String survey) => x.grid(

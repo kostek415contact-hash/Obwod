@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.66.0
+
+- **Zatwierdzanie protokołu:** pomiarowiec oddaje do sprawdzenia, sprawdzający zatwierdza albo zwraca z uwagą. Zatwierdzonego nie da się zmienić ani usunąć w programie bez cofnięcia zatwierdzenia. Nowe uprawnienie „Zatwierdza i odblokowuje protokoły” (w istniejącej grupie trzeba je zaznaczyć).
+- **Tylko moi klienci:** nowe uprawnienie ukrywa innych klientów, ich wyceny i protokoły. To porządek na ekranie, nie zabezpieczenie: dane nadal trafiają na urządzenie.
+- Nowy ekran synchronizacji ze stanem na górze i nowy ekran aktualizacji.
+- **Import `.pe6`:** pozostałe pomiary trafiają do „Pozostałych pomiarów” z nazwami kolumn z pliku. Jednostki trzeba sprawdzić, ocenę wpisać ręcznie.
+- Serwer wymaga aktualizacji (blokada zatwierdzonych protokołów).
+
 ## 0.65.0
 
 - **Pracownicy i uprawnienia:** dla każdego działu (klienci, wyceny, cennik, zlecenia, protokoły, rozdzielnice, magazyn, zakupy, płatności) można ustawić: brak, podgląd, edycja albo usuwanie.

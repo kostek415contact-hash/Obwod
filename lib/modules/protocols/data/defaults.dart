@@ -83,9 +83,11 @@ void applyProtocolData(AppData app, Protocol p) {
 Protocol blankProtocol(AppData app) {
   final last = app.protocols.peek().firstOrNull;
   final d = DateTime.now();
-  final thisYear = app.protocols.peek().where(
-    (p) => DateTime.fromMillisecondsSinceEpoch(p.createdAt).year == d.year,
-  );
+  final thisYear = app.protocols
+      .peek(everyone: true)
+      .where(
+        (p) => DateTime.fromMillisecondsSinceEpoch(p.createdAt).year == d.year,
+      );
   final p = Protocol(
     number:
         '${thisYear.length + 1}/${d.month.toString().padLeft(2, '0')}/${d.year}',

@@ -31,33 +31,42 @@ Future<void> checkForUpdate(
       return;
     }
     accepted = true;
-    // kopia przed aktualizacją, każdej bazy: nowa wersja zmienia je wszystkie
-    final databases = app.databases;
-    for (final one in [
-      app,
-      for (final e in databases?.list ?? [])
-        if (e.id != databases!.activeId) databases.open(e.id),
-    ]) {
-      final backup = File(p.join(one.directory, 'przed-aktualizacja.db'));
-      if (backup.existsSync()) backup.deleteSync();
-      one.db.execute('VACUUM INTO ?', [backup.path]);
-    }
-    if (!context.mounted) return;
-    final progress = ValueNotifier(const Progress('Przygotowanie…'));
-    final navigator = Navigator.of(context, rootNavigator: true);
-    final window = DialogRoute<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => ProgressDialog(update.version, progress),
-    );
-    navigator.push(window);
-    try {
-      await installUpdate(update, (p) => progress.value = p);
-    } finally {
-      if (window.isActive) navigator.removeRoute(window);
-    }
+    await installWithBackup(context, app, update);
   } catch (e) {
     if (accepted) say('Nie udało się zaktualizować: ${describeUpdateError(e)}');
+  }
+}
+
+/// Kopia baz, a potem pobranie i instalacja z oknem postępu.
+Future<void> installWithBackup(
+  BuildContext context,
+  AppData app,
+  Update update,
+) async {
+  // kopia przed aktualizacją, każdej bazy: nowa wersja zmienia je wszystkie
+  final databases = app.databases;
+  for (final one in [
+    app,
+    for (final e in databases?.list ?? [])
+      if (e.id != databases!.activeId) databases.open(e.id),
+  ]) {
+    final backup = File(p.join(one.directory, 'przed-aktualizacja.db'));
+    if (backup.existsSync()) backup.deleteSync();
+    one.db.execute('VACUUM INTO ?', [backup.path]);
+  }
+  if (!context.mounted) return;
+  final progress = ValueNotifier(const Progress('Przygotowanie…'));
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final window = DialogRoute<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => ProgressDialog(update.version, progress),
+  );
+  navigator.push(window);
+  try {
+    await installUpdate(update, (p) => progress.value = p);
+  } finally {
+    if (window.isActive) navigator.removeRoute(window);
   }
 }
 

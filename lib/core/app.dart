@@ -36,9 +36,25 @@ class AppData {
       stock = StockRepo(db),
       sync = Sync(db, directory) {
     importPresets(db);
+    clients.scope = quotes.scope = protocols.scope = _mine;
+    clients.added = (id) => settings.set(
+      'mine.clients',
+      [
+        ...settings.get('mine.clients').split(','),
+        id,
+      ].where((s) => s.isNotEmpty).join(','),
+    );
     look.value = Look.decode(settings.get('theme'));
   }
   Access get access => sync.access;
+
+  Set<String>? _mine() => !access.onlyMine
+      ? null
+      : {
+          ...settings.get('mine.clients').split(','),
+          for (final j in jobs.all())
+            if (j.worker == sync.email && j.clientId != null) j.clientId!,
+        };
   final look = ValueNotifier(const Look(system: true));
   void setLook(Look value) {
     settings.set('theme', value.encode());

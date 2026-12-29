@@ -94,6 +94,10 @@ Wyniki wpisujesz ręcznie, program ocenia je według kryteriów wydrukowanych na
 PDF (pętla zwarcia, izolacja, RCD). Ocenę zawsze sprawdź sam: program nie
 zastępuje osoby z uprawnieniami.
 
+**Zatwierdzanie:** w kroku „Podsumowanie” pomiarowiec wybiera „Oddaj do
+sprawdzenia”, a osoba z uprawnieniem zatwierdza albo zwraca do poprawy.
+Zatwierdzony protokół można tylko oglądać i drukować.
+
 ## Pracownicy i uprawnienia
 **Więcej → Pracownicy** (tylko właściciel, po zalogowaniu do
 serwera). Załóż grupy albo dodaj gotowe, potem przypisz je pracownikom. Dla

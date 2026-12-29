@@ -211,6 +211,21 @@ class _MeasureRowsState extends State<MeasureRows> {
           ),
         ),
       ],
+      'other' => [
+        for (final r in otherRows(p))
+          frame(r, 'Badany punkt', 'Usuń wiersz', [
+            field(r, 'rodzaj', 'Rodzaj pomiaru', number: false),
+            const SizedBox(height: 6),
+            field(r, 'wartosci', 'Wartości i jednostki', number: false),
+            const SizedBox(height: 8),
+            chips(
+              const {'C': 'pozytywna', 'NC': 'negatywna'},
+              r.get('ocena'),
+              (v) => r.set('ocena', v),
+            ),
+          ]),
+        addButton('Dodaj pomiar', (id) => addOtherRow(p, id)),
+      ],
       'cables' => [
         if (wide && cableRows(p).isNotEmpty)
           grid(cableRows(p))

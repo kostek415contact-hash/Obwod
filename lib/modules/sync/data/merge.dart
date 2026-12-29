@@ -76,6 +76,13 @@ Doc? mergeDocs(String kind, Doc base, Doc local, Doc remote) {
     Map<String, dynamic> open(Doc d) => packed
         ? {...d.data, 'data': jsonDecode(d.data['data'] as String)}
         : d.data;
+    // w zatwierdzony protokół nic się już samo nie dopisuje
+    if (kind == 'protocol' &&
+        (remote.data['data'] as String).contains(
+          '"protocolState":"approved"',
+        )) {
+      return null;
+    }
     final merged =
         _merge(open(base), open(local), open(remote)) as Map<String, dynamic>;
     if (packed) merged['data'] = jsonEncode(merged['data']);

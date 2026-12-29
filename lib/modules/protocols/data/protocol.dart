@@ -60,6 +60,11 @@ const protocolTexts = [
   'meterCalibration',
   'inspectorValid',
   'supervisorValid',
+  // zatwierdzanie: '' roboczy, 'submitted' oddany, 'approved' zatwierdzony
+  'protocolState',
+  'stateBy',
+  'stateAt',
+  'stateNote',
 ];
 
 class Protocol {
@@ -133,6 +138,25 @@ class Protocol {
   /// Wartości pól z [protocolTexts].
   final Map<String, String> extra;
   String text(String key) => extra[key] ?? '';
+
+  bool get submitted => text('protocolState') == 'submitted';
+  bool get approved => text('protocolState') == 'approved';
+
+  /// Krótki stan do list; pusty dla roboczego.
+  String get stateLabel => approved
+      ? 'zatwierdzony'
+      : submitted
+      ? 'do sprawdzenia'
+      : text('stateNote').isNotEmpty
+      ? 'do poprawy'
+      : '';
+
+  void mark(String state, String by, {String note = ''}) {
+    extra['protocolState'] = state;
+    extra['stateBy'] = by;
+    extra['stateAt'] = '${now()}';
+    extra['stateNote'] = note;
+  }
 
   /// Dodatkowe badania, patrz [Survey].
   final Map<String, String> forms;
