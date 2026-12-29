@@ -32,6 +32,9 @@ import 'package:obwod/modules/protocols/ui/client_section.dart';
 import 'package:obwod/modules/protocols/data/client_data.dart';
 import 'package:obwod/modules/protocols/data/sets.dart';
 import 'package:obwod/modules/protocols/ui/step_bar.dart';
+import 'package:obwod/modules/protocols/ui/step_rail.dart';
+import 'package:obwod/modules/protocols/ui/data_step.dart';
+import 'package:obwod/modules/protocols/ui/supply_section.dart';
 import 'package:obwod/modules/protocols/ui/summary_step.dart';
 import 'package:obwod/modules/protocols/ui/instructions_screen.dart';
 import 'package:obwod/modules/protocols/ui/circuit_table.dart';
@@ -561,30 +564,32 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     }
   }
 
+  void costing() => Navigator.push(
+    context,
+    MaterialPageRoute<void>(builder: (_) => CostingScreen(widget.app, p)),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final screen = Scaffold(
+    final rail = MediaQuery.sizeOf(context).width >= railFrom;
+    final page = Scaffold(
       appBar: AppBar(
-        title: const Text('Protokół'),
-        bottom: StepBar(p, tabs),
+        title: Text(rail ? stepNames[tabs.index] : 'Protokół'),
+        bottom: rail ? null : StepBar(p, tabs),
         actions: [
           helpMenu(),
-          if (widget.app.sync.role != 'viewer')
+          if (!rail && widget.app.sync.role != 'viewer')
             IconButton(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => CostingScreen(widget.app, p),
-                ),
-              ),
+              onPressed: costing,
               icon: const Icon(Icons.request_quote_outlined),
               tooltip: 'Wycena pomiarów',
             ),
-          IconButton(
-            onPressed: pdf,
-            icon: const Icon(Icons.picture_as_pdf),
-            tooltip: 'PDF',
-          ),
+          if (!rail)
+            IconButton(
+              onPressed: pdf,
+              icon: const Icon(Icons.picture_as_pdf),
+              tooltip: 'PDF',
+            ),
           IconButton(
             onPressed: remove,
             icon: const Icon(Icons.delete_outline),
@@ -601,7 +606,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
               icon: const Icon(Icons.add),
               label: const Text('Punkt'),
             ),
-      bottomNavigationBar: StepFooter(tabs),
+      bottomNavigationBar: rail ? null : StepFooter(tabs),
       body: EditArea(
         presence,
         TabBarView(
@@ -618,6 +623,21 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         ),
       ),
     );
+    final screen = !rail
+        ? page
+        : Row(
+            children: [
+              StepRail(
+                p,
+                tabs,
+                onInstructions: () =>
+                    InstructionsScreen.show(context, widget.app),
+                onCosting: widget.app.sync.role == 'viewer' ? null : costing,
+                onPdf: pdf,
+              ),
+              Expanded(child: page),
+            ],
+          );
     const digits = [
       LogicalKeyboardKey.digit1,
       LogicalKeyboardKey.digit2,
@@ -683,98 +703,126 @@ class _ProtocolEditorState extends State<ProtocolEditor>
     ],
   );
 
-  Widget data() => Narrow(
-    child: ListView(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-      children: [
-        ClientSection(widget.app, p, onChoose: chooseClient, change: change),
-        field('Numer protokołu', p.number, (v) => p.number = v),
-        field('Nazwa', p.title, (v) => p.title = v),
-        field('Adres obiektu', p.place, (v) => p.place = v),
-        const Padding(
-          padding: EdgeInsets.only(top: 4),
-          child: Text('Puste: obiekt pod adresem klienta.'),
-        ),
-        const SizedBox(height: 10),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.badge_outlined),
-            title: const Text('Wykonawcy, przyrząd i normy'),
-            subtitle: Text(who()),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: protocolData,
-          ),
-        ),
-        if (meters(widget.app).length > 1) ...[
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              const Text('Miernik'),
-              for (final m in meters(widget.app))
-                ChoiceChip(
-                  label: Text(m.name),
-                  selected: p.text('meterSerial') == m.serial,
-                  onSelected: (_) => change(() => useMeter(p, m)),
-                ),
-            ],
-          ),
+  List<Widget> objectFields() => [
+    ClientSection(widget.app, p, onChoose: chooseClient, change: change),
+    field('Numer protokołu', p.number, (v) => p.number = v),
+    field('Nazwa', p.title, (v) => p.title = v),
+    field('Adres obiektu', p.place, (v) => p.place = v),
+    const Padding(
+      padding: EdgeInsets.only(top: 4),
+      child: Text('Puste: obiekt pod adresem klienta.'),
+    ),
+  ];
+
+  List<Widget> performerFields() => [
+    const SizedBox(height: 10),
+    Card(
+      child: ListTile(
+        leading: const Icon(Icons.badge_outlined),
+        title: const Text('Wykonawcy, przyrząd i normy'),
+        subtitle: Text(who()),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: protocolData,
+      ),
+    ),
+    if (meters(widget.app).length > 1) ...[
+      const SizedBox(height: 6),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Text('Miernik'),
+          for (final m in meters(widget.app))
+            ChoiceChip(
+              label: Text(m.name),
+              selected: p.text('meterSerial') == m.serial,
+              onSelected: (_) => change(() => useMeter(p, m)),
+            ),
         ],
-        field(
-          'Pogoda',
-          p.conditions,
-          (v) => p.conditions = v,
-          key: ValueKey('weather$weatherPicked'),
-        ),
-        QuickPicks(
-          const ['słonecznie, sucho', 'pochmurno', 'deszcz', 'mróz'],
-          (v) => change(() {
-            p.conditions = v;
-            weatherPicked++;
-          }),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 6,
-          children: [
-            for (final k in testKinds)
-              ChoiceChip(
-                label: Text('badanie $k'),
-                selected: p.testKind == k,
-                onSelected: (_) => change(() => p.testKind = k),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            const Text('Instalacja'),
-            for (final k in installations)
-              ChoiceChip(
-                label: Text(k),
-                selected: p.installation == k,
-                onSelected: (_) => change(() => p.installation = k),
-              ),
-          ],
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Poprawka 2/3 dla pętli zwarcia'),
-          subtitle: const Text('Surowsza ocena: przewody nagrzewają się'),
-          value: p.strict,
-          onChanged: (v) => change(() => p.strict = v),
-        ),
+      ),
+    ],
+  ];
+
+  List<Widget> testFields() => [
+    field(
+      'Pogoda',
+      p.conditions,
+      (v) => p.conditions = v,
+      key: ValueKey('weather$weatherPicked'),
+    ),
+    QuickPicks(
+      const ['słonecznie, sucho', 'pochmurno', 'deszcz', 'mróz'],
+      (v) => change(() {
+        p.conditions = v;
+        weatherPicked++;
+      }),
+    ),
+    const SizedBox(height: 10),
+    Wrap(
+      spacing: 6,
+      children: [
+        for (final k in testKinds)
+          ChoiceChip(
+            label: Text('badanie $k'),
+            selected: p.testKind == k,
+            onSelected: (_) => change(() => p.testKind = k),
+          ),
       ],
     ),
+    const SizedBox(height: 10),
+    Wrap(
+      spacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        const Text('Instalacja'),
+        for (final k in installations)
+          ChoiceChip(
+            label: Text(k),
+            selected: p.installation == k,
+            onSelected: (_) => change(() => p.installation = k),
+          ),
+      ],
+    ),
+  ];
+
+  Widget strictSwitch() => SwitchListTile(
+    contentPadding: EdgeInsets.zero,
+    title: const Text('Poprawka 2/3 dla pętli zwarcia'),
+    subtitle: const Text('Surowsza ocena: przewody nagrzewają się'),
+    value: p.strict,
+    onChanged: (v) => change(() => p.strict = v),
   );
+
+  Widget data() => MediaQuery.sizeOf(context).width >= railFrom
+      ? TwoColumns(
+          [
+            Section('Obiekt', [...objectFields(), ...testFields()]),
+          ],
+          [
+            Section('Wykonawcy i przyrząd', [
+              ...performerFields(),
+              strictSwitch(),
+            ]),
+            SupplySection(p, older: widget.app.protocols.all(), change: change),
+          ],
+        )
+      : Narrow(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+            children: [
+              ...objectFields(),
+              ...performerFields(),
+              ...testFields(),
+              strictSwitch(),
+            ],
+          ),
+        );
 
   Widget summary() => SummaryStep(
     p,
     onFix: fix,
+    onStep: tabs.animateTo,
     onPdf: pdf,
     children: [
       field(

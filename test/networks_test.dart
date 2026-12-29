@@ -75,9 +75,9 @@ void main() {
     final app = AppData(openDatabase(null), '.');
     await t.pumpWidget(ObwodApp(app));
     await openModule(t, 'Protokoły');
-    await t.tap(find.text('Nowy protokół'));
+    await newProtocol(t);
     await t.pumpAndSettle();
-    await t.tap(find.textContaining('3. Pomiary'));
+    await t.tap(protocolStep('Pomiary'));
     await t.pumpAndSettle();
     // w arkuszu nie ma drzewa: widok jednego badania włącza się przełącznikiem
     await t.tap(find.text('Arkusz'));

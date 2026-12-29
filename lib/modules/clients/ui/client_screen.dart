@@ -27,6 +27,7 @@ import 'package:obwod/modules/clients/ui/contact.dart';
 import 'package:obwod/modules/clients/ui/visit_dialog.dart';
 import 'package:obwod/modules/clients/data/visits.dart';
 import 'package:obwod/modules/clients/ui/client_works.dart';
+import 'package:obwod/modules/clients/ui/history_table.dart';
 
 /// Karta klienta: przejścia do jego dokumentów i to, co już było robione.
 class ClientScreen extends StatefulWidget {
@@ -68,6 +69,12 @@ class _ClientScreenState extends State<ClientScreen> {
       if (mounted) setState(() {});
     },
   );
+
+  Future<void> askDelete(String question, VoidCallback delete) async {
+    if (!await confirm(context, question)) return;
+    delete();
+    if (mounted) setState(() {});
+  }
 
   Widget header(String text) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 20, 4, 4),
@@ -147,6 +154,42 @@ class _ClientScreenState extends State<ClientScreen> {
         ],
       ),
     ];
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    final works = <Work>[
+      for (final q in quotes)
+        (
+          day: q.createdAt,
+          what: q.title.isEmpty ? 'Wycena' : q.title,
+          state: q.draft
+              ? 'szkic'
+              : seesMoney(app) && app.payments.paid(q.id) > 0
+              ? balance(q.gross, app.payments.paid(q.id))
+              : 'wycena',
+          amount: formatMoney(q.gross),
+          open: () => open(QuoteEditor(app, q)),
+          delete: () =>
+              askDelete('Usunąć tę wycenę?', () => app.quotes.delete(q.id)),
+        ),
+      for (final p in protocols)
+        (
+          day: p.createdAt,
+          what: [
+            'Protokół',
+            p.number,
+            p.title,
+          ].where((s) => s.isNotEmpty).join(' '),
+          state: [
+            p.verdict.label,
+            if (p.nextDate.isNotEmpty) 'następne: ${p.nextDate}',
+          ].join(' · '),
+          amount: '',
+          open: () => open(ProtocolEditor(app, p)),
+          delete: () => askDelete(
+            'Usunąć ten protokół?',
+            () => app.protocols.delete(p.id),
+          ),
+        ),
+    ];
     final historyTab = <Widget>[
       const SizedBox(height: 8),
       OutlinedButton.icon(
@@ -164,9 +207,11 @@ class _ClientScreenState extends State<ClientScreen> {
             if (mounted) setState(() {});
           },
         ),
-      header('Wyceny'),
-      if (quotes.isEmpty) empty('Jeszcze nie było wycen.'),
-      for (final q in quotes)
+      header(wide ? 'Historia' : 'Wyceny'),
+      if (wide && works.isNotEmpty) HistoryTable(works, date: formatDay),
+      if (wide && works.isEmpty) empty('Jeszcze nie było prac.'),
+      if (!wide && quotes.isEmpty) empty('Jeszcze nie było wycen.'),
+      for (final q in wide ? const <Quote>[] : quotes)
         Card(
           child: ListTile(
             leading: const Icon(Icons.request_quote_outlined),
@@ -236,9 +281,10 @@ class _ClientScreenState extends State<ClientScreen> {
             ),
           ),
         ),
-      header('Protokoły'),
-      if (protocols.isEmpty) empty('Jeszcze nie było pomiarów.'),
-      for (final p in protocols)
+      // na szerokim ekranie protokoły są w tabeli historii
+      if (!wide) header('Protokoły'),
+      if (!wide && protocols.isEmpty) empty('Jeszcze nie było pomiarów.'),
+      for (final p in wide ? const <Never>[] : protocols)
         Card(
           child: ListTile(
             leading: Icon(
@@ -299,7 +345,6 @@ class _ClientScreenState extends State<ClientScreen> {
           ],
         ),
     ];
-    final wide = MediaQuery.sizeOf(context).width >= 1000;
     Widget column(List<Widget> children) =>
         ListView(padding: const EdgeInsets.all(12), children: children);
     return Scaffold(
@@ -318,7 +363,7 @@ class _ClientScreenState extends State<ClientScreen> {
       ),
       body: wide
           ? Narrow(
-              width: 1200,
+              width: 1600,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

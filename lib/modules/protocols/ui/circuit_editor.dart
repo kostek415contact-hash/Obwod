@@ -8,6 +8,7 @@ import 'package:obwod/modules/sync/data/presence.dart';
 import 'package:obwod/modules/protocols/data/products.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/ui/protocols_screen.dart';
+import 'package:obwod/modules/protocols/ui/data_step.dart';
 
 /// Pomiary jednego obwodu z oceną na bieżąco.
 class CircuitEditor extends StatefulWidget {
@@ -317,6 +318,252 @@ class _CircuitEditorState extends State<CircuitEditor> {
     );
   }
 
+  List<Widget> place() => [
+    text('Nazwa obwodu / punkt', c.name, (v) => c.name = v, picked: true),
+    picks(
+      const [
+        'Gniazdo',
+        'Oświetlenie',
+        'Płyta',
+        'Piekarnik',
+        'Pralka', //
+        'Zmywarka', 'Bojler',
+      ],
+      (v) {
+        final next = nextNumber(widget.protocol.circuits, v);
+        c.name = next > 1 ? '$v $next' : v;
+      },
+    ),
+    text(
+      'Symbol (np. F1)',
+      c.symbol,
+      (v) => c.symbol = v,
+      capitals: TextCapitalization.characters,
+    ),
+    text(
+      'Budynek (puste: jeden)',
+      c.building,
+      (v) => c.building = v,
+      picked: true,
+    ),
+    picks([
+      for (final o in widget.protocol.circuits) o.building,
+      'Dom',
+      'Garaż',
+      'Budynek gospodarczy',
+    ], (v) => c.building = v),
+    text('Piętro / część budynku', c.floor, (v) => c.floor = v, picked: true),
+    picks([
+      for (final o in widget.protocol.circuits) o.floor,
+      'Parter',
+      '1 piętro',
+      'Piwnica',
+    ], (v) => c.floor = v),
+    text(
+      'Pomieszczenie / rozdzielnica',
+      c.room,
+      (v) => c.room = v,
+      picked: true,
+    ),
+    picks([
+      for (final o in widget.protocol.circuits) o.room,
+      'Kuchnia',
+      'Salon',
+      'Łazienka',
+      'Pokój',
+      'Korytarz',
+      'Garaż',
+    ], (v) => c.room = v),
+  ];
+
+  List<Widget> protection() => [
+    chips(
+      'Obwód',
+      {1: '1-fazowy', 3: '3-fazowy'},
+      c.phases,
+      (v) => c.phases = v,
+    ),
+    chips(
+      'Zabezpieczenie',
+      {...protectionTypes, for (final name in own.keys) name: name},
+      c.type,
+      (v) {
+        c.type = v;
+        if (own[v] case final ia?) c.ia = ia;
+        filled++;
+        protectionChanged(widget.protocol.circuits, c);
+      },
+    ),
+    Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        onPressed: addOwn,
+        icon: const Icon(Icons.add),
+        label: const Text('Własne zabezpieczenie'),
+      ),
+    ),
+    if (hasRatedCurrent(c.type))
+      number('In [A]', c.amps, (v) {
+        if (v != c.amps) {
+          protectionChanged(widget.protocol.circuits, c);
+        }
+        c.amps = v;
+      }),
+    if (hasRatedCurrent(c.type))
+      picks(
+        isFuse(c.type)
+            ? fuseRatings
+            : const ['6', '10', '16', '20', '25', '32', '40', '63'],
+        (v) {
+          c.amps = parseNumber(v);
+          protectionChanged(widget.protocol.circuits, c);
+        },
+      )
+    else
+      number('Prąd wyłączający Ia [A]', c.ia, (v) => c.ia = v),
+    if (isFuse(c.type) && c.amps != null && c.tripCurrent == null)
+      const Text(
+        'Tego prądu nie ma w tablicy gG. Dodaj własne '
+        'zabezpieczenie z Ia od producenta.',
+      ),
+    ...product(
+      'Producent',
+      'Model',
+      breakerModels,
+      c.maker,
+      c.breaker,
+      (o) => (o.maker, o.breaker),
+      (v) => c.maker = v,
+      (v) => c.breaker = v,
+    ),
+    chips(
+      'Układ sieci',
+      {for (final n in networks) n: n},
+      network,
+      (v) => c.network = v,
+    ),
+  ];
+
+  List<Widget> readings() => [
+    number('Pętla zwarcia Zs [Ω]', c.zs, (v) => c.zs = v),
+    SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Obwód SELV / PELV'),
+      subtitle: const Text('Izolacja: minimum 0,5 MΩ przy 250 V'),
+      value: c.selv,
+      onChanged: (v) => setState(() {
+        c.selv = v;
+        c.testVoltage = v ? 250 : 500;
+      }),
+    ),
+    chips(
+      'Napięcie próby izolacji',
+      {250: '250 V', 500: '500 V', 1000: '1000 V'},
+      c.testVoltage,
+      (v) => c.testVoltage = v,
+    ),
+    if (network != 'TN-C')
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Bez osobnego PE (przewód PEN)'),
+        value: c.pen,
+        onChanged: (v) => setState(() => c.pen = v),
+      ),
+    SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Izolacja zmierzona w innym punkcie'),
+      subtitle: const Text('Obwód mierzy się raz'),
+      value: c.isoShared,
+      onChanged: (v) => setState(() => c.isoShared = v),
+    ),
+    if (!c.isoShared) insulation(),
+    number('Ciągłość PE [Ω]', c.pe, (v) => c.pe = v),
+    chips<int?>(
+      'RCD',
+      {null: 'brak', 10: '10 mA', 30: '30 mA', 100: '100 mA', 300: '300 mA'},
+      c.rcdMa,
+      (v) => c.rcdMa = v,
+    ),
+    if (c.hasRcd) ...[
+      chips(
+        'Typ',
+        {'AC': 'AC', 'A': 'A', 'F': 'F', 'B': 'B', 'B+': 'B+'},
+        c.rcdType,
+        (v) => c.rcdType = v,
+      ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Ten RCD badany w innym punkcie'),
+        subtitle: const Text('Jeden wyłącznik bada się raz'),
+        value: c.rcdShared,
+        onChanged: (v) => setState(() => c.rcdShared = v),
+      ),
+    ],
+    if (c.testsRcd) ...[
+      ...product(
+        'Producent RCD',
+        'Model RCD',
+        rcdModels,
+        c.rcdMaker,
+        c.rcdModel,
+        (o) => (o.rcdMaker, o.rcdModel),
+        (v) => c.rcdMaker = v,
+        (v) => c.rcdModel = v,
+      ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Przycisk TEST działa'),
+        value: c.rcdButton,
+        onChanged: (v) => setState(() => c.rcdButton = v),
+      ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Selektywny (S)'),
+        value: c.selective,
+        onChanged: (v) => setState(() => c.selective = v),
+      ),
+      number('Czas zadziałania przy IΔn [ms]', c.rcdTime, (v) => c.rcdTime = v),
+      number('Prąd zadziałania [mA]', c.rcdTrip, (v) => c.rcdTrip = v),
+      number('Napięcie dotykowe [V]', c.touch, (v) => c.touch = v),
+    ],
+    text('Uwagi do obwodu', c.note, (v) => c.note = v),
+  ];
+
+  /// Na szerokim ekranie trzy kolumny: miejsce, zabezpieczenie i pomiary.
+  Widget form() => LayoutBuilder(
+    builder: (context, size) {
+      if (size.maxWidth < 1100) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [...place(), ...protection(), ...readings()],
+          ),
+        );
+      }
+      Widget column(String title, List<Widget> children) => Expanded(
+        // Tab i Enter idą w dół kolumny, potem do następnej
+        child: FocusTraversalGroup(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(6, 0, 6, 24),
+            child: Section(title, children),
+          ),
+        ),
+      );
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            column('Punkt', place()),
+            column('Zabezpieczenie', protection()),
+            column('Pomiary', readings()),
+          ],
+        ),
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
     final a = widget.protocol.assessCircuit(c);
@@ -372,258 +619,7 @@ class _CircuitEditorState extends State<CircuitEditor> {
               ].join(', '),
             ),
           ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  text(
-                    'Nazwa obwodu / punkt',
-                    c.name,
-                    (v) => c.name = v,
-                    picked: true,
-                  ),
-                  picks(
-                    const [
-                      'Gniazdo',
-                      'Oświetlenie',
-                      'Płyta',
-                      'Piekarnik',
-                      'Pralka', //
-                      'Zmywarka', 'Bojler',
-                    ],
-                    (v) {
-                      final next = nextNumber(widget.protocol.circuits, v);
-                      c.name = next > 1 ? '$v $next' : v;
-                    },
-                  ),
-                  text(
-                    'Symbol (np. F1)',
-                    c.symbol,
-                    (v) => c.symbol = v,
-                    capitals: TextCapitalization.characters,
-                  ),
-                  text(
-                    'Budynek (puste: jeden)',
-                    c.building,
-                    (v) => c.building = v,
-                    picked: true,
-                  ),
-                  picks([
-                    for (final o in widget.protocol.circuits) o.building,
-                    'Dom',
-                    'Garaż',
-                    'Budynek gospodarczy',
-                  ], (v) => c.building = v),
-                  text(
-                    'Piętro / część budynku',
-                    c.floor,
-                    (v) => c.floor = v,
-                    picked: true,
-                  ),
-                  picks([
-                    for (final o in widget.protocol.circuits) o.floor,
-                    'Parter',
-                    '1 piętro',
-                    'Piwnica',
-                  ], (v) => c.floor = v),
-                  text(
-                    'Pomieszczenie / rozdzielnica',
-                    c.room,
-                    (v) => c.room = v,
-                    picked: true,
-                  ),
-                  picks([
-                    for (final o in widget.protocol.circuits) o.room,
-                    'Kuchnia',
-                    'Salon',
-                    'Łazienka',
-                    'Pokój',
-                    'Korytarz',
-                    'Garaż',
-                  ], (v) => c.room = v),
-                  chips(
-                    'Obwód',
-                    {1: '1-fazowy', 3: '3-fazowy'},
-                    c.phases,
-                    (v) => c.phases = v,
-                  ),
-                  chips(
-                    'Zabezpieczenie',
-                    {
-                      ...protectionTypes,
-                      for (final name in own.keys) name: name,
-                    },
-                    c.type,
-                    (v) {
-                      c.type = v;
-                      if (own[v] case final ia?) c.ia = ia;
-                      filled++;
-                      protectionChanged(widget.protocol.circuits, c);
-                    },
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: addOwn,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Własne zabezpieczenie'),
-                    ),
-                  ),
-                  if (hasRatedCurrent(c.type))
-                    number('In [A]', c.amps, (v) {
-                      if (v != c.amps) {
-                        protectionChanged(widget.protocol.circuits, c);
-                      }
-                      c.amps = v;
-                    }),
-                  if (hasRatedCurrent(c.type))
-                    picks(
-                      isFuse(c.type)
-                          ? fuseRatings
-                          : const [
-                              '6',
-                              '10',
-                              '16',
-                              '20',
-                              '25',
-                              '32',
-                              '40',
-                              '63',
-                            ],
-                      (v) {
-                        c.amps = parseNumber(v);
-                        protectionChanged(widget.protocol.circuits, c);
-                      },
-                    )
-                  else
-                    number('Prąd wyłączający Ia [A]', c.ia, (v) => c.ia = v),
-                  if (isFuse(c.type) && c.amps != null && c.tripCurrent == null)
-                    const Text(
-                      'Tego prądu nie ma w tablicy gG. Dodaj własne '
-                      'zabezpieczenie z Ia od producenta.',
-                    ),
-                  ...product(
-                    'Producent',
-                    'Model',
-                    breakerModels,
-                    c.maker,
-                    c.breaker,
-                    (o) => (o.maker, o.breaker),
-                    (v) => c.maker = v,
-                    (v) => c.breaker = v,
-                  ),
-                  chips(
-                    'Układ sieci',
-                    {for (final n in networks) n: n},
-                    network,
-                    (v) => c.network = v,
-                  ),
-                  number('Pętla zwarcia Zs [Ω]', c.zs, (v) => c.zs = v),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Obwód SELV / PELV'),
-                    subtitle: const Text('Izolacja: minimum 0,5 MΩ przy 250 V'),
-                    value: c.selv,
-                    onChanged: (v) => setState(() {
-                      c.selv = v;
-                      c.testVoltage = v ? 250 : 500;
-                    }),
-                  ),
-                  chips(
-                    'Napięcie próby izolacji',
-                    {250: '250 V', 500: '500 V', 1000: '1000 V'},
-                    c.testVoltage,
-                    (v) => c.testVoltage = v,
-                  ),
-                  if (network != 'TN-C')
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Bez osobnego PE (przewód PEN)'),
-                      value: c.pen,
-                      onChanged: (v) => setState(() => c.pen = v),
-                    ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Izolacja zmierzona w innym punkcie'),
-                    subtitle: const Text('Obwód mierzy się raz'),
-                    value: c.isoShared,
-                    onChanged: (v) => setState(() => c.isoShared = v),
-                  ),
-                  if (!c.isoShared) insulation(),
-                  number('Ciągłość PE [Ω]', c.pe, (v) => c.pe = v),
-                  chips<int?>(
-                    'RCD',
-                    {
-                      null: 'brak',
-                      10: '10 mA',
-                      30: '30 mA',
-                      100: '100 mA',
-                      300: '300 mA',
-                    },
-                    c.rcdMa,
-                    (v) => c.rcdMa = v,
-                  ),
-                  if (c.hasRcd) ...[
-                    chips(
-                      'Typ',
-                      {'AC': 'AC', 'A': 'A', 'F': 'F', 'B': 'B', 'B+': 'B+'},
-                      c.rcdType,
-                      (v) => c.rcdType = v,
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Ten RCD badany w innym punkcie'),
-                      subtitle: const Text('Jeden wyłącznik bada się raz'),
-                      value: c.rcdShared,
-                      onChanged: (v) => setState(() => c.rcdShared = v),
-                    ),
-                  ],
-                  if (c.testsRcd) ...[
-                    ...product(
-                      'Producent RCD',
-                      'Model RCD',
-                      rcdModels,
-                      c.rcdMaker,
-                      c.rcdModel,
-                      (o) => (o.rcdMaker, o.rcdModel),
-                      (v) => c.rcdMaker = v,
-                      (v) => c.rcdModel = v,
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Przycisk TEST działa'),
-                      value: c.rcdButton,
-                      onChanged: (v) => setState(() => c.rcdButton = v),
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Selektywny (S)'),
-                      value: c.selective,
-                      onChanged: (v) => setState(() => c.selective = v),
-                    ),
-                    number(
-                      'Czas zadziałania przy IΔn [ms]',
-                      c.rcdTime,
-                      (v) => c.rcdTime = v,
-                    ),
-                    number(
-                      'Prąd zadziałania [mA]',
-                      c.rcdTrip,
-                      (v) => c.rcdTrip = v,
-                    ),
-                    number(
-                      'Napięcie dotykowe [V]',
-                      c.touch,
-                      (v) => c.touch = v,
-                    ),
-                  ],
-                  text('Uwagi do obwodu', c.note, (v) => c.note = v),
-                ],
-              ),
-            ),
-          ),
+          Expanded(child: form()),
         ],
       ),
     );

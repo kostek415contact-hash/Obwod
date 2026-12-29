@@ -1,5 +1,19 @@
 # Zmiany
 
+## 0.55.0
+
+Szersze ekrany na komputerze, bliżej makiet. Telefon bez zmian.
+
+- Protokół: menu kroków po lewej z licznikami, instrukcjami, wyceną i PDF.
+- Dane i Podsumowanie w dwóch kolumnach; zasilanie obiektu w Danych, przy
+  usterkach i brakach przyciski „Popraw” i „Uzupełnij”.
+- Oględziny i Inne pomiary: lista po lewej, formularz obok. Zdjęcia: siatka
+  i panel z opisem.
+- Okno punktu w trzech kolumnach: punkt, zabezpieczenie, pomiary.
+- Lista protokołów: filtry, tabela przeglądów i panel „Nowy protokół”.
+- Wycena pomiarów, cennik, wycena i karta klienta w tabelach; punkty ze
+  starego protokołu w trzech kolumnach; duży kalendarz zleceń.
+
 ## 0.54.1
 
 - Pomiary na komputerze: arkusz na całą szerokość, z paskami badań (pętla, RCD, izolacja, PE), jednym paskiem przycisków i licznikiem punktów pod spodem.

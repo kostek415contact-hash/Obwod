@@ -7,13 +7,14 @@ import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/quick_picks.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/ui/step_rail.dart';
 import 'package:obwod/modules/protocols/ui/tables.dart';
 
 /// Listy kontrolne to oględziny; tabele i opisy to inne pomiary.
 bool isInspection(Survey s) => s.isChecklist && !s.table;
 
 /// Krok z oględzinami albo z innymi pomiarami i opisami.
-class SurveysTab extends StatelessWidget {
+class SurveysTab extends StatefulWidget {
   const SurveysTab(
     this.p, {
     required this.change,
@@ -24,10 +25,32 @@ class SurveysTab extends StatelessWidget {
   final Protocol p;
   final void Function(VoidCallback) change;
 
-  Future<void> open(BuildContext context, Survey s) => Navigator.push(
-    context,
-    MaterialPageRoute<void>(builder: (_) => SurveyScreen(p, s, change: change)),
-  );
+  @override
+  State<SurveysTab> createState() => _SurveysTabState();
+}
+
+class _SurveysTabState extends State<SurveysTab> {
+  Protocol get p => widget.p;
+  bool get inspection => widget.inspection;
+  void change(VoidCallback update) => widget.change(update);
+
+  /// Na szerokim ekranie: badanie otwarte obok listy.
+  String? chosen;
+
+  bool get wide => MediaQuery.sizeOf(context).width >= railFrom;
+
+  Future<void> open(BuildContext context, Survey s) async {
+    if (wide) {
+      setState(() => chosen = s.id);
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => SurveyScreen(p, s, change: change),
+      ),
+    );
+  }
 
   Future<void> add(BuildContext context) async {
     final left = [
@@ -108,58 +131,84 @@ class SurveysTab extends StatelessWidget {
         if (isInspection(s) == inspection) s,
     ];
     final all = surveys.where((s) => isInspection(s) == inspection).length;
-    return Narrow(
-      child: ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          if (added.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                inspection
-                    ? 'Listy oględzin i oceny stanu. Dodaj te, które '
-                          'dotyczą tego obiektu.'
-                    : 'Uziomy, kable, silniki, zasilanie, metryka i inne. '
-                          'Pomiary punktów są w kroku „Pomiary”.',
+    final shown =
+        added.where((s) => s.id == chosen).firstOrNull ?? added.firstOrNull;
+    final list = ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        if (added.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              inspection
+                  ? 'Listy oględzin i oceny stanu. Dodaj te, które '
+                        'dotyczą tego obiektu.'
+                  : 'Uziomy, kable, silniki, zasilanie, metryka i inne. '
+                        'Pomiary punktów są w kroku „Pomiary”.',
+            ),
+          ),
+        for (final s in added)
+          Card(
+            child: ListTile(
+              selected: wide && s == shown,
+              leading: Icon(
+                surveyVerdict(p, s) == Verdict.fail
+                    ? Icons.cancel
+                    : surveyVerdict(p, s) == Verdict.incomplete
+                    ? Icons.help
+                    : Icons.check_circle,
+              ),
+              title: Text(s.title),
+              subtitle: Text(status(s)),
+              onTap: () => open(context, s),
+              trailing: IconButton(
+                icon: const Icon(Icons.delete_outline),
+                tooltip: 'Usuń badanie',
+                onPressed: () => remove(context, s),
               ),
             ),
-          for (final s in added)
-            Card(
-              child: ListTile(
-                leading: Icon(
-                  surveyVerdict(p, s) == Verdict.fail
-                      ? Icons.cancel
-                      : surveyVerdict(p, s) == Verdict.incomplete
-                      ? Icons.help
-                      : Icons.check_circle,
-                ),
-                title: Text(s.title),
-                subtitle: Text(status(s)),
-                onTap: () => open(context, s),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Usuń badanie',
-                  onPressed: () => remove(context, s),
-                ),
-              ),
+          ),
+        if (added.length < all)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              onPressed: () => add(context),
+              icon: const Icon(Icons.add),
+              label: Text(inspection ? 'Dodaj oględziny' : 'Dodaj badanie'),
             ),
-          if (added.length < all)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.icon(
-                onPressed: () => add(context),
-                icon: const Icon(Icons.add),
-                label: Text(inspection ? 'Dodaj oględziny' : 'Dodaj badanie'),
-              ),
-            ),
-        ],
-      ),
+          ),
+      ],
+    );
+    if (!wide || shown == null) return Narrow(child: list);
+    return Row(
+      children: [
+        SizedBox(width: 320, child: list),
+        const VerticalDivider(width: 1),
+        Expanded(
+          child: SurveyScreen(
+            p,
+            shown,
+            change: change,
+            embedded: true,
+            key: ValueKey(shown.id),
+          ),
+        ),
+      ],
     );
   }
 }
 
 class SurveyScreen extends StatefulWidget {
-  const SurveyScreen(this.p, this.survey, {required this.change, super.key});
+  const SurveyScreen(
+    this.p,
+    this.survey, {
+    required this.change,
+    this.embedded = false,
+    super.key,
+  });
+
+  /// Bez własnego paska: obok listy badań.
+  final bool embedded;
   final Protocol p;
   final Survey survey;
   final void Function(VoidCallback) change;
@@ -254,15 +303,13 @@ class _SurveyScreenState extends State<SurveyScreen> {
           ),
         ),
         padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
+        child: LayoutBuilder(
+          builder: (context, size) {
+            final title = Text(
               '$number. $text',
               style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
+            );
+            final marks = Wrap(
               spacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
@@ -296,12 +343,30 @@ class _SurveyScreenState extends State<SurveyScreen> {
                     ),
                   ),
               ],
-            ),
-            if (note) ...[
-              const SizedBox(height: 6),
-              input('$key.n', 'Uwaga', lines: 4),
-            ],
-          ],
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (size.maxWidth >= 620)
+                  Row(
+                    children: [
+                      Expanded(child: title),
+                      const SizedBox(width: 12),
+                      marks,
+                    ],
+                  )
+                else ...[
+                  title,
+                  const SizedBox(height: 6),
+                  marks,
+                ],
+                if (note) ...[
+                  const SizedBox(height: 6),
+                  input('$key.n', 'Uwaga', lines: 4),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );
@@ -508,50 +573,82 @@ class _SurveyScreenState extends State<SurveyScreen> {
     );
   }
 
+  List<Widget> get actions => [
+    if (s.isChecklist && !s.table)
+      IconButton(
+        tooltip: single ? 'Cała lista' : 'Po jednym pytaniu',
+        icon: Icon(single ? Icons.view_list : Icons.view_carousel),
+        onPressed: () => setState(() {
+          single = !single;
+          shown = null;
+        }),
+      ),
+  ];
+
+  Widget get body => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      // arkusz potrzebuje całej szerokości
+      constraints: BoxConstraints(
+        maxWidth: s.table && s.id != 'earth'
+            ? 1600
+            : widget.embedded
+            ? 980
+            : 760,
+      ),
+      // zwykła kolumna: punkty poza ekranem też zachowują wpisany tekst
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: s.table
+              ? [
+                  MeasureRows(p, s.id, change: widget.change),
+                  const SizedBox(height: 14),
+                  ...form(),
+                ]
+              : s.isChecklist
+              ? (single ? [question()] : checklist())
+              : form(),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Focus(
     autofocus: true,
     onKeyEvent: rateByKey,
-    child: Scaffold(
-      appBar: AppBar(
-        title: Text(s.title, maxLines: 2, style: const TextStyle(fontSize: 16)),
-        actions: [
-          if (s.isChecklist && !s.table)
-            IconButton(
-              tooltip: single ? 'Cała lista' : 'Po jednym pytaniu',
-              icon: Icon(single ? Icons.view_list : Icons.view_carousel),
-              onPressed: () => setState(() {
-                single = !single;
-                shown = null;
-              }),
+    child: widget.embedded
+        ? Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.title,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    ...actions,
+                  ],
+                ),
+              ),
+              Expanded(child: body),
+            ],
+          )
+        : Scaffold(
+            appBar: AppBar(
+              title: Text(
+                s.title,
+                maxLines: 2,
+                style: const TextStyle(fontSize: 16),
+              ),
+              actions: actions,
             ),
-        ],
-      ),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          // arkusz potrzebuje całej szerokości
-          constraints: BoxConstraints(
-            maxWidth: s.table && s.id != 'earth' ? 1600 : 760,
+            body: body,
           ),
-          // zwykła kolumna: punkty poza ekranem też zachowują wpisany tekst
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: s.table
-                  ? [
-                      MeasureRows(p, s.id, change: widget.change),
-                      const SizedBox(height: 14),
-                      ...form(),
-                    ]
-                  : s.isChecklist
-                  ? (single ? [question()] : checklist())
-                  : form(),
-            ),
-          ),
-        ),
-      ),
-    ),
   );
 }

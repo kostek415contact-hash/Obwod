@@ -8,6 +8,7 @@ import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/pricelist/data/markup.dart';
 import 'package:obwod/modules/pricelist/data/pricelist.dart';
 import 'package:obwod/modules/pricelist/ui/item_dialog.dart';
+import 'package:obwod/modules/pricelist/ui/price_table.dart';
 
 class PriceListScreen extends StatefulWidget {
   const PriceListScreen(this.app, {super.key});
@@ -94,8 +95,15 @@ class _PriceListScreenState extends State<PriceListScreen> {
     if (mounted) setState(() {});
   }
 
+  Future<void> remove(PriceItem i) async {
+    if (!await confirm(context, 'Usunąć „${i.name}” z cennika?')) return;
+    widget.app.prices.delete(i.id);
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
     final list = widget.app.prices
         .all()
         .where((i) => i.kind == kind && matches('${i.name} ${i.code}', query))
@@ -144,9 +152,19 @@ class _PriceListScreenState extends State<PriceListScreen> {
           Expanded(
             child: AppearList(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              header: [if (wide) PriceRow(widget.app, kind)],
               count: list.length,
               item: (context, n) {
                 final i = list[n];
+                if (wide) {
+                  return PriceRow(
+                    widget.app,
+                    kind,
+                    item: i,
+                    onEdit: () => edit(i),
+                    onDelete: () => remove(i),
+                  );
+                }
                 return Card(
                   child: ListTile(
                     title: Text(i.name),
@@ -155,16 +173,7 @@ class _PriceListScreenState extends State<PriceListScreen> {
                     trailing: IconButton(
                       icon: const Icon(Icons.delete_outline),
                       tooltip: 'Usuń',
-                      onPressed: () async {
-                        if (!await confirm(
-                          context,
-                          'Usunąć „${i.name}” z cennika?',
-                        )) {
-                          return;
-                        }
-                        widget.app.prices.delete(i.id);
-                        if (mounted) setState(() {});
-                      },
+                      onPressed: () => remove(i),
                     ),
                   ),
                 );

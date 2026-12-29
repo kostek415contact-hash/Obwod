@@ -8,6 +8,8 @@ import 'package:obwod/core/util/money.dart';
 import 'package:obwod/modules/pricelist/data/pricelist.dart';
 import 'package:obwod/modules/protocols/data/costing.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/ui/data_step.dart';
+import 'package:obwod/modules/protocols/ui/step_rail.dart';
 import 'package:obwod/modules/quotes/data/quotes.dart';
 import 'package:obwod/modules/quotes/ui/quote_editor.dart';
 
@@ -168,9 +170,94 @@ class _CostingScreenState extends State<CostingScreen> {
     onChanged: (_) => setState(() {}),
   );
 
+  /// Na szerokim ekranie pozycje w tabeli, a suma obok.
+  Widget wide(int total) {
+    Widget head(String text) => Padding(
+      padding: const EdgeInsets.all(10),
+      child: Text(text, style: const TextStyle(fontWeight: FontWeight.bold)),
+    );
+    Widget pad(Widget child) =>
+        Padding(padding: const EdgeInsets.all(6), child: child);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Card(
+              child: Table(
+                defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                columnWidths: const {
+                  1: FixedColumnWidth(130),
+                  2: FixedColumnWidth(150),
+                  3: FixedColumnWidth(130),
+                  4: FixedColumnWidth(56),
+                },
+                children: [
+                  TableRow(
+                    children: [
+                      head('Pozycja'),
+                      head('Ilość'),
+                      head('Cena netto [zł]'),
+                      head('Razem'),
+                      const SizedBox.shrink(),
+                    ],
+                  ),
+                  for (final l in lines)
+                    TableRow(
+                      children: [
+                        head(l.item?.name ?? l.work.name),
+                        pad(number(l.qty, l.work.unit)),
+                        pad(number(l.price, 'Cena')),
+                        head(formatMoney(l.value)),
+                        labor.isEmpty
+                            ? const SizedBox.shrink()
+                            : IconButton(
+                                onPressed: () => choose(l),
+                                icon: const Icon(Icons.sell_outlined),
+                                tooltip: 'Z cennika: ${l.work.name}',
+                              ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 320,
+            child: Section('Razem netto', [
+              Text(
+                formatMoney(total),
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Ilości policzone z wpisanych wyników, można je poprawić; 0 '
+                'pomija pozycję. Nowe ceny zapamiętają się w cenniku. VAT i '
+                'rabat ustawisz w wycenie.',
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: create,
+                child: const Text('Utwórz wycenę'),
+              ),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final total = lines.fold(0, (s, l) => s + l.value);
+    if (MediaQuery.sizeOf(context).width >= railFrom) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Wycena pomiarów')),
+        body: wide(total),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Wycena pomiarów')),
       bottomNavigationBar: ActionBar(

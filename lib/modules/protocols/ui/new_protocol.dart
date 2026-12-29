@@ -25,15 +25,16 @@ Future<Protocol?> startProtocol(
     (p) =>
         p.circuits.isNotEmpty && (clientId == null || p.clientId == clientId),
   );
-  Protocol fresh() => blankProtocol(app)
-    ..clientId = clientId
-    ..place = place;
   final hasBoard = board != null && board.isNotEmpty;
-  Protocol fromBoard() => fresh()..circuits.addAll(board!);
   if (!older && pointSets(app).isEmpty) {
-    final p = hasBoard ? fromBoard() : fresh();
-    app.protocols.save(p);
-    return p;
+    return createProtocol(
+      context,
+      app,
+      hasBoard ? '/' : '',
+      clientId: clientId,
+      place: place,
+      board: board,
+    );
   }
   // wartość: '' pusty, null poprzedni, '/' rozdzielnica, inaczej nazwa zestawu
   final choice = await showModalBottomSheet<(String?,)>(
@@ -100,13 +101,34 @@ Future<Protocol?> startProtocol(
     ),
   );
   if (choice == null || !context.mounted) return null;
-  final p = choice.$1 == '/' ? fromBoard() : fresh();
-  final name = choice.$1;
-  if (name == '/') {
-    // obwody już są
-  } else if (name == '') {
-    app.protocols.save(p);
-    return p;
+  return createProtocol(
+    context,
+    app,
+    choice.$1,
+    clientId: clientId,
+    place: place,
+    board: board,
+  );
+}
+
+/// Zakłada protokół od [name]: '' pusty, null z poprzedniego, '/' z
+/// rozdzielnicy, inaczej z własnego zestawu.
+Future<Protocol?> createProtocol(
+  BuildContext context,
+  AppData app,
+  String? name, {
+  String? clientId,
+  String place = '',
+  List<Circuit>? board,
+  String number = '',
+}) async {
+  Protocol fresh() => blankProtocol(app)
+    ..clientId = clientId
+    ..place = place;
+  final p = fresh();
+  if (name == '/') p.circuits.addAll(board ?? const []);
+  if (name == '/' || name == '') {
+    // nic do przenoszenia
   } else if (name != null) {
     final set = pointSets(app)[name];
     if (set == null) return null;
@@ -134,6 +156,7 @@ Future<Protocol?> startProtocol(
     }
     p.circuits.addAll(points);
   }
+  if (number.isNotEmpty) p.number = number;
   app.protocols.save(p);
   return p;
 }

@@ -375,7 +375,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Instalacja'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Nowy protokół'));
+    await newProtocol(t);
     await t.pumpAndSettle();
     expect(find.text('Protokół'), findsWidgets);
     await t.pageBack();
@@ -459,7 +459,7 @@ void main() {
 
     await openModule(t, 'Protokoły');
     await t.pumpAndSettle();
-    await t.tap(find.text('Nowy protokół'));
+    await newProtocol(t);
     await t.pumpAndSettle();
     await t.tap(find.text('Wybierz klienta'));
     await t.pumpAndSettle();
@@ -999,12 +999,12 @@ void main() {
       await t.pumpWidget(ObwodApp(app));
       await openModule(t, 'Protokoły');
       await t.pumpAndSettle();
-      await t.tap(find.text('Nowy protokół'));
+      await newProtocol(t);
       await t.pumpAndSettle();
       // nowy protokół otwiera się na danych, punkty są w drugiej zakładce
-      await t.ensureVisible(find.textContaining('3. Pomiary'));
+      await t.ensureVisible(protocolStep('Pomiary'));
       await t.pumpAndSettle();
-      await t.tap(find.textContaining('3. Pomiary'));
+      await t.tap(protocolStep('Pomiary'));
       await t.pumpAndSettle();
       await t.tap(find.text('Punkt'));
       await t.pumpAndSettle();

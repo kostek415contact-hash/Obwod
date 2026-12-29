@@ -130,11 +130,11 @@ void main() {
       final app = AppData(openDatabase(null), '.');
       await t.pumpWidget(ObwodApp(app));
       await openModule(t, 'Protokoły');
-      await t.tap(find.text('Nowy protokół'));
+      await newProtocol(t);
       await t.pumpAndSettle();
-      await t.ensureVisible(find.textContaining('2. Oględziny'));
+      await t.ensureVisible(protocolStep('Oględziny'));
       await t.pumpAndSettle();
-      await t.tap(find.textContaining('2. Oględziny'));
+      await t.tap(protocolStep('Oględziny'));
       await t.pumpAndSettle();
       await t.tap(find.text('Dodaj oględziny'));
       await t.pumpAndSettle();
@@ -150,13 +150,14 @@ void main() {
       final note = find.widgetWithText(TextFormField, 'Uwaga');
       await t.ensureVisible(note);
       await t.enterText(note, 'skorodowany');
-      await t.pageBack();
+      // na szerokim ekranie badanie stoi obok listy, bez osobnego okna
+      if (size.width < 1000) await t.pageBack();
       await t.pumpAndSettle();
       expect(find.text('wszystko zgodne'), findsOneWidget);
 
-      await t.ensureVisible(find.textContaining('4. Inne pomiary'));
+      await t.ensureVisible(protocolStep('Inne pomiary'));
       await t.pumpAndSettle();
-      await t.tap(find.textContaining('4. Inne pomiary'));
+      await t.tap(protocolStep('Inne pomiary'));
       await t.pumpAndSettle();
       await t.tap(find.text('Dodaj badanie'));
       await t.pumpAndSettle();
@@ -173,7 +174,7 @@ void main() {
       expect(p.forms['card.sciany'], 'murowane');
       expect(p.forms['lightningVisual.odprowadzajace.n'], 'skorodowany');
       expect(t.takeException(), isNull);
-      await t.pageBack();
+      if (size.width < 1000) await t.pageBack();
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('Usuń badanie').first);
       await t.pumpAndSettle();

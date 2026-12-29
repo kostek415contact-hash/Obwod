@@ -11,6 +11,8 @@ import 'package:obwod/modules/clients/ui/contact.dart';
 import 'package:obwod/modules/protocols/ui/files_section.dart';
 import 'package:obwod/modules/protocols/ui/protocol_editor.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/ui/new_panel.dart';
+import 'package:obwod/modules/protocols/ui/step_rail.dart';
 export 'package:obwod/modules/protocols/data/defaults.dart' show blankProtocol;
 import 'package:obwod/modules/protocols/data/reminders.dart';
 
@@ -36,12 +38,64 @@ class ProtocolsScreen extends StatefulWidget {
 class _ProtocolsScreenState extends State<ProtocolsScreen> {
   String query = '';
 
+  /// Filtr szerokiej listy: 0 wszystkie, 1 w toku, 2 do ponowienia.
+  int filter = 0;
+
   Future<void> open(Protocol p) async {
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => ProtocolEditor(widget.app, p)),
     );
     if (mounted) setState(() {});
+  }
+
+  /// Terminy kolejnych badań w tabeli, z kontaktem i nowym protokołem.
+  Widget dueTable() {
+    final list = reminders(widget.app.protocols.all());
+    if (list.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('Nie ma przeglądów w ciągu najbliższych 60 dni.'),
+      );
+    }
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(8),
+      child: Card(
+        child: DataTable(
+          showCheckboxColumn: false,
+          columns: const [
+            DataColumn(label: Text('Klient')),
+            DataColumn(label: Text('Termin')),
+            DataColumn(label: Text('Stan')),
+            DataColumn(label: Text('')),
+          ],
+          rows: [
+            for (final r in list)
+              () {
+                final client = widget.app.clients.byId(r.protocol.clientId);
+                return DataRow(
+                  onSelectChanged: (_) => open(r.protocol),
+                  cells: [
+                    DataCell(Text(client?.title ?? r.protocol.title)),
+                    DataCell(Text(formatDay(r.due.millisecondsSinceEpoch))),
+                    DataCell(
+                      Text(
+                        r.label,
+                        style: TextStyle(color: r.days < 0 ? Colors.red : null),
+                      ),
+                    ),
+                    DataCell(
+                      client == null
+                          ? const SizedBox.shrink()
+                          : ContactButtons(client, compact: true),
+                    ),
+                  ],
+                );
+              }(),
+          ],
+        ),
+      ),
+    );
   }
 
   List<Widget> dueSoon() {
@@ -79,6 +133,54 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
     ];
   }
 
+  List<Widget> list(List<({Protocol protocol, String client})> rows) => [
+    SearchField(
+      hint: 'Klient lub nazwa…',
+      onChanged: (v) => setState(() => query = v),
+    ),
+    Expanded(
+      child: AppearList(
+        padding: const EdgeInsets.only(bottom: 88),
+        header: [
+          if (query.isEmpty && MediaQuery.sizeOf(context).width < railFrom)
+            ...dueSoon(),
+        ],
+        count: rows.length,
+        item: (context, n) {
+          final r = rows[n];
+          return Card(
+            child: ListTile(
+              leading: Icon(
+                verdictIcon(r.protocol.verdict),
+                color: verdictColor(r.protocol.verdict),
+              ),
+              title: Text(r.client),
+              subtitle: Text(
+                '${formatDay(r.protocol.createdAt)}  ${r.protocol.title}\nobwody: ${r.protocol.circuits.length}, ${r.protocol.verdict.label}',
+              ),
+              isThreeLine: true,
+              onTap: () => open(r.protocol),
+              trailing: IconButton(
+                icon: const Icon(Icons.delete_outline),
+                tooltip: 'Usuń',
+                onPressed: () async {
+                  if (!await confirm(
+                    context,
+                    'Usunąć protokół (${r.client})?',
+                  )) {
+                    return;
+                  }
+                  widget.app.protocols.delete(r.protocol.id);
+                  if (mounted) setState(() {});
+                },
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final rows = [
@@ -89,6 +191,10 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
         ),
     ].where((r) => matches('${r.client} ${r.protocol.title}', query)).toList();
     final wide = MediaQuery.sizeOf(context).width >= 800;
+    final panel = MediaQuery.sizeOf(context).width >= railFrom;
+    if (panel && filter == 1) {
+      rows.removeWhere((r) => r.protocol.verdict != Verdict.incomplete);
+    }
     final data = OutlinedButton.icon(
       onPressed: () => Navigator.push(
         context,
@@ -105,12 +211,14 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
             Padding(padding: const EdgeInsets.only(right: 12), child: data),
         ],
       ),
-      bottomNavigationBar: ActionBar([
-        BarAction('Nowy protokół', () async {
-          final p = await startProtocol(context, widget.app);
-          if (p != null && mounted) await open(p);
-        }, accent: true),
-      ]),
+      bottomNavigationBar: MediaQuery.sizeOf(context).width >= railFrom
+          ? null
+          : ActionBar([
+              BarAction('Nowy protokół', () async {
+                final p = await startProtocol(context, widget.app);
+                if (p != null && mounted) await open(p);
+              }, accent: true),
+            ]),
       body: Column(
         children: [
           if (!wide)
@@ -118,48 +226,52 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
               child: SizedBox(width: double.infinity, child: data),
             ),
-          SearchField(
-            hint: 'Klient lub nazwa…',
-            onChanged: (v) => setState(() => query = v),
-          ),
-          Expanded(
-            child: AppearList(
-              padding: const EdgeInsets.only(bottom: 88),
-              header: [if (query.isEmpty) ...dueSoon()],
-              count: rows.length,
-              item: (context, n) {
-                final r = rows[n];
-                return Card(
-                  child: ListTile(
-                    leading: Icon(
-                      verdictIcon(r.protocol.verdict),
-                      color: verdictColor(r.protocol.verdict),
-                    ),
-                    title: Text(r.client),
-                    subtitle: Text(
-                      '${formatDay(r.protocol.createdAt)}  ${r.protocol.title}\nobwody: ${r.protocol.circuits.length}, ${r.protocol.verdict.label}',
-                    ),
-                    isThreeLine: true,
-                    onTap: () => open(r.protocol),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Usuń',
-                      onPressed: () async {
-                        if (!await confirm(
-                          context,
-                          'Usunąć protokół (${r.client})?',
-                        )) {
-                          return;
-                        }
-                        widget.app.protocols.delete(r.protocol.id);
-                        if (mounted) setState(() {});
-                      },
+          if (!panel)
+            ...list(rows)
+          else
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                          child: Wrap(
+                            spacing: 6,
+                            children: [
+                              for (final (i, name) in const [
+                                'Wszystkie',
+                                'W toku',
+                                'Do ponowienia',
+                              ].indexed)
+                                ChoiceChip(
+                                  label: Text(name),
+                                  selected: filter == i,
+                                  onSelected: (_) => setState(() => filter = i),
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (filter == 2)
+                          Expanded(child: dueTable())
+                        else
+                          ...list(rows),
+                      ],
                     ),
                   ),
-                );
-              },
+                  SizedBox(
+                    width: 380,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(0, 0, 12, 12),
+                      child: NewProtocolPanel(widget.app, onCreated: open),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );

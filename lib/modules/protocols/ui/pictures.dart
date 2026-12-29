@@ -8,6 +8,8 @@ import 'package:obwod/modules/photos/data/photos.dart';
 import 'package:obwod/modules/photos/ui/add_photos.dart';
 import 'package:obwod/modules/photos/ui/photo_thumbnail.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/ui/data_step.dart';
+import 'package:obwod/modules/protocols/ui/step_rail.dart';
 import 'package:obwod/modules/protocols/ui/sketch.dart';
 
 /// Zdjęcia protokołu w jego kolejności; usunięte z galerii są pomijane.
@@ -111,11 +113,23 @@ class PictureButtons extends StatelessWidget {
 }
 
 /// Zakładka „Zdjęcia”: kolejność na liście to kolejność w PDF.
-class PicturesTab extends StatelessWidget {
+class PicturesTab extends StatefulWidget {
   const PicturesTab(this.app, this.p, {required this.change, super.key});
   final AppData app;
   final Protocol p;
   final void Function(VoidCallback) change;
+
+  @override
+  State<PicturesTab> createState() => _PicturesTabState();
+}
+
+class _PicturesTabState extends State<PicturesTab> {
+  AppData get app => widget.app;
+  Protocol get p => widget.p;
+  void change(VoidCallback update) => widget.change(update);
+
+  /// Zdjęcie opisywane w panelu obok siatki.
+  String? chosen;
 
   Future<void> describe(BuildContext context, Photo ph) async {
     final v = await askFields(context, 'Opis zdjęcia', {
@@ -154,9 +168,173 @@ class PicturesTab extends StatelessWidget {
     });
   }
 
+  Widget field(
+    Photo ph,
+    String label,
+    String value,
+    void Function(String) set,
+  ) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: TextFormField(
+      key: ValueKey('$label ${ph.id}'),
+      initialValue: value,
+      maxLines: null,
+      textCapitalization: TextCapitalization.sentences,
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
+      onChanged: (v) => change(() {
+        set(v.trim());
+        app.photos.save(ph);
+      }),
+    ),
+  );
+
+  /// Siatka miniatur, a obok opis wybranego zdjęcia.
+  Widget wide(BuildContext context, List<Photo> photos) {
+    final at = photos.indexWhere((ph) => ph.id == chosen);
+    final shown = photos.isEmpty ? null : photos[at < 0 ? 0 : at];
+    final number = at < 0 ? 0 : at;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(12),
+            children: [
+              PictureButtons(app, p, change: change),
+              const SizedBox(height: 10),
+              if (photos.isEmpty)
+                const Text(
+                  'Dodane zdjęcia i rysunki trafią do PDF po wynikach.',
+                ),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final (i, ph) in photos.indexed)
+                    SizedBox(
+                      width: 200,
+                      child: Card(
+                        key: ValueKey(ph.id),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(
+                            width: 2,
+                            color: ph == shown
+                                ? Theme.of(context).colorScheme.primary
+                                : Colors.transparent,
+                          ),
+                        ),
+                        child: InkWell(
+                          onTap: () => setState(() => chosen = ph.id),
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Column(
+                              children: [
+                                PhotoThumbnail(
+                                  app,
+                                  ph,
+                                  onClosed: () => change(() {}),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Fot. ${i + 1}'
+                                  '${ph.room.isEmpty ? '' : ' · ${ph.room}'}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  ph.note.isEmpty ? 'bez opisu' : ph.note,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              ...attachments(context),
+            ],
+          ),
+        ),
+        if (shown != null)
+          SizedBox(
+            width: 340,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(0, 8, 12, 24),
+              child: Section('Opis zdjęcia ${number + 1}', [
+                field(
+                  shown,
+                  'Pomieszczenie',
+                  shown.room,
+                  (v) => shown.room = v,
+                ),
+                field(shown, 'Podpis w PDF', shown.note, (v) => shown.note = v),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    OutlinedButton(
+                      onPressed: number == 0 ? null : () => move(shown, -1),
+                      child: const Text('Wyżej'),
+                    ),
+                    OutlinedButton(
+                      onPressed: number == photos.length - 1
+                          ? null
+                          : () => move(shown, 1),
+                      child: const Text('Niżej'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => remove(context, shown),
+                      child: const Text('Usuń'),
+                    ),
+                  ],
+                ),
+              ]),
+            ),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> attachments(BuildContext context) => [
+    const Divider(height: 32),
+    const Text('Załączniki tylko do tego protokołu'),
+    Text(
+      'Każdy obraz na osobnej stronie na końcu PDF. Przyjmuje JPG i PNG, '
+      'więc schemat z PDF zapisz jako obraz.',
+      style: Theme.of(context).textTheme.bodySmall,
+    ),
+    const SizedBox(height: 8),
+    PictureButtons(app, p, change: change, attachment: true),
+    for (final ph in protocolPhotos(app, p, p.attachments))
+      ListTile(
+        key: ValueKey(ph.id),
+        contentPadding: EdgeInsets.zero,
+        leading: PhotoThumbnail(app, ph, onClosed: () => change(() {})),
+        title: Text(ph.note.isEmpty ? 'Dodaj nazwę załącznika' : ph.note),
+        onTap: () => describe(context, ph),
+        trailing: IconButton(
+          icon: const Icon(Icons.delete_outline),
+          tooltip: 'Usuń załącznik',
+          onPressed: () => remove(context, ph),
+        ),
+      ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final photos = protocolPhotos(app, p);
+    if (MediaQuery.sizeOf(context).width >= railFrom) {
+      return wide(context, photos);
+    }
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
@@ -217,28 +395,7 @@ class PicturesTab extends StatelessWidget {
               ),
             ),
           ),
-        const Divider(height: 32),
-        const Text('Załączniki tylko do tego protokołu'),
-        Text(
-          'Każdy obraz na osobnej stronie na końcu PDF. Przyjmuje JPG i PNG, '
-          'więc schemat z PDF zapisz jako obraz.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 8),
-        PictureButtons(app, p, change: change, attachment: true),
-        for (final ph in protocolPhotos(app, p, p.attachments))
-          ListTile(
-            key: ValueKey(ph.id),
-            contentPadding: EdgeInsets.zero,
-            leading: PhotoThumbnail(app, ph, onClosed: () => change(() {})),
-            title: Text(ph.note.isEmpty ? 'Dodaj nazwę załącznika' : ph.note),
-            onTap: () => describe(context, ph),
-            trailing: IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Usuń załącznik',
-              onPressed: () => remove(context, ph),
-            ),
-          ),
+        ...attachments(context),
       ],
     );
   }

@@ -42,7 +42,9 @@ class _JobsScreenState extends State<JobsScreen> {
     day = DateTime(first.year, first.month, day.day.clamp(1, last));
   });
 
-  Widget grid(Set<int> busy) {
+  /// Na szerokim ekranie kratki są wysokie i pokazują nazwy zleceń.
+  Widget grid(Set<int> busy, [Map<int, List<String>> names = const {}]) {
+    final tall = names.isNotEmpty || MediaQuery.sizeOf(context).width >= 1000;
     final theme = Theme.of(context);
     final first = DateTime(day.year, day.month);
     final days = DateTime(day.year, day.month + 1, 0).day;
@@ -55,7 +57,7 @@ class _JobsScreenState extends State<JobsScreen> {
         onTap: () => setState(() => day = date),
         borderRadius: BorderRadius.circular(10),
         child: Container(
-          height: 42,
+          height: tall ? 92 : 42,
           margin: const EdgeInsets.all(1),
           decoration: BoxDecoration(
             color: selected ? theme.colorScheme.primary : null,
@@ -65,7 +67,9 @@ class _JobsScreenState extends State<JobsScreen> {
             borderRadius: BorderRadius.circular(10),
           ),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: tall
+                ? MainAxisAlignment.start
+                : MainAxisAlignment.center,
             children: [
               Text(
                 '$number',
@@ -73,6 +77,16 @@ class _JobsScreenState extends State<JobsScreen> {
                   color: selected ? theme.colorScheme.onPrimary : null,
                 ),
               ),
+              if (tall)
+                for (final name in (names[start] ?? const []).take(3))
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: selected ? theme.colorScheme.onPrimary : null,
+                    ),
+                  ),
               Container(
                 width: 6,
                 height: 6,
@@ -128,6 +142,65 @@ class _JobsScreenState extends State<JobsScreen> {
     final today = dayStart(DateTime.now());
     final ofDay = jobs.where((j) => j.day == selected).toList();
     final late = jobs.where((j) => !j.done && j.day < today).toList();
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    final busy = {
+      for (final j in jobs)
+        if (!j.done) j.day,
+    };
+    final names = <int, List<String>>{};
+    for (final j in jobs) {
+      final client = app.clients.byId(j.clientId)?.title ?? '';
+      (names[j.day] ??= []).add(
+        [
+          j.time,
+          client.isEmpty ? j.title : client,
+        ].where((s) => s.isNotEmpty).join(' '),
+      );
+    }
+    final month = Row(
+      children: [
+        IconButton(
+          icon: const Icon(Icons.chevron_left),
+          tooltip: 'Poprzedni miesiąc',
+          onPressed: () => move(-1),
+        ),
+        Expanded(
+          child: Text(
+            '${_months[day.month - 1]} ${day.year}',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        TextButton(
+          onPressed: () => setState(() => day = DateTime.now()),
+          child: const Text('Dziś'),
+        ),
+        IconButton(
+          icon: const Icon(Icons.chevron_right),
+          tooltip: 'Następny miesiąc',
+          onPressed: () => move(1),
+        ),
+      ],
+    );
+    final ofSelected = <Widget>[
+      if (ofDay.isEmpty)
+        const Padding(
+          padding: EdgeInsets.all(8),
+          child: Text('Brak zleceń w tym dniu.'),
+        ),
+      for (final j in ofDay) JobTile(app, j, onChanged: refresh),
+      if (late.isNotEmpty) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 16, 4, 4),
+          child: Text(
+            'Zaległe',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        for (final j in late)
+          JobTile(app, j, onChanged: refresh, showDay: true),
+      ],
+    ];
     return Scaffold(
       appBar: AppBar(title: const Text('Zlecenia')),
       bottomNavigationBar: canPlan(app)
@@ -138,63 +211,29 @@ class _JobsScreenState extends State<JobsScreen> {
               }, accent: true),
             ])
           : null,
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 88),
-            children: [
-              Row(
+      body: wide
+          ? Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.chevron_left),
-                    tooltip: 'Poprzedni miesiąc',
-                    onPressed: () => move(-1),
-                  ),
                   Expanded(
-                    child: Text(
-                      '${_months[day.month - 1]} ${day.year}',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
+                    child: ListView(children: [month, grid(busy, names)]),
                   ),
-                  TextButton(
-                    onPressed: () => setState(() => day = DateTime.now()),
-                    child: const Text('Dziś'),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.chevron_right),
-                    tooltip: 'Następny miesiąc',
-                    onPressed: () => move(1),
-                  ),
+                  const SizedBox(width: 12),
+                  SizedBox(width: 380, child: ListView(children: ofSelected)),
                 ],
               ),
-              grid({
-                for (final j in jobs)
-                  if (!j.done) j.day,
-              }),
-              const Divider(),
-              if (ofDay.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Text('Brak zleceń w tym dniu.'),
+            )
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 88),
+                  children: [month, grid(busy), const Divider(), ...ofSelected],
                 ),
-              for (final j in ofDay) JobTile(app, j, onChanged: refresh),
-              if (late.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 16, 4, 4),
-                  child: Text(
-                    'Zaległe',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                for (final j in late)
-                  JobTile(app, j, onChanged: refresh, showDay: true),
-              ],
-            ],
-          ),
-        ),
-      ),
+              ),
+            ),
     );
   }
 }

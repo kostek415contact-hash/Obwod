@@ -130,11 +130,11 @@ void main() {
       final app = AppData(openDatabase(null), '.');
       await t.pumpWidget(ObwodApp(app));
       await openModule(t, 'Protokoły');
-      await t.tap(find.text('Nowy protokół'));
+      await newProtocol(t);
       await t.pumpAndSettle();
-      await t.ensureVisible(find.textContaining('4. Inne pomiary'));
+      await t.ensureVisible(protocolStep('Inne pomiary'));
       await t.pumpAndSettle();
-      await t.tap(find.textContaining('4. Inne pomiary'));
+      await t.tap(protocolStep('Inne pomiary'));
       await t.pumpAndSettle();
       await t.tap(find.text('Dodaj badanie'));
       await t.pumpAndSettle();

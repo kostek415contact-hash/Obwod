@@ -397,15 +397,15 @@ class _QuoteEditorState extends State<QuoteEditor> {
         ],
       ),
       body: Narrow(
-        width: wide ? 1200 : 760,
+        width: wide ? 1600 : 760,
         child: EditArea(
           presence,
           wide
               ? Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(flex: 3, child: column(content())),
-                    Expanded(flex: 2, child: column(summary())),
+                    Expanded(child: column(content())),
+                    SizedBox(width: 400, child: column(summary())),
                   ],
                 )
               : column([
