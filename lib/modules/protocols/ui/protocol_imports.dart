@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/core/ui/progress_dialog.dart';
+import 'package:obwod/core/util/files.dart';
 import 'package:obwod/modules/boards/data/boards.dart';
 import 'package:obwod/modules/protocols/data/mpi520.dart';
 import 'package:obwod/modules/protocols/data/mpi520_port.dart';
@@ -125,6 +127,44 @@ Future<void> importFromUsb(
   if (!context.mounted) return;
   if (error != null) return say(error!);
   if (data != null) await addMeterPoints(context, p, change, data);
+}
+
+/// Zapisuje surową pamięć miernika do pliku, który można wysłać do analizy.
+Future<void> saveMeterDump(BuildContext context) async {
+  void say(String text) => ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(text), duration: const Duration(seconds: 10)),
+  );
+  final port = findMpi520();
+  if (port == null) {
+    return say(
+      'Nie widzę miernika. Ustaw przełącznik na MEM i podłącz kabel USB.',
+    );
+  }
+  String? error;
+  final dump = await withProgress(context, 'Czytam pamięć…', (report) async {
+    SerialLink? link;
+    try {
+      link = await SerialLink.open(port);
+      return await dumpMpi520(link, progress: report);
+    } on FormatException catch (e) {
+      error = e.message;
+    } on FileSystemException {
+      error = 'Połączenie z miernikiem zostało przerwane.';
+    } finally {
+      await link?.close();
+    }
+    return null;
+  });
+  if (!context.mounted) return;
+  if (error != null) return say(error!);
+  if (dump != null) {
+    await deliverFile(
+      context,
+      'mpi520-surowe.json',
+      utf8.encode(dump),
+      'application/json',
+    );
+  }
 }
 
 /// Pyta o zabezpieczenie i dopisuje do protokołu tylko nowe punkty.

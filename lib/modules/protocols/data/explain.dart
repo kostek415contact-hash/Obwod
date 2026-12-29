@@ -10,6 +10,8 @@ List<String> explain(Protocol p, Circuit c) {
       'Zs ${n(c.zs)} Ω > Za ${n(a.zsMax)} Ω ${p.networkOf(c) == 'TT' && c.hasRcd ? '(Za = 50 V / IΔn)' : '(Za = U0 / Ia = ${n(p.u0)} V / ${n(c.tripCurrent)} A${p.strict ? ', z poprawką 2/3' : ''})'}',
     if (a.insulation == Verdict.fail)
       'Izolacja poniżej ${n(minInsulation(c))} MΩ',
+    if (a.loopN == Verdict.fail)
+      'Ik L-N ${n(c.shortCurrentN(p.u0))} A < Ia ${n(c.tripCurrent)} A${p.strict ? ' (z poprawką 2/3)' : ''}',
     if (a.continuity == Verdict.fail) 'R PE ${n(c.pe)} Ω > ${n(p.peMax)} Ω',
     if (c.testsRcd) ...[
       if (time != null && c.selective && (time > 500 || time < 130))

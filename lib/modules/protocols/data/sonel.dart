@@ -141,24 +141,21 @@ SonelImport readSonel(String path) {
       if (v != null) c.riso = v.$1 / 1e6;
       c.testVoltage = _testVoltage(r['MIE_RISO_UISO']);
     }
+    // po pozostałych, żeby punkt zachował ten sam znak co przy starszym imporcie
+    for (final r in read('ZLN')) {
+      cell(r, r['MIE_ZLN_TIME']).zn = _number(r['MIE_ZLN_ZLN']);
+    }
     final earth = [for (final r in read('RE')) '${r['MIE_RE_RE']}'];
     final meter = db.select('SELECT MIE_TextName FROM METERS');
     final serial = RegExp(r'SN: *([0-9A-Za-z]+)')
         .firstMatch(meter.isEmpty ? '' : '${meter.first['MIE_TextName']}')?[1];
     final keys = cells.keys.toList()
       ..sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
-    // protokół nie ma miejsca na pętlę L-N: lepiej powiedzieć niż zgubić
-    final phaseNeutral = read('ZLN').length;
     return SonelImport(
       [for (final k in keys) cells[k]!],
       first,
       serial ?? '',
       earth,
-      notes: [
-        if (phaseNeutral > 0)
-          'Nie wczytano pomiarów pętli L-N: $phaseNeutral (protokół nie ma '
-              'na nie miejsca).',
-      ],
     );
   } on SqliteException {
     throw const FormatException('Nie da się odczytać pliku z miernika.');

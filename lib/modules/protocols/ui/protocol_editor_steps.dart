@@ -76,7 +76,14 @@ extension _Steps on _ProtocolEditorState {
         : lines.join('\n');
   }
 
-  Widget measurements() => Measurements(
+  Widget measurements() => Column(
+    children: [
+      PerformerBar(widget.app, p, change: change, onAdd: protocolData),
+      Expanded(child: points()),
+    ],
+  );
+
+  Widget points() => Measurements(
     widget.app,
     p,
     onQuick: quick,
@@ -103,6 +110,12 @@ extension _Steps on _ProtocolEditorState {
           Icons.usb,
           'Prosto z miernika (USB)',
           () => importFromUsb(context, p, change),
+        ),
+      if (Platform.isLinux)
+        (
+          Icons.save_alt,
+          'Zapisz surowe dane z miernika',
+          () => saveMeterDump(context),
         ),
       (
         Icons.upload_file_outlined,
@@ -139,46 +152,7 @@ extension _Steps on _ProtocolEditorState {
         onTap: protocolData,
       ),
     ),
-    for (final (role, label) in const [
-      ('inspector', 'Pomiary wykonał'),
-      ('supervisor', 'Sprawdził'),
-    ])
-      if (people(widget.app, role) case final list when list.length > 1) ...[
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(label),
-            for (final person in list)
-              ChoiceChip(
-                label: Text(person.name),
-                selected:
-                    (role == 'inspector' ? p.inspector : p.supervisor) ==
-                    person.name,
-                onSelected: (_) => change(() => usePerson(p, role, person)),
-              ),
-          ],
-        ),
-      ],
-    if (meters(widget.app).length > 1) ...[
-      const SizedBox(height: 6),
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          const Text('Miernik'),
-          for (final m in meters(widget.app))
-            ChoiceChip(
-              label: Text(m.name),
-              selected: p.text('meterSerial') == m.serial,
-              onSelected: (_) => change(() => useMeter(p, m)),
-            ),
-        ],
-      ),
-    ],
+    PerformerPicks(widget.app, p, change: change, onAdd: protocolData),
   ];
 
   List<Widget> testFields() => [

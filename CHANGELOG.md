@@ -1,5 +1,15 @@
 # Zmiany
 
+## 0.63.0
+
+- Osoby i miernik wybiera się w protokole zawsze, także gdy jest po jednej
+  pozycji, oraz z paska nad pomiarami.
+- Pętla L-N: nowe, nieobowiązkowe pole przy punkcie, z Ik i oceną ochrony
+  przed prądem zwarciowym. W PDF osobna tabela, tylko gdy są wyniki.
+- Import `.val6` wczytuje pomiary L-N.
+- Linux: „Zapisz surowe dane z miernika” zapisuje pamięć pomiarów do pliku w
+  Dokumenty/Obwod (bez numeru seryjnego miernika).
+
 ## 0.62.0
 
 - Linux: pomiary można wczytać prosto z miernika Sonel MPI-520 kablem USB

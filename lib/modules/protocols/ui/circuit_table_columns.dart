@@ -165,6 +165,11 @@ extension _Columns on CircuitTable {
             width: 64,
             cell: (c) => Text(formatNumber(c.shortCurrent(p.u0), 0)),
           ),
+          (
+            title: 'Z L-N [Ω]',
+            width: 82,
+            cell: (c) => _number(c, 'zn', c.zn, (v) => c.zn = v),
+          ),
         ],
         Test.rcd => <_Column>[
           (

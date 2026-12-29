@@ -153,6 +153,18 @@ void main() {
     }
   });
 
+  test('surowe dane mają komórki, a nie mają numeru miernika', () async {
+    final meter = FakeMeter();
+    final dump = jsonDecode(await dumpMpi520(meter)) as Map<String, dynamic>;
+    expect((dump['cells'] as List), hasLength(2));
+    expect((dump['cells'] as List).first['record'], hasLength(814));
+    expect(jsonEncode(dump), isNot(contains('TEST01')));
+    expect(
+      meter.written.map((f) => latin1.decode(f.sublist(1, 3))),
+      isNot(contains('KG')),
+    );
+  });
+
   test('zły bajt, pusta pamięć i cisza dają zrozumiały błąd', () async {
     Matcher says(String text) => throwsA(
       isA<FormatException>().having(

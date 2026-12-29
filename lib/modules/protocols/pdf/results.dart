@@ -69,6 +69,50 @@ List<pw.Widget> resultsSection(PdfContext x) {
         ),
       ),
     ],
+    if (x.phaseNeutral.isNotEmpty) ...[
+      pw.NewPage(freeSpace: 100),
+      pw.SizedBox(height: 12),
+      mark(x.zlnTitle),
+      bar(x.zlnTitle, size: 9),
+      pw.Text(
+        'Ocena pozytywna, gdy Ik = Un / Z L-N nie jest mniejszy od Ia'
+        '${protocol.strict ? ' (z poprawką 2/3)' : ''}.',
+        style: small,
+      ),
+      ...byRoom(
+        x.phaseNeutral,
+        (rows) => grid(
+          [
+            'Lp.',
+            'Symbol',
+            'Badany punkt',
+            'Wyłącznik',
+            'Typ',
+            'In [A]',
+            'Ia [A]',
+            'Z L-N [Ω]',
+            'Ik [A]',
+            'Ocena',
+          ],
+          [
+            for (final r in rows)
+              [
+                r.lp,
+                r.c.symbol,
+                r.c.name,
+                r.c.breakerProduct,
+                r.c.type,
+                formatNumber(r.c.amps),
+                formatNumber(r.c.tripCurrent),
+                formatNumber(r.c.zn),
+                formatNumber(r.c.shortCurrentN(protocol.u0), 0),
+                rating(r.a.loopN!),
+              ],
+          ],
+          widths: nameWidths,
+        ),
+      ),
+    ],
     if (rcds.isNotEmpty) ...[
       pw.NewPage(freeSpace: 100),
       pw.SizedBox(height: 12),

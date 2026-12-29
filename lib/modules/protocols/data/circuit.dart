@@ -64,6 +64,7 @@ class Circuit {
     this.amps,
     this.ia,
     this.zs,
+    this.zn,
     this.phases = 1,
     this.testVoltage = 500,
     this.riso,
@@ -116,6 +117,11 @@ class Circuit {
 
   /// Prąd znamionowy zabezpieczenia i ręcznie podany prąd wyłączający (inne).
   /// [riso] to jedna wartość izolacji z protokołów sprzed wersji 0.6.
+  double? zn;
+
+  /// Prąd zwarciowy L-N, z pętli mierzonej pod kątem zabezpieczenia.
+  double? shortCurrentN(double u0) => zn == null || zn == 0 ? null : u0 / zn!;
+
   double? amps, ia, zs, riso, rcdTime, rcdTrip, touch, pe;
   int phases, testVoltage;
   final Map<String, String> iso;
@@ -191,6 +197,7 @@ class Circuit {
     'amps': amps,
     'ia': ia,
     'zs': zs,
+    if (zn != null) 'zn': zn,
     'phases': phases,
     'testVoltage': testVoltage,
     'riso': riso,
@@ -234,6 +241,7 @@ class Circuit {
       amps: n('amps'),
       ia: n('ia'),
       zs: n('zs'),
+      zn: n('zn'),
       phases: (j['phases'] as num?)?.toInt() ?? 1,
       testVoltage: (j['testVoltage'] as num?)?.toInt() ?? 500,
       riso: n('riso'),

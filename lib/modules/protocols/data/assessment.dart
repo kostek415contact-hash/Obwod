@@ -7,6 +7,7 @@ class Assessment {
     this.rcd,
     this.problems, {
     this.continuity,
+    this.loopN,
     this.zsMax,
   });
   final Verdict loop;
@@ -22,7 +23,11 @@ class Assessment {
   final Verdict? continuity;
   final double? zsMax;
 
-  Verdict get verdict => combine([loop, ?insulation, ?rcd, ?continuity]);
+  /// Ochrona przed prądem zwarciowym L-N; null bez pomiaru.
+  final Verdict? loopN;
+
+  Verdict get verdict =>
+      combine([loop, ?loopN, ?insulation, ?rcd, ?continuity]);
 }
 
 Verdict combine(Iterable<Verdict> all) {
@@ -62,6 +67,21 @@ Assessment assess(
   } else if (c.zs! > zsMax) {
     loop = Verdict.fail;
     problems.add('Zs za duża');
+  }
+
+  // Ik = U0 / Z musi osiągnąć prąd wyłączający zabezpieczenia; w TT też,
+  // bo zwarcie L-N nie płynie przez ziemię
+  Verdict? loopN;
+  if (c.zn != null) {
+    final ia = c.tripCurrent;
+    if (ia == null || ia <= 0) {
+      loopN = Verdict.incomplete;
+    } else if (c.zn! > u0 / ia * (strict ? 2 / 3 : 1)) {
+      loopN = Verdict.fail;
+      problems.add('za mały prąd zwarciowy L-N');
+    } else {
+      loopN = Verdict.ok;
+    }
   }
 
   final pairs = isolationPairs(c.phases, network, pen: c.pen);
@@ -114,6 +134,7 @@ Assessment assess(
     rcd,
     problems,
     continuity: continuity,
+    loopN: loopN,
     zsMax: zsMax,
   );
 }

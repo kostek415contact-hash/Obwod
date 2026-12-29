@@ -10,6 +10,7 @@ import 'package:obwod/modules/protocols/data/protocol_files.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/data/sets.dart';
 import 'package:obwod/modules/protocols/ui/files_section.dart';
+import 'package:obwod/modules/protocols/ui/performer_picks.dart';
 import 'package:obwod/modules/sync/data/documents.dart';
 
 void main() {
@@ -95,5 +96,43 @@ void main() {
     await files.setScan('E', pdf);
     expect((await files.read()).single.$2, pdf);
     await expectLater(files.setScan('D', [1, 2, 3]), throwsFormatException);
+  });
+
+  testWidgets('osobę i miernik wybiera się w protokole i nad pomiarami', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(900, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = AppData(openDatabase(null), '.');
+    app.settings.set('proto.inspector', 'Anna Testowa');
+    saveMeter(app, (name: 'Miernik B', serial: '12', calibration: ''));
+    final p = Protocol();
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (_, set) => PerformerBar(
+              app,
+              p,
+              change: ([update]) => set(() => update?.call()),
+              onAdd: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.textContaining('Mierzy: wybierz'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Anna Testowa'));
+    await t.tap(find.text('Miernik B, 12'));
+    await t.pumpAndSettle();
+    expect(p.inspector, 'Anna Testowa');
+    expect(p.meter, 'Miernik B');
+    expect(p.text('meterSerial'), '12');
+    await t.tap(find.text('Gotowe'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Mierzy: Anna Testowa'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 }

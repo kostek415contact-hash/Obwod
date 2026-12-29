@@ -250,6 +250,9 @@ class _CircuitEditorState extends State<CircuitEditor> {
 
   List<Widget> readings() => [
     number('Pętla zwarcia Zs [Ω]', c.zs, (v) => c.zs = v),
+    number('Pętla L-N [Ω], nieobowiązkowo', c.zn, (v) => c.zn = v),
+    if (c.shortCurrentN(widget.protocol.u0) case final ik?)
+      Text('Ik L-N: ${formatNumber(ik, 0)} A'),
     SwitchListTile(
       contentPadding: EdgeInsets.zero,
       title: const Text('Obwód SELV / PELV'),

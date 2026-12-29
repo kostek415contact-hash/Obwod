@@ -42,6 +42,8 @@ extension _Points on _ProtocolEditorState {
         ),
         if (Platform.isLinux)
           ('Miernik USB', () => importFromUsb(context, p, change)),
+        if (Platform.isLinux)
+          ('Surowe dane miernika', () => saveMeterDump(context)),
         ('Z MPI-520', () => importFromMeter(context, widget.app, p, change)),
         ('Z Sonel PE6', () => importFromPe6(context, widget.app, p, change)),
       ],

@@ -76,6 +76,9 @@ class PdfContext {
   late final rcds = all.where((r) => r.c.testsRcd).toList();
   late final insulated = all.where((r) => !r.c.isoShared).toList();
   late final continuity = all.where((r) => r.c.pe != null).toList();
+  late final phaseNeutral = all.where((r) => r.c.zn != null).toList();
+  late final zlnTitle =
+      'Pętla zwarcia L-N, ochrona przed prądem zwarciowym (PN-HD 60364-4-43)';
   late final rooms = {for (final r in all) placeName(r.c.level, r.c.room)};
   late final nets = protocol.usedNetworks;
   String loopTitle(String net) =>
@@ -88,6 +91,7 @@ class PdfContext {
   late final titles = [
     if (all.isNotEmpty) ...[
       for (final n in nets) loopTitle(n),
+      if (phaseNeutral.isNotEmpty) zlnTitle,
       if (rcds.isNotEmpty) rcdTitle,
       isoTitle,
       if (continuity.isNotEmpty) peTitle,

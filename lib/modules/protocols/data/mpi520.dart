@@ -150,6 +150,58 @@ String? _insulation(double? ohms) => ohms == null
     ? '>2000'
     : formatNumber(_shown(ohms) / 1e6);
 
+String _hex(List<int> b) =>
+    [for (final x in b) x.toRadixString(16).padLeft(2, '0')].join();
+
+/// Surowa zawartość pamięci pomiarów, do rozpoznania rodzajów, których
+/// program jeszcze nie czyta. Bez numeru seryjnego miernika.
+Future<String> dumpMpi520(
+  MeterLink link, {
+  void Function(double)? progress,
+  int patience = 6,
+}) async {
+  final meter = _Meter(link, patience);
+  while ((await link.read(4096)).isNotEmpty) {}
+  final id = latin1.decode(await meter.ask(ascii.encode('V'), 18));
+  if (!id.startsWith('MPI520')) {
+    throw const FormatException('To nie jest miernik MPI-520.');
+  }
+  final counts = [
+    for (var bank = 1; bank <= _banks; bank++)
+      (await meter.ask([...ascii.encode('Kl'), bank], 3))[0],
+  ];
+  final map = await meter.fetch('.metadata');
+  final used = [
+    for (var c = 0; c < _banks * _cells; c++)
+      if (List.generate(_slots, (s) => c * _slots + s).any(
+        (bit) =>
+            _header + bit ~/ 8 < map.length &&
+            map[_header + bit ~/ 8] & (1 << (bit % 8)) != 0,
+      ))
+        c,
+  ];
+  final cells = <Map<String, Object>>[];
+  for (final (n, c) in used.indexed) {
+    progress?.call(n / used.length);
+    cells.add({
+      'bank': c ~/ _cells + 1,
+      'cell': c % _cells + 1,
+      'record': _hex(
+        await meter.fetch('measures.arch', _header + c * _record, _record),
+      ),
+      'dates': _hex(
+        await meter.fetch('measdate.arch', _header + c * _dates, _dates),
+      ),
+    });
+  }
+  return jsonEncode({
+    'meter': id.trim(),
+    'counts': counts,
+    'metadata': _hex(map),
+    'cells': cells,
+  });
+}
+
 /// Czyta bank 1. Rzuca [FormatException] z komunikatem dla użytkownika.
 Future<SonelImport> readMpi520(
   MeterLink link, {
