@@ -116,13 +116,6 @@ class _QuotesScreenState extends State<QuotesScreen> {
                     ),
                     isThreeLine: true,
                     onTap: () => open(r.quote),
-                    trailing: !widget.app.access.deletes('quote')
-                        ? null
-                        : IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            tooltip: 'Usuń',
-                            onPressed: () => remove(r.quote, r.client),
-                          ),
                   ),
                 );
               },

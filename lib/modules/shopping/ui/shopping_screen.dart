@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:obwod/core/app.dart';
+import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/data_list.dart';
 import 'package:obwod/core/util/money.dart';
 import 'package:obwod/core/util/units.dart';
@@ -75,6 +76,36 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
         );
       }
     });
+  }
+
+  void discard(ShopItem item) {
+    change(() => repo.delete(item.id));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Usunięto: ${item.name}'),
+          action: SnackBarAction(
+            label: 'Cofnij',
+            onPressed: () {
+              if (mounted) {
+                change(
+                  () => repo.add(
+                    ShopItem(
+                      clientId: item.clientId,
+                      name: item.name,
+                      qty: item.qty,
+                      unit: item.unit,
+                      done: item.done,
+                    ),
+                  ),
+                );
+              }
+            },
+          ),
+          persist: false,
+        ),
+      );
   }
 
   Future<void> fromPriceList() async {
@@ -236,7 +267,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
             : IconButton(
                 icon: const Icon(Icons.delete_outline),
                 tooltip: 'Usuń pozycję',
-                onPressed: () => change(() => repo.delete(i.id)),
+                onPressed: () => discard(i),
               ),
         cells: [
           Align(
@@ -287,6 +318,10 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           ),
         ],
       ),
+      bottomNavigationBar: ActionBar([
+        BarAction('Dodaj ręcznie', () => edit(null)),
+        BarAction('Z cennika', fromPriceList, accent: true),
+      ]),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -313,7 +348,16 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           if (missing.isNotEmpty) warning(missing),
           Expanded(
             child: rows.isEmpty
-                ? const Center(child: Text('Lista jest pusta.'))
+                ? const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Lista jest pusta.'),
+                        SizedBox(height: 4),
+                        Text('Dodaj pozycję przyciskiem na dole.'),
+                      ],
+                    ),
+                  )
                 : ListView(
                     children: [
                       if (wide) ...[
@@ -342,32 +386,11 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                               : IconButton(
                                   icon: const Icon(Icons.delete_outline),
                                   tooltip: 'Usuń pozycję',
-                                  onPressed: () =>
-                                      change(() => repo.delete(i.id)),
+                                  onPressed: () => discard(i),
                                 ),
                         ),
                     ],
                   ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => edit(null),
-                    child: const Text('Dodaj ręcznie'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: fromPriceList,
-                    child: const Text('Z cennika'),
-                  ),
-                ),
-              ],
-            ),
           ),
         ],
       ),

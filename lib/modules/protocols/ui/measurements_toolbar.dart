@@ -26,7 +26,10 @@ extension _Toolbar on _MeasurementsState {
       ],
       child: Chip(
         avatar: const Icon(Icons.hub_outlined, size: 18),
-        label: Text('Układ: $label'),
+        // na wąskim ekranie ikona zastępuje słowo, żeby pasek się zmieścił
+        label: Text(
+          MediaQuery.sizeOf(context).width < 600 ? label : 'Układ: $label',
+        ),
       ),
     );
   }
@@ -86,19 +89,7 @@ extension _Toolbar on _MeasurementsState {
             label: const Text('Szybkie wpisywanie'),
           ),
           networkButton(),
-          PopupMenuButton<VoidCallback>(
-            tooltip: 'Wczytaj punkty',
-            onSelected: (action) => action(),
-            itemBuilder: (_) => [
-              item('Z opisu', widget.onDescribe),
-              for (final (_, label, action) in widget.imports)
-                item(label, action),
-            ],
-            child: const Chip(
-              avatar: Icon(Icons.download_outlined, size: 18),
-              label: Text('Wczytaj'),
-            ),
-          ),
+          loadMenu(),
           PopupMenuButton<VoidCallback>(
             tooltip: 'Więcej działań',
             icon: const Icon(Icons.more_horiz),
@@ -120,6 +111,21 @@ extension _Toolbar on _MeasurementsState {
       ),
     );
   }
+
+  /// Wszystkie sposoby wczytania punktów w jednym menu.
+  Widget loadMenu() => PopupMenuButton<VoidCallback>(
+    tooltip: 'Wczytaj punkty',
+    onSelected: (action) => action(),
+    itemBuilder: (_) => [
+      PopupMenuItem(value: widget.onDescribe, child: const Text('Z opisu')),
+      for (final (_, label, action) in widget.imports)
+        PopupMenuItem(value: action, child: Text(label)),
+    ],
+    child: const Chip(
+      avatar: Icon(Icons.download_outlined, size: 18),
+      label: Text('Wczytaj'),
+    ),
+  );
 
   Future<void> askLimit() async {
     final p = widget.p;
@@ -196,13 +202,9 @@ extension _Toolbar on _MeasurementsState {
             icon: const Icon(Icons.playlist_add),
             label: const Text('Seria'),
           ),
+          loadMenu(),
           networkButton(),
           if (widget.p.circuits.isNotEmpty) more(),
-          OutlinedButton.icon(
-            onPressed: widget.onDescribe,
-            icon: const Icon(Icons.edit_note),
-            label: const Text('Z opisu'),
-          ),
           if (wide) ...[
             OutlinedButton.icon(
               onPressed: c == null ? null : () => widget.onDuplicate(c),
@@ -225,12 +227,6 @@ extension _Toolbar on _MeasurementsState {
               label: const Text('Uwaga'),
             ),
           ],
-          for (final (icon, label, action) in widget.imports)
-            OutlinedButton.icon(
-              onPressed: action,
-              icon: Icon(icon),
-              label: Text(label),
-            ),
         ],
       ),
     );

@@ -26,8 +26,15 @@ class _PriceListScreenState extends State<PriceListScreen> {
       context,
       item,
       markup: widget.app.settings.get('markup'),
+      deletable:
+          widget.app.access.deletes('item') &&
+          widget.app.prices.all().any((i) => i.id == item.id),
     );
     if (saved == null) return;
+    if (saved == ItemSaved.delete) {
+      if (mounted) await remove(item);
+      return;
+    }
     final buy = item.buyPrice;
     // następny nowy materiał dostanie ten sam narzut
     final markup = markupText(buy, item.price);
@@ -113,17 +120,32 @@ class _PriceListScreenState extends State<PriceListScreen> {
         title: const Text('Cennik'),
         actions: [
           if (widget.app.access.edits('item'))
-            IconButton(
-              onPressed: import,
-              tooltip: 'Importuj (wklej)',
-              icon: const Icon(Icons.content_paste),
-            ),
-          if (widget.app.access.edits('item'))
-            IconButton(
-              onPressed: changePercent,
-              tooltip: 'Zmień ceny o %',
-              icon: const Icon(Icons.percent),
-            ),
+            if (wide) ...[
+              TextButton.icon(
+                onPressed: import,
+                icon: const Icon(Icons.content_paste),
+                label: const Text('Wklej z arkusza'),
+              ),
+              TextButton.icon(
+                onPressed: changePercent,
+                icon: const Icon(Icons.percent),
+                label: const Text('Zmień ceny'),
+              ),
+              const SizedBox(width: 8),
+            ] else
+              PopupMenuButton<VoidCallback>(
+                onSelected: (action) => action(),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: import,
+                    child: const Text('Wklej z arkusza'),
+                  ),
+                  PopupMenuItem(
+                    value: changePercent,
+                    child: const Text('Zmień ceny o %'),
+                  ),
+                ],
+              ),
         ],
       ),
       bottomNavigationBar: !widget.app.access.edits('item')
@@ -180,13 +202,6 @@ class _PriceListScreenState extends State<PriceListScreen> {
                     onTap: widget.app.access.edits('item')
                         ? () => edit(i)
                         : null,
-                    trailing: !widget.app.access.deletes('item')
-                        ? null
-                        : IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            tooltip: 'Usuń',
-                            onPressed: () => remove(i),
-                          ),
                   ),
                 );
               },

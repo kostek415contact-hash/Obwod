@@ -80,7 +80,9 @@ class HistoryScreen extends StatelessWidget {
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Text(
-                    'Historia zaczyna się od pierwszej synchronizacji.',
+                    'Historia zaczyna się od pierwszej synchronizacji. Potem '
+                    'widać tu zmiany ze wszystkich urządzeń.',
+                    textAlign: TextAlign.center,
                   ),
                 ),
               )

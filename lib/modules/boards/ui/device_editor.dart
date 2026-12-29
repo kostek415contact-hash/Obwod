@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/data_list.dart';
 
 import 'package:obwod/core/util/input.dart';
@@ -302,6 +303,16 @@ class _DeviceEditorState extends State<DeviceEditor> {
     ];
     return Scaffold(
       appBar: AppBar(title: Text(widget.isNew ? 'Nowy aparat' : 'Aparat')),
+      bottomNavigationBar: ActionBar(
+        [
+          BarAction('Zapisz', () => save(false), accent: !widget.isNew),
+          if (widget.isNew)
+            BarAction('Zapisz i następny', () => save(true), accent: true),
+        ],
+        header: error == null
+            ? null
+            : Text(error!, style: const TextStyle(color: Color(0xFFFFB4AB))),
+      ),
       body: Column(
         children: [
           if (widget.presence case final presence?) EditBanner(presence),
@@ -315,42 +326,6 @@ class _DeviceEditorState extends State<DeviceEditor> {
                       children: [...basics, ...product, ...extra],
                     ),
                   ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                children: [
-                  if (error != null)
-                    Text(
-                      error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => save(false),
-                          child: const Text('Zapisz'),
-                        ),
-                      ),
-                      if (widget.isNew) ...[
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: () => save(true),
-                            child: const Text('Zapisz i następny'),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
           ),
         ],
       ),

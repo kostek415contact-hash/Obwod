@@ -60,16 +60,6 @@ class _ClientScreenState extends State<ClientScreen> {
     await open(BoardScreen(widget.app, client, board));
   }
 
-  Widget trash(String question, VoidCallback delete) => IconButton(
-    icon: const Icon(Icons.delete_outline),
-    tooltip: 'Usuń',
-    onPressed: () async {
-      if (!await confirm(context, question)) return;
-      delete();
-      if (mounted) setState(() {});
-    },
-  );
-
   Future<void> askDelete(String question, VoidCallback delete) async {
     if (!await confirm(context, question)) return;
     delete();
@@ -224,7 +214,6 @@ class _ClientScreenState extends State<ClientScreen> {
               ].join('\n'),
             ),
             onTap: () => open(QuoteEditor(app, q)),
-            trailing: trash('Usunąć tę wycenę?', () => app.quotes.delete(q.id)),
           ),
         ),
       header('Prace i zdjęcia'),
@@ -277,10 +266,6 @@ class _ClientScreenState extends State<ClientScreen> {
               'obwody: ${b.devices.where((d) => d.isCircuit).length}',
             ),
             onTap: () => open(BoardScreen(app, client, b)),
-            trailing: trash(
-              'Usunąć rozdzielnicę ${b.name}?',
-              () => app.boards.delete(b.id),
-            ),
           ),
         ),
       // na szerokim ekranie protokoły są w tabeli historii
@@ -303,10 +288,6 @@ class _ClientScreenState extends State<ClientScreen> {
             ),
             onTap: () =>
                 open(ProtocolEditor(app, app.protocols.byId(p.id) ?? p)),
-            trailing: trash(
-              'Usunąć ten protokół?',
-              () => app.protocols.delete(p.id),
-            ),
           ),
         ),
     ];
@@ -354,6 +335,23 @@ class _ClientScreenState extends State<ClientScreen> {
       appBar: AppBar(
         title: Text(client.title),
         actions: [
+          if (app.access.deletes('client'))
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Usuń klienta',
+              onPressed: () async {
+                if (!await confirm(
+                  context,
+                  'Usunąć klienta ${client.title}? Wyceny i protokoły '
+                  'zostaną jako „Bez klienta”, a zdjęć i opisów '
+                  'prac nie będzie już widać.',
+                )) {
+                  return;
+                }
+                app.clients.delete(client.id);
+                if (context.mounted) Navigator.pop(context);
+              },
+            ),
           IconButton(
             icon: const Icon(Icons.edit_outlined),
             tooltip: 'Edytuj klienta',

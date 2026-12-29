@@ -8,6 +8,7 @@ import 'package:obwod/core/util/money.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/quotes/ui/quote_editor.dart';
+import 'package:obwod/modules/sync/ui/sync_screen.dart';
 import 'package:obwod/modules/users/data/access.dart';
 import 'package:obwod/modules/users/data/users.dart';
 import 'package:obwod/modules/users/ui/perm_picker.dart';
@@ -75,7 +76,35 @@ class _UsersScreenState extends State<UsersScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Pracownicy i uprawnienia')),
     body: !managesUsers(widget.app)
-        ? _message('Kontami zarządza właściciel po zalogowaniu do serwera.')
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Kontami zarządza właściciel po zalogowaniu do serwera.',
+                    textAlign: TextAlign.center,
+                  ),
+                  if (!widget.app.sync.loggedIn) ...[
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => SyncScreen(widget.app),
+                          ),
+                        );
+                        if (mounted) setState(() {});
+                      },
+                      child: const Text('Zaloguj się'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          )
         : !ready
         ? _message(
             'Serwer ma starszą wersję bez uprawnień i grup. Zaktualizuj go, '

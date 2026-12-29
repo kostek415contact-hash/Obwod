@@ -9,7 +9,7 @@ import 'package:obwod/modules/pricelist/data/pricelist.dart';
 import 'package:obwod/modules/scanner/ui/scanner.dart';
 
 /// Czym zamknięto okno pozycji (null to anulowanie).
-enum ItemSaved { done, next }
+enum ItemSaved { done, next, delete }
 
 /// Domyślna stawka do podglądu ceny brutto; cennik trzyma ceny netto.
 const _vat = 23;
@@ -23,11 +23,16 @@ Future<ItemSaved?> showItemDialog(
   BuildContext context,
   PriceItem item, {
   required String markup,
-}) =>
-    showSheet<ItemSaved>(context, (_) => _ItemDialog(item, markup), width: 620);
+  bool deletable = false,
+}) => showSheet<ItemSaved>(
+  context,
+  (_) => _ItemDialog(item, markup, deletable),
+  width: 620,
+);
 
 class _ItemDialog extends StatefulWidget {
-  const _ItemDialog(this.item, this.markup);
+  const _ItemDialog(this.item, this.markup, this.deletable);
+  final bool deletable;
   final PriceItem item;
   final String markup;
   @override
@@ -288,6 +293,15 @@ class _ItemDialogState extends State<_ItemDialog> {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ],
+          if (widget.deletable)
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+              ),
+              onPressed: () => Navigator.pop(context, ItemSaved.delete),
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Usuń pozycję'),
+            ),
         ],
       ),
     );

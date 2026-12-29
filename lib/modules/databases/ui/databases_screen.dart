@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/data_list.dart';
 
 import 'package:obwod/core/ui/widgets.dart';
@@ -130,13 +131,11 @@ class _DatabasesScreenState extends State<DatabasesScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Bazy danych')),
-    floatingActionButton: FloatingActionButton.extended(
-      onPressed: create,
-      icon: const Icon(Icons.add),
-      label: const Text('Nowa baza'),
-    ),
+    bottomNavigationBar: ActionBar([
+      BarAction('Nowa baza', create, accent: true),
+    ]),
     body: ListView(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+      padding: const EdgeInsets.all(12),
       children: [
         const Text(
           'Każda baza ma osobne dane, zdjęcia i logowanie do serwera. '

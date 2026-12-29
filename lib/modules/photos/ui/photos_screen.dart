@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'package:obwod/core/app.dart';
+import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/clients/data/clients.dart';
 import 'package:obwod/modules/photos/data/photos.dart';
@@ -107,29 +108,25 @@ class _PhotosScreenState extends State<PhotosScreen> {
     }
     return Scaffold(
       appBar: AppBar(title: Text('Zdjęcia: ${widget.client.title}')),
-      floatingActionButton: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          if (Platform.isAndroid) ...[
-            FloatingActionButton.small(
-              heroTag: 'gallery',
-              tooltip: 'Z galerii',
-              onPressed: () => add(camera: false),
-              child: const Icon(Icons.photo_library_outlined),
-            ),
-            const SizedBox(height: 8),
-          ],
-          FloatingActionButton.extended(
-            heroTag: 'add',
-            onPressed: () => add(camera: Platform.isAndroid),
-            icon: const Icon(Icons.add_a_photo_outlined),
-            label: const Text('Dodaj zdjęcia'),
-          ),
-        ],
-      ),
+      bottomNavigationBar: ActionBar([
+        if (Platform.isAndroid)
+          BarAction('Z galerii', () => add(camera: false)),
+        BarAction(
+          'Dodaj zdjęcia',
+          () => add(camera: Platform.isAndroid),
+          accent: true,
+        ),
+      ]),
       body: byRoom.isEmpty
-          ? const Center(child: Text('Brak zdjęć.'))
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Brak zdjęć. Dodaj je przyciskiem na dole.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            )
           : CustomScrollView(
               slivers: [
                 for (final room in byRoom.entries) ...[
@@ -152,7 +149,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
                     ),
                   ),
                 ],
-                const SliverToBoxAdapter(child: SizedBox(height: 140)),
+                const SliverToBoxAdapter(child: SizedBox(height: 16)),
               ],
             ),
     );

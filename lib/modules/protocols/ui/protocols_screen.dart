@@ -174,6 +174,7 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
         item: (context, n) {
           final r = rows[n];
           return Card(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             child: ListTile(
               leading: Icon(
                 verdictIcon(r.protocol.verdict),
@@ -186,23 +187,6 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
               ),
               isThreeLine: true,
               onTap: () => open(r.protocol),
-              trailing:
-                  !widget.app.access.deletes('protocol') || r.protocol.approved
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Usuń',
-                      onPressed: () async {
-                        if (!await confirm(
-                          context,
-                          'Usunąć protokół (${r.client})?',
-                        )) {
-                          return;
-                        }
-                        widget.app.protocols.delete(r.protocol.id);
-                        if (mounted) setState(() {});
-                      },
-                    ),
             ),
           );
         },

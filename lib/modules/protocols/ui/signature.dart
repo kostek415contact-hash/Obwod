@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:obwod/core/ui/theme.dart';
 import 'package:obwod/core/util/legal.dart';
 import 'package:obwod/core/ui/widgets.dart';
 
@@ -242,6 +243,10 @@ class _SignatureScreenState extends State<SignatureScreen> {
           child: const Text('Wyczyść'),
         ),
         FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Palette.of(context).accent,
+            foregroundColor: Palette.of(context).onAccent,
+          ),
           // pojedyncze dotknięcie to nie podpis
           onPressed: length < 20 || name.text.trim().isEmpty ? null : save,
           child: const Text('Zapisz podpis'),

@@ -1,5 +1,21 @@
 # Zmiany
 
+## 0.79.0
+
+Porządki w wyglądzie po przeglądzie wszystkich ekranów.
+
+- Protokół na telefonie: sposoby wczytania punktów są w jednym menu „Wczytaj”.
+- Edycja punktu na telefonie: najpierw wyniki z miernika, miejsce i symbol
+  zwinięte na dole.
+- Główny przycisk jest wszędzie w dolnym pasku (zlecenie, zakupy, aparat,
+  rozdzielnica, punkt, zdjęcia, bazy danych).
+- Listy na telefonie nie mają kosza. Usuwa się w środku: klienta w jego
+  karcie, pozycję cennika w jej oknie. Usunięte z zakupów można cofnąć.
+- Cennik: działania w nagłówku są podpisane.
+- Paragon i puste ekrany mówią, co zrobić dalej.
+- Poprawki: ucięty tytuł rozdzielnicy, łamany numer telefonu, kwoty w danych
+  do faktury, okno kodu QR, oznaczenia aparatów w ciemnym motywie.
+
 ## 0.78.0
 
 - Protokół: przycisk „Kod QR” pokazuje sam kod na ekranie i robi naklejkę PDF (90 × 50 mm) do rozdzielnicy.

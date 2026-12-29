@@ -107,21 +107,11 @@ class _ClientsScreenState extends State<ClientsScreen> {
                     subtitle: Text(
                       [
                         c.fullAddress,
-                        c.phone,
+                        // numer nie łamie się w połowie
+                        c.phone.replaceAll(' ', '\u00a0'),
                       ].where((s) => s.isNotEmpty).join(' · '),
                     ),
                     onTap: () => open(c),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (widget.app.access.deletes('client'))
-                          IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            tooltip: 'Usuń',
-                            onPressed: () => remove(c),
-                          ),
-                      ],
-                    ),
                   ),
                 );
               },

@@ -54,11 +54,11 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
   );
 
   /// Krótka wartość w wierszu pozycji; na wąskim ekranie przechodzi niżej.
-  Widget cell(String label, String text) => InkWell(
+  Widget cell(String label, String text, double width) => InkWell(
     borderRadius: BorderRadius.circular(8),
     onTap: () => copy(label, text),
     child: SizedBox(
-      width: 104,
+      width: width,
       child: Padding(
         padding: const EdgeInsets.all(8),
         child: Column(
@@ -133,14 +133,25 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                     Container(
                       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
                       width: double.infinity,
-                      child: Wrap(
-                        children: [
-                          cell('Ilość (${r.unit})', formatQty(r.qty)),
-                          cell('Cena', plainMoney(r.price)),
-                          if (r.discount > 0)
-                            cell('Rabat', plainMoney(r.discount)),
-                          cell('Netto', plainMoney(r.net)),
-                        ],
+                      child: LayoutBuilder(
+                        builder: (context, size) {
+                          final width = size.maxWidth >= 4 * 104
+                              ? 104.0
+                              : size.maxWidth / 2;
+                          return Wrap(
+                            children: [
+                              cell(
+                                'Ilość (${r.unit})',
+                                formatQty(r.qty),
+                                width,
+                              ),
+                              cell('Cena', plainMoney(r.price), width),
+                              if (r.discount > 0)
+                                cell('Rabat', plainMoney(r.discount), width),
+                              cell('Netto', plainMoney(r.net), width),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ],

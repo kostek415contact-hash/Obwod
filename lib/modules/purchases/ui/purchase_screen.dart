@@ -414,6 +414,22 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
           label: const Text('Usuń ten odczyt'),
           onPressed: clear,
         ),
+      if (rows.isEmpty && !busy)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(
+              canReadPhotos
+                  ? '1. Zeskanuj albo sfotografuj paragon lub fakturę.\n'
+                        '2. Sprawdź odczytane pozycje.\n'
+                        '3. Naciśnij „Przyjmij na magazyn”.'
+                  : '1. Skopiuj pozycje z faktury i naciśnij „Wklej tekst”.\n'
+                        '2. Sprawdź odczytane pozycje.\n'
+                        '3. Naciśnij „Przyjmij na magazyn”.\n\n'
+                        'Zdjęcia i skanowanie działają na telefonie.',
+            ),
+          ),
+        ),
       if (rows.isEmpty) PurchaseHistory(widget.app, remove),
     ];
     return PopScope(

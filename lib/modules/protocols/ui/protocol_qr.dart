@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/ui/qr_code.dart';
+import 'package:obwod/core/ui/sheets.dart';
 import 'package:obwod/core/util/dates.dart';
 import 'package:obwod/modules/protocols/data/code.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
@@ -39,20 +40,22 @@ Future<void> showProtocolQr(BuildContext context, AppData app, Protocol p) {
               'Zeskanuj w „Protokołach” na drugim urządzeniu.',
               textAlign: TextAlign.center,
             ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(dialog),
+                    child: const Text('Zamknij'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: mainButton(dialog, 'Naklejka PDF', sticker)),
+              ],
+            ),
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialog),
-          child: const Text('Zamknij'),
-        ),
-        FilledButton.icon(
-          onPressed: sticker,
-          icon: const Icon(Icons.print_outlined),
-          label: const Text('Naklejka PDF'),
-        ),
-      ],
     ),
   );
 }

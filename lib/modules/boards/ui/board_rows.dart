@@ -56,6 +56,7 @@ extension _Rows on _BoardScreenState {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: const Color(0xFF17191C),
+            border: Border.all(color: const Color(0xFF6B737C)),
             borderRadius: BorderRadius.circular(8),
           ),
           child: FittedBox(
@@ -120,6 +121,7 @@ extension _Rows on _BoardScreenState {
     alignment: Alignment.center,
     decoration: BoxDecoration(
       color: const Color(0xFF17191C),
+      border: Border.all(color: const Color(0xFF6B737C)),
       borderRadius: BorderRadius.circular(8),
     ),
     child: FittedBox(

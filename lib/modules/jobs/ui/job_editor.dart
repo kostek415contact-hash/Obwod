@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/data_list.dart';
 
 import 'package:obwod/modules/photos/ui/photo_thumbnail.dart';
@@ -293,8 +294,6 @@ class _JobEditorState extends State<JobEditor> {
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         ),
-      const SizedBox(height: 12),
-      FilledButton(onPressed: save, child: const Text('Zapisz')),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -312,6 +311,7 @@ class _JobEditorState extends State<JobEditor> {
             ),
         ],
       ),
+      bottomNavigationBar: ActionBar([BarAction('Zapisz', save, accent: true)]),
       body: isWide(context)
           ? Columns([basics, rest])
           : Center(

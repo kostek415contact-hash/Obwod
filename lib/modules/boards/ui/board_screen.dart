@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/modules/boards/ui/board_scan_screen.dart';
 import 'package:obwod/core/ui/data_list.dart';
 import 'package:obwod/modules/protocols/ui/new_protocol.dart';
@@ -211,12 +212,6 @@ class _BoardScreenState extends State<BoardScreen> {
       ),
     ];
     final buttons = <Widget>[
-      const SizedBox(height: 8),
-      OutlinedButton.icon(
-        onPressed: () => change(() => board.rows++),
-        icon: const Icon(Icons.table_rows_outlined),
-        label: const Text('Dodaj rząd'),
-      ),
       if (Platform.isAndroid && widget.app.access.edits('board')) ...[
         const SizedBox(height: 8),
         OutlinedButton.icon(
@@ -225,16 +220,12 @@ class _BoardScreenState extends State<BoardScreen> {
           label: const Text('Skanuj aparaty kamerą'),
         ),
       ],
-      const SizedBox(height: 8),
-      FilledButton.icon(
-        onPressed: board.devices.any((d) => d.isCircuit) ? protocol : null,
-        icon: const Icon(Icons.fact_check_outlined),
-        label: const Text('Nowy protokół z tymi obwodami'),
-      ),
     ];
     return Scaffold(
       appBar: AppBar(
-        title: Text('Rozdzielnica ${board.name}'),
+        title: Text(
+          isWide(context) ? 'Rozdzielnica ${board.name}' : board.name,
+        ),
         actions: [
           PopupMenuButton<String>(
             icon: const Icon(Icons.print_outlined),
@@ -258,6 +249,14 @@ class _BoardScreenState extends State<BoardScreen> {
             ),
         ],
       ),
+      bottomNavigationBar: ActionBar([
+        BarAction('Dodaj rząd', () => change(() => board.rows++)),
+        BarAction(
+          'Nowy protokół z tymi obwodami',
+          board.devices.any((d) => d.isCircuit) ? protocol : null,
+          accent: true,
+        ),
+      ]),
       body: EditArea(
         presence,
         isWide(context)

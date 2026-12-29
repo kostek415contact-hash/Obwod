@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/quick_picks.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/core/util/input.dart';
@@ -122,8 +123,10 @@ class _CircuitEditorState extends State<CircuitEditor> {
 
   String get network => widget.protocol.networkOf(c);
 
+  Widget nameField() =>
+      text('Nazwa obwodu / punkt', c.name, (v) => c.name = v, picked: true);
+
   List<Widget> place() => [
-    text('Nazwa obwodu / punkt', c.name, (v) => c.name = v, picked: true),
     picks(
       const [
         'Gniazdo',
@@ -248,11 +251,18 @@ class _CircuitEditorState extends State<CircuitEditor> {
     ),
   ];
 
-  List<Widget> readings() => [
+  /// To, co wpisuje się z miernika przy każdym punkcie.
+  List<Widget> results() => [
     number('Pętla zwarcia Zs [Ω]', c.zs, (v) => c.zs = v),
     number('Pętla L-N [Ω], nieobowiązkowo', c.zn, (v) => c.zn = v),
     if (c.shortCurrentN(widget.protocol.u0) case final ik?)
       Text('Ik L-N: ${formatNumber(ik, 0)} A'),
+    if (!c.isoShared) insulation(),
+    number('Ciągłość PE [Ω]', c.pe, (v) => c.pe = v),
+  ];
+
+  /// Ustawienia próby i RCD.
+  List<Widget> options() => [
     SwitchListTile(
       contentPadding: EdgeInsets.zero,
       title: const Text('Obwód SELV / PELV'),
@@ -283,8 +293,6 @@ class _CircuitEditorState extends State<CircuitEditor> {
       value: c.isoShared,
       onChanged: (v) => setState(() => c.isoShared = v),
     ),
-    if (!c.isoShared) insulation(),
-    number('Ciągłość PE [Ω]', c.pe, (v) => c.pe = v),
     chips<int?>(
       'RCD',
       {null: 'brak', 10: '10 mA', 30: '30 mA', 100: '100 mA', 300: '300 mA'},
@@ -344,7 +352,30 @@ class _CircuitEditorState extends State<CircuitEditor> {
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [...place(), ...protection(), ...readings()],
+            children: [
+              nameField(),
+              ...results(),
+              ...protection(),
+              ...options(),
+              const SizedBox(height: 8),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                maintainState: true,
+                shape: const Border(),
+                initiallyExpanded: c.name.isEmpty,
+                title: const Text('Miejsce i symbol'),
+                subtitle: Text(
+                  [
+                    c.room,
+                    c.floor,
+                    c.building,
+                    c.symbol,
+                  ].where((s) => s.isNotEmpty).join(' · '),
+                ),
+                expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                children: place(),
+              ),
+            ],
           ),
         );
       }
@@ -362,9 +393,9 @@ class _CircuitEditorState extends State<CircuitEditor> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            column('Punkt', place()),
+            column('Punkt', [nameField(), ...place()]),
             column('Zabezpieczenie', protection()),
-            column('Pomiary', readings()),
+            column('Pomiary', [...results(), ...options()]),
           ],
         ),
       );
@@ -381,34 +412,14 @@ class _CircuitEditorState extends State<CircuitEditor> {
           TextButton(onPressed: () => save(0), child: const Text('Zapisz')),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: widget.position > 0 ? () => save(-1) : null,
-                  icon: const Icon(Icons.chevron_left),
-                  label: const Text('Poprzedni'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => save(1),
-                  icon: const Icon(Icons.chevron_right),
-                  label: Text(
-                    widget.position + 1 < widget.count
-                        ? 'Następny'
-                        : 'Nowy punkt',
-                  ),
-                ),
-              ),
-            ],
-          ),
+      bottomNavigationBar: ActionBar([
+        BarAction('Poprzedni', widget.position > 0 ? () => save(-1) : null),
+        BarAction(
+          widget.position + 1 < widget.count ? 'Następny' : 'Nowy punkt',
+          () => save(1),
+          accent: true,
         ),
-      ),
+      ]),
       body: Column(
         children: [
           if (widget.presence case final presence?) EditBanner(presence),
