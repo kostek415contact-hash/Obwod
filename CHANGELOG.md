@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.69.1
+
+- Naprawiona kompilacja na Windows (odcisk palca tylko na Androidzie).
+- Poprawiona próba przywracania kopii na GitHubie.
+
 ## 0.69.0
 
 - Klucz logowania w magazynie kluczy systemu, nie w bazie (starsze logowanie przenosi się samo).

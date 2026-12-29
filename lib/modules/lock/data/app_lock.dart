@@ -5,7 +5,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
-import 'package:local_auth/local_auth.dart';
+import 'package:local_auth_android/local_auth_android.dart';
 import 'package:path/path.dart' as p;
 
 const _rounds = 60000;
@@ -112,7 +112,7 @@ class Fingerprint {
   Future<bool> get available async {
     if (!Platform.isAndroid) return false;
     try {
-      return (await LocalAuthentication().getAvailableBiometrics()).isNotEmpty;
+      return (await LocalAuthAndroid().getEnrolledBiometrics()).isNotEmpty;
     } on Exception {
       return false;
     }
@@ -120,9 +120,10 @@ class Fingerprint {
 
   Future<bool> ask() async {
     try {
-      return await LocalAuthentication().authenticate(
+      return await LocalAuthAndroid().authenticate(
         localizedReason: 'Otwórz Obwód',
-        biometricOnly: true,
+        authMessages: const [],
+        options: const AuthenticationOptions(biometricOnly: true),
       );
     } on PlatformException {
       return false;

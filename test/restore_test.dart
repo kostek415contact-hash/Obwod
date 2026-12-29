@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -86,14 +87,13 @@ void main() {
       );
       final kept = Client(name: 'Próba');
       app.clients.save(kept);
-      final picture = await app.photos.addBytes(
-        kept.id,
-        'salon',
-        List.filled(64, 7),
-        'jpg',
+      // prawdziwy obraz: serwer odrzuca pliki, które nim nie są
+      final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpH2wAAAABJRU5ErkJggg==',
       );
-      await app.syncNow();
-      expect(app.syncProblem, isFalse, reason: app.syncStatus.value);
+      final picture = await app.photos.addBytes(kept.id, 'salon', png, 'png');
+      final up = (await app.sync.run())!;
+      expect([up.files, up.failedFiles], [1, 0]);
 
       await sh(['tools/serwer-kopie.sh']);
       final bin = p.join(root.path, 'bin', 'obwod-kopia');
@@ -133,7 +133,7 @@ void main() {
       ]);
       final restored = fresh.photos.all().single;
       expect(restored.id, picture.id);
-      expect(fresh.photos.file(restored).readAsBytesSync(), hasLength(64));
+      expect(fresh.photos.file(restored).readAsBytesSync(), png);
       await stop(server);
 
       // baza główna bez kont i danych, tak jak przed próbą

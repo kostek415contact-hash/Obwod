@@ -196,7 +196,7 @@ jobs:
             -d '{"rateLimits":{"enabled":false}}' >/dev/null
           for n in $(seq 30); do test "$(guess)" != 429; done
       - name: Kopia i przywrócenie bazy testowej, od programu do programu
-        run: flutter test test/restore_test.dart
+        run: flutter test --reporter expanded test/restore_test.dart
         env:
           OBWOD_TEST_PB: /tmp/pb/pocketbase
       - run: flutter test test/sync_test.dart
