@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.71.0
+
+- Serwer: kolekcja „changes” (tylko dopisywanie, z uprawnieniami) i wysyłka paczkami. Program jeszcze z niej nie korzysta, synchronizacja działa jak dotąd.
+
 ## 0.70.0
 
 - Przygotowanie nowej synchronizacji (etap 2): zegar hybrydowy, zmiany osobno dla każdego pola, oznaczanie „sprawdź”. Program jeszcze z tego nie korzysta, synchronizacja działa jak dotąd.
