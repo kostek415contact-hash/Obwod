@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.65.0
+
+- **Pracownicy i uprawnienia:** dla każdego działu (klienci, wyceny, cennik, zlecenia, protokoły, rozdzielnice, magazyn, zakupy, płatności) można ustawić: brak, podgląd, edycja albo usuwanie.
+- Grupy uprawnień, także gotowe: Pomiarowiec, Sprawdzający, Monter. Zmiana grupy zmienia uprawnienia jej członków.
+- Uprawnienia jednej osoby mogą się różnić od grupy. Konto można zablokować.
+- Serwer pilnuje tych samych uprawnień co program. Wymaga aktualizacji serwera. Dotychczasowi pracownicy zachowują stare prawa, dopóki nie zapiszesz ich od nowa.
+- **Import `.pe6`:** wczytuje też uziemienia (instalacji i odgromowe) oraz izolację silników. Sprawdzone na danych testowych, nie na prawdziwym pliku z takimi pomiarami.
+
 ## 0.64.0
 
 - Import `.pe6` wczytuje oględziny (załączniki 7) do kroku „Oględziny”.

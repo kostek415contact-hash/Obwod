@@ -118,5 +118,18 @@ Protocol blankProtocol(AppData app) {
         p.extra[key] = v;
     }
   }
+  // zalogowana osoba z imieniem na koncie mierzy sama
+  final me = app.sync.personName;
+  if (app.sync.role == 'worker' && me.isNotEmpty) {
+    final person = people(
+      app,
+      'inspector',
+    ).where((x) => x.name == me).firstOrNull;
+    if (person != null) {
+      usePerson(p, 'inspector', person);
+    } else {
+      p.inspector = me;
+    }
+  }
   return p;
 }

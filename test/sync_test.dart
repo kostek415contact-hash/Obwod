@@ -18,6 +18,7 @@ import 'package:obwod/modules/sync/data/api.dart';
 import 'package:obwod/modules/sync/data/auto_sync.dart';
 import 'package:obwod/modules/sync/data/presence.dart';
 import 'package:obwod/modules/sync/data/sync.dart';
+import 'package:obwod/modules/users/data/access.dart';
 import 'package:obwod/modules/users/data/users.dart';
 
 import 'support/fake_server.dart';
@@ -185,7 +186,9 @@ void main() {
     final added = (await repo.all()).firstWhere(
       (u) => u.email == 'nowy@test.pl',
     );
-    await repo.save(User(id: added.id, canPrices: true, canDelete: true));
+    await repo.save(
+      User(id: added.id, perms: legacyPerms(prices: true, delete: true)),
+    );
     await n.sync.run();
     n.prices.save(PriceItem(id: price.id, name: 'Punkt', price: 12000));
     n.clients.delete(client.id);

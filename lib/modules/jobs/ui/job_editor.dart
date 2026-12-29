@@ -14,8 +14,8 @@ import 'package:obwod/modules/clients/ui/client_picker.dart';
 import 'package:obwod/modules/users/data/users.dart';
 import 'package:obwod/modules/jobs/data/jobs.dart';
 
-/// Zlecenia zakłada i przydziela właściciel; bez serwera każdy.
-bool canPlan(AppData app) => app.sync.role.isEmpty || app.sync.role == 'owner';
+/// Zakładanie i zmiana zleceń.
+bool canPlan(AppData app) => app.access.edits('job');
 
 class JobEditor extends StatefulWidget {
   const JobEditor(this.app, this.job, {super.key});
@@ -38,7 +38,11 @@ class _JobEditorState extends State<JobEditor> {
   );
   late int day = job.day;
   late String? clientId = job.clientId;
-  late String worker = job.worker;
+
+  /// Bez prawa do przydzielania zlecenie jest zawsze dla siebie.
+  late String worker = widget.app.access.can('job.all')
+      ? job.worker
+      : widget.app.sync.email;
   late List<String> workers = widget.app.settings
       .get('sync.workers')
       .split('\n')
@@ -55,12 +59,13 @@ class _JobEditorState extends State<JobEditor> {
 
   /// Lista kont z serwera; bez połączenia zostaje ostatnio pobrana.
   Future<void> loadWorkers() async {
-    if (!widget.app.sync.loggedIn) return;
+    // listę kont serwer daje tylko właścicielowi
+    if (!widget.app.sync.loggedIn || widget.app.sync.role != 'owner') return;
     try {
       final all = await UserRepo(widget.app.sync.api).all();
       final emails = [
         for (final u in all)
-          if (u.role == 'worker') u.email,
+          if (u.role == 'worker' && !u.blocked) u.email,
       ];
       widget.app.settings.set('sync.workers', emails.join('\n'));
       if (mounted) setState(() => workers = emails);
@@ -251,17 +256,20 @@ class _JobEditorState extends State<JobEditor> {
       ),
       const SizedBox(height: 12),
       Text('Pracownik', style: Theme.of(context).textTheme.titleSmall),
-      Wrap(
-        spacing: 8,
-        children: [
-          for (final email in {'', ...workers, worker})
-            ChoiceChip(
-              label: Text(email.isEmpty ? 'nikt' : email),
-              selected: worker == email,
-              onSelected: (_) => setState(() => worker = email),
-            ),
-        ],
-      ),
+      if (!widget.app.access.can('job.all'))
+        Text(worker)
+      else
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final email in {'', ...workers, worker})
+              ChoiceChip(
+                label: Text(email.isEmpty ? 'nikt' : email),
+                selected: worker == email,
+                onSelected: (_) => setState(() => worker = email),
+              ),
+          ],
+        ),
     ];
     final rest = <Widget>[
       const SizedBox(height: 12),
@@ -292,7 +300,7 @@ class _JobEditorState extends State<JobEditor> {
       appBar: AppBar(
         title: const Text('Zlecenie'),
         actions: [
-          if (exists)
+          if (exists && widget.app.access.deletes('job'))
             IconButton(
               icon: const Icon(Icons.delete_outline),
               tooltip: 'Usuń zlecenie',

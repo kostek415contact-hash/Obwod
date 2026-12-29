@@ -66,7 +66,8 @@ class _StockScreenState extends State<StockScreen> {
       appBar: AppBar(
         title: const Text('Magazyn'),
         actions: [
-          if (widget.app.sync.role != 'viewer' && !widget.app.sync.isWorker)
+          if (widget.app.access.edits('stock') &&
+              widget.app.access.edits('item'))
             TextButton.icon(
               icon: const Icon(Icons.receipt_long),
               label: const Text('Paragon / faktura'),
@@ -270,7 +271,7 @@ class _StockItemScreenState extends State<StockItemScreen> {
   @override
   Widget build(BuildContext context) {
     final moves = repo.ofItem(item.id);
-    final edit = widget.app.sync.role != 'viewer';
+    final edit = widget.app.access.edits('stock');
     final state = <Widget>[
       Text(
         levelOf(moves).describe(item.unit),
@@ -300,7 +301,7 @@ class _StockItemScreenState extends State<StockItemScreen> {
               onPressed: count,
               child: const Text('Po przeliczeniu'),
             ),
-            if (!widget.app.sync.isWorker)
+            if (widget.app.access.edits('item'))
               OutlinedButton.icon(
                 icon: const Icon(Icons.warning_amber),
                 label: Text(
@@ -331,7 +332,7 @@ class _StockItemScreenState extends State<StockItemScreen> {
               m.note,
             ].where((s) => s.isNotEmpty).join(' · '),
           ),
-          trailing: !edit
+          trailing: !widget.app.access.deletes('stock')
               ? null
               : IconButton(
                   icon: const Icon(Icons.delete_outline),

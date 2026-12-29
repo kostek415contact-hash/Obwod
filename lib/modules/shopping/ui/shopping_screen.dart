@@ -171,7 +171,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           if (materialFor(materials, i.name, i.unit) case final item?)
             (item, i.qty),
     ];
-    if (known.isNotEmpty && widget.app.sync.role != 'viewer' && mounted) {
+    if (known.isNotEmpty && widget.app.access.edits('item') && mounted) {
       if (await confirm(context, 'Przyjąć też na magazyn (${known.length})?')) {
         for (final (item, qty) in known) {
           widget.app.stock.add(item, MoveKind.receive, qty);
@@ -231,11 +231,13 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
       return TableLine(
         columns,
         onTap: () => edit(i),
-        end: IconButton(
-          icon: const Icon(Icons.delete_outline),
-          tooltip: 'Usuń pozycję',
-          onPressed: () => change(() => repo.delete(i.id)),
-        ),
+        end: !widget.app.access.edits('shopping')
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.delete_outline),
+                tooltip: 'Usuń pozycję',
+                onPressed: () => change(() => repo.delete(i.id)),
+              ),
         cells: [
           Align(
             alignment: Alignment.centerLeft,
@@ -335,11 +337,14 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                           ),
                           subtitle: Text(describe(i)),
                           onTap: () => edit(i),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            tooltip: 'Usuń pozycję',
-                            onPressed: () => change(() => repo.delete(i.id)),
-                          ),
+                          trailing: !widget.app.access.edits('shopping')
+                              ? null
+                              : IconButton(
+                                  icon: const Icon(Icons.delete_outline),
+                                  tooltip: 'Usuń pozycję',
+                                  onPressed: () =>
+                                      change(() => repo.delete(i.id)),
+                                ),
                         ),
                     ],
                   ),

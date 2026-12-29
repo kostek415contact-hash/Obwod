@@ -17,6 +17,7 @@ import 'package:obwod/modules/shopping/data/shopping.dart';
 import 'package:obwod/modules/stock/data/stock.dart';
 import 'package:obwod/modules/sync/data/api.dart';
 import 'package:obwod/modules/sync/data/sync.dart';
+import 'package:obwod/modules/users/data/access.dart';
 import 'package:obwod/core/ui/theme.dart';
 
 class AppData {
@@ -37,6 +38,7 @@ class AppData {
     importPresets(db);
     look.value = Look.decode(settings.get('theme'));
   }
+  Access get access => sync.access;
   final look = ValueNotifier(const Look(system: true));
   void setLook(Look value) {
     settings.set('theme', value.encode());

@@ -243,24 +243,26 @@ class _ClientScreenState extends State<ClientScreen> {
         spacing: 8,
         runSpacing: 8,
         children: [
-          OutlinedButton.icon(
-            icon: const Icon(Icons.electrical_services),
-            label: const Text('Nowa rozdzielnica'),
-            onPressed: newBoard,
-          ),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.fact_check_outlined),
-            label: const Text('Nowy protokół'),
-            onPressed: () async {
-              final p = await startProtocol(
-                context,
-                app,
-                clientId: client.id,
-                place: client.fullAddress,
-              );
-              if (p != null && mounted) await open(ProtocolEditor(app, p));
-            },
-          ),
+          if (app.access.edits('board'))
+            OutlinedButton.icon(
+              icon: const Icon(Icons.electrical_services),
+              label: const Text('Nowa rozdzielnica'),
+              onPressed: newBoard,
+            ),
+          if (app.access.edits('protocol'))
+            OutlinedButton.icon(
+              icon: const Icon(Icons.fact_check_outlined),
+              label: const Text('Nowy protokół'),
+              onPressed: () async {
+                final p = await startProtocol(
+                  context,
+                  app,
+                  clientId: client.id,
+                  place: client.fullAddress,
+                );
+                if (p != null && mounted) await open(ProtocolEditor(app, p));
+              },
+            ),
         ],
       ),
       header('Rozdzielnice'),
@@ -393,14 +395,18 @@ class _ClientScreenState extends State<ClientScreen> {
                 ...[historyTab, installTab, materialTab][tab],
               ]),
             ),
-      bottomNavigationBar: app.sync.role == 'viewer'
+      bottomNavigationBar:
+          !app.access.edits('quote') &&
+              !canPlan(app) &&
+              !app.access.edits('client')
           ? null
           : ActionBar([
-              BarAction(
-                'Nowa wycena',
-                () => open(QuoteEditor(app, Quote(clientId: client.id))),
-                accent: true,
-              ),
+              if (app.access.edits('quote'))
+                BarAction(
+                  'Nowa wycena',
+                  () => open(QuoteEditor(app, Quote(clientId: client.id))),
+                  accent: true,
+                ),
               if (canPlan(app))
                 BarAction(
                   'Nowe zlecenie',
@@ -411,10 +417,11 @@ class _ClientScreenState extends State<ClientScreen> {
                     ),
                   ),
                 ),
-              BarAction('Zdjęcia', () async {
-                await openPhotos(context, app, client);
-                if (mounted) setState(() {});
-              }),
+              if (app.access.edits('client'))
+                BarAction('Zdjęcia', () async {
+                  await openPhotos(context, app, client);
+                  if (mounted) setState(() {});
+                }),
             ]),
     );
   }

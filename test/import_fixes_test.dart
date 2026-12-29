@@ -21,6 +21,40 @@ String _file(List<String> sql) {
 }
 
 void main() {
+  test('PE6: uziemienia i silniki z „Innych pomiarów”', () {
+    final data = readPe6(
+      _file([
+        'CREATE TABLE Tree(TREk_1_ID INTEGER, TRE_Parent INTEGER, TRE_Name TEXT)',
+        "INSERT INTO Tree VALUES(1,0,'Dom'),(2,1,'Garaż')",
+        'CREATE TABLE TableR10(TAB_TreID, TAB_RowTyp, TAB_Index, TAB_Name, '
+            'TAB_Rs, TAB_Kg, TAB_Ra)',
+        "INSERT INTO TableR10 VALUES(2,1,0,'Uziom 1','4,5','1,6','10'),"
+            "(2,0,1,'nagłówek','','','')",
+        'CREATE TABLE TableR14(TAB_TreID, TAB_RowTyp, TAB_Index, TAB_Name, '
+            'TAB_Risou, TAB_Risov, TAB_Risow, TAB_Rauvw)',
+        "INSERT INTO TableR14 VALUES(2,1,0,'Pompa','>2000000000',"
+            "'900000000','800000000','5000000')",
+        'CREATE TABLE TableR09(TAB_TreID, TAB_RowTyp, TAB_Index, TAB_Name)',
+        "INSERT INTO TableR09 VALUES(2,1,0,'Odcinek')",
+      ]),
+    );
+    final earth = data.rows.first;
+    expect(earth.survey, 'earth');
+    expect(earth.fields, {
+      'name': 'Dom, Garaż, Uziom 1',
+      'r': '4,5',
+      'kp': '1,6',
+      'ra': '10',
+    });
+    final motor = data.rows.last;
+    expect(motor.survey, 'motors');
+    expect(motor.fields['rodzaj'], 'rozdzielony');
+    expect(motor.fields['U-PE'], '>2000');
+    expect(motor.fields['V-PE'], '900');
+    expect(motor.fields['ra'], '5');
+    expect(data.skipped, {'TableR09': 1});
+  });
+
   test('PE6: oględziny i obwód z samą izolacją', () {
     final data = readPe6(
       _file([

@@ -29,7 +29,13 @@ class Sync extends SyncBase with SyncAuth, SyncState {
     final api = Api(server, settings.get('sync.token'));
     bool free() => canApply?.call() ?? true;
     try {
-      remember(await api.call('POST', '$usersPath/auth-refresh'));
+      try {
+        remember(await api.call('POST', '$usersPath/auth-refresh'));
+      } on ApiException catch (e) {
+        if (e.status != 403) rethrow;
+        logout();
+        throw ApiException(403, 'Konto zostało zablokowane.');
+      }
       api.token = settings.get('sync.token');
       final result = SyncResult();
       final remote = await _fetch(api);

@@ -275,7 +275,7 @@ Future<void> importFromPe6(
   final rest = left == 0
       ? ''
       : ' Nie wczytano $left wierszy z innych badań '
-            '(${data.skipped.keys.join(', ')}).';
+            '(${data.skipped.keys.map((k) => pe6TableNames[k] ?? k).join(', ')}).';
   // punkty wczytane starszą wersją: oznacz te bez pętli
   final bare = {
     for (final c in data.circuits)
@@ -290,7 +290,14 @@ Future<void> importFromPe6(
     for (final e in data.forms.entries)
       if (!p.forms.containsKey(e.key)) e.key: e.value,
   };
-  if (added.isEmpty && forms.isEmpty && fix.isEmpty) {
+  final rows = [
+    for (final r in data.rows)
+      if (!p.forms.keys.any(
+        (k) => k.startsWith('${MeasureRow.prefix(r.survey)}${r.id}.'),
+      ))
+        r,
+  ];
+  if (added.isEmpty && forms.isEmpty && fix.isEmpty && rows.isEmpty) {
     return say('Nie ma nic nowego do dodania.$rest');
   }
   change(() {
@@ -299,12 +306,20 @@ Future<void> importFromPe6(
     }
     p.circuits.addAll(added);
     p.forms.addAll(forms);
+    for (final r in rows) {
+      final order = nextOrder(p, r.survey);
+      p.forms[r.survey] = '1';
+      for (final e in {'n': order, ...r.fields}.entries) {
+        p.forms['${MeasureRow.prefix(r.survey)}${r.id}.${e.key}'] = e.value;
+      }
+    }
   });
   final rated = forms.values.where((v) => v == 'C').length;
   say(
     'Dodano punktów: ${added.length}. '
     '${rated == 0 ? '' : 'Oględziny: $rated pozycji jako zgodne. '}'
     '${data.unrated == 0 ? '' : 'Oceń ręcznie oględziny: ${data.unrated}. '}'
+    '${rows.isEmpty ? '' : 'Inne pomiary, wierszy: ${rows.length}. '}'
     'Sprawdź wszystko przed wydrukiem.$rest',
   );
 }

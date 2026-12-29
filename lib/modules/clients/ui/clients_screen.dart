@@ -66,9 +66,9 @@ class _ClientsScreenState extends State<ClientsScreen> {
         .toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Klienci')),
-      bottomNavigationBar: ActionBar([
-        BarAction('Dodaj klienta', add, accent: true),
-      ]),
+      bottomNavigationBar: !widget.app.access.edits('client')
+          ? null
+          : ActionBar([BarAction('Dodaj klienta', add, accent: true)]),
       body: Column(
         children: [
           SearchField(
@@ -86,11 +86,13 @@ class _ClientsScreenState extends State<ClientsScreen> {
                   return TableLine(
                     columns,
                     onTap: () => open(c),
-                    end: IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Usuń',
-                      onPressed: () => remove(c),
-                    ),
+                    end: !widget.app.access.deletes('client')
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.delete_outline),
+                            tooltip: 'Usuń',
+                            onPressed: () => remove(c),
+                          ),
                     cells: [
                       Text(c.title),
                       Text(c.fullAddress),
@@ -112,11 +114,12 @@ class _ClientsScreenState extends State<ClientsScreen> {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline),
-                          tooltip: 'Usuń',
-                          onPressed: () => remove(c),
-                        ),
+                        if (widget.app.access.deletes('client'))
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline),
+                            tooltip: 'Usuń',
+                            onPressed: () => remove(c),
+                          ),
                       ],
                     ),
                   ),

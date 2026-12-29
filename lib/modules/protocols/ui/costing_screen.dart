@@ -139,7 +139,7 @@ class _CostingScreenState extends State<CostingScreen> {
       clientId: p.clientId,
       title: title,
       // wycena pracownika czeka na zatwierdzenie
-      draft: widget.app.sync.role == 'worker',
+      draft: !widget.app.access.can('quote.full'),
       lines: [
         for (final l in used)
           QuoteLine(

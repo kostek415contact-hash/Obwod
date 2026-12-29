@@ -2,6 +2,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/settings/data/settings.dart';
 import 'package:obwod/modules/sync/data/api.dart';
+import 'package:obwod/modules/users/data/access.dart';
 
 const recordsPath = '/api/collections/records/records';
 const usersPath = '/api/collections/users';
@@ -17,6 +18,19 @@ abstract class SyncBase {
   String get email => settings.get('sync.email');
   String get role => settings.get('sync.role');
   bool get isWorker => role == 'worker';
+  String get personName => settings.get('sync.name');
+
+  /// Co wolno zalogowanej osobie. Zostaje także po wylogowaniu, bo dane z
+  /// serwera nadal są na urządzeniu.
+  Access get access => Access(
+    role: role,
+    perms: settings.get('sync.perms'),
+    prices: settings.get('sync.canPrices') == '1',
+    delete: settings.get('sync.canDelete') == '1',
+  );
+
+  /// Serwer ma migrację z uprawnieniami i grupami.
+  bool get managesPerms => settings.get('sync.permsSupported') == '1';
   String get userId => settings.get('sync.account').split(' ').last;
 
   /// Losowy znak tego urządzenia.

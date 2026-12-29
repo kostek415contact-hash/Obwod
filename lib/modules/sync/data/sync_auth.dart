@@ -56,7 +56,24 @@ mixin SyncAuth on SyncBase {
     final record = auth['record'] as Map<String, dynamic>;
     settings.set('sync.users', record.containsKey('can_prices') ? '1' : '0');
     settings.set('sync.token', auth['token'] as String);
-    settings.set('sync.role', record['role'] as String? ?? '');
+    String flag(String key) => record[key] == true ? '1' : '0';
+    final next = {
+      'sync.role': record['role'] as String? ?? '',
+      'sync.perms': record['perms'] as String? ?? '',
+      'sync.canPrices': flag('can_prices'),
+      'sync.canDelete': flag('can_delete'),
+    };
+    // po zmianie uprawnień pobieramy wszystko od nowa: starsze rekordy, które
+    // dopiero teraz widać, inaczej nigdy by nie przyszły
+    if (next.entries.any((e) => settings.get(e.key) != e.value)) {
+      settings.set('sync.cursor', '');
+    }
+    next.forEach(settings.set);
+    settings.set('sync.name', record['name'] as String? ?? '');
+    settings.set(
+      'sync.permsSupported',
+      record.containsKey('perms') ? '1' : '0',
+    );
   }
 
   void logout() => settings.set('sync.token', '');

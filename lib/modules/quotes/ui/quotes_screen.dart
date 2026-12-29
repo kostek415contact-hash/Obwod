@@ -57,9 +57,11 @@ class _QuotesScreenState extends State<QuotesScreen> {
     ].where((r) => matches('${r.client} ${r.quote.title}', query)).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Wyceny')),
-      bottomNavigationBar: ActionBar([
-        BarAction('Nowa wycena', () => open(Quote()), accent: true),
-      ]),
+      bottomNavigationBar: !widget.app.access.edits('quote')
+          ? null
+          : ActionBar([
+              BarAction('Nowa wycena', () => open(Quote()), accent: true),
+            ]),
       body: Column(
         children: [
           SearchField(
@@ -77,11 +79,13 @@ class _QuotesScreenState extends State<QuotesScreen> {
                   return TableLine(
                     columns,
                     onTap: () => open(r.quote),
-                    end: IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Usuń',
-                      onPressed: () => remove(r.quote, r.client),
-                    ),
+                    end: !widget.app.access.deletes('quote')
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.delete_outline),
+                            tooltip: 'Usuń',
+                            onPressed: () => remove(r.quote, r.client),
+                          ),
                     cells: [
                       Text(formatDay(r.quote.createdAt)),
                       Text(r.client),
@@ -112,11 +116,13 @@ class _QuotesScreenState extends State<QuotesScreen> {
                     ),
                     isThreeLine: true,
                     onTap: () => open(r.quote),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Usuń',
-                      onPressed: () => remove(r.quote, r.client),
-                    ),
+                    trailing: !widget.app.access.deletes('quote')
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.delete_outline),
+                            tooltip: 'Usuń',
+                            onPressed: () => remove(r.quote, r.client),
+                          ),
                   ),
                 );
               },

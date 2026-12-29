@@ -10,13 +10,30 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'package:obwod/modules/protocols/data/protocols.dart';
 
+/// Wiersz tabeli z „Innych pomiarów”: badanie, stały znak i pola.
+typedef Pe6Row = ({String survey, String id, Map<String, String> fields});
+
+/// Czego jeszcze nie umiemy wczytać, po ludzku.
+const pe6TableNames = {
+  'TableR09': 'rezystancja przewodów',
+  'TableR12': 'urządzenia elektryczne',
+  'TableR17': 'rezystancja ścian i podłóg',
+  'TableR26': 'rezystywność gruntu',
+  'TableR28': 'urządzenia przeciwpożarowe',
+  'TableR37': 'badanie RCD z wykresem',
+};
+
 class Pe6Import {
   Pe6Import(
     this.circuits,
     this.skipped, {
     this.forms = const {},
     this.unrated = 0,
+    this.rows = const [],
   });
+
+  /// Wiersze „Innych pomiarów”.
+  final List<Pe6Row> rows;
 
   /// Oględziny w postaci pól protokołu.
   final Map<String, String> forms;
@@ -32,6 +49,9 @@ class Pe6Import {
 const _loop = 'TableR01';
 const _rcd = 'TableR05';
 const _continuity = 'TableR06';
+
+/// Uziemienia: instalacji i odgromowe.
+const _earth = ['TableR10', 'TableR30'];
 
 /// Początki pytań z załączników 7 w PE6 i nasze pozycje oględzin.
 const _visual = {
@@ -297,17 +317,86 @@ Pe6Import readPe6(String path) {
       c.pe = _number(r, 'Rs');
     }
 
+    final other = <Pe6Row>[];
+    void row(
+      String table,
+      Map<String, Object?> r,
+      String survey,
+      Map<String, String?> fields,
+    ) {
+      final names = place(r['TAB_TreID'] as int? ?? 0);
+      final id = sha256
+          .convert(
+            utf8.encode(
+              jsonEncode([table, names, r], toEncodable: (v) => '$v'),
+            ),
+          )
+          .toString()
+          .substring(0, 16);
+      other.add((
+        survey: survey,
+        id: 'pe6$id',
+        fields: {
+          'name': [
+            ...names,
+            _text(r, 'Name'),
+          ].where((s) => s.isNotEmpty).join(', '),
+          for (final e in fields.entries)
+            if (e.value case final v? when v.isNotEmpty) e.key: v,
+        },
+      ));
+    }
+
+    String? number(Map<String, Object?> r, String column) {
+      final v = _number(r, column);
+      return v == null ? null : formatNumber(v);
+    }
+
+    for (final table in _earth) {
+      for (final r in rows(table)) {
+        row(table, r, 'earth', {
+          'r': number(r, 'Rs'),
+          'kp': number(r, 'Kg'),
+          'ra': number(r, 'Ra'),
+        });
+      }
+    }
+    // silnik zwarty z połączonymi uzwojeniami i z rozdzielonymi
+    for (final r in rows('TableR13')) {
+      row('TableR13', r, 'motors', {
+        'rodzaj': 'zwarty',
+        'UVW-PE': _megaohms(r, 'Rsuvw'),
+        'ra': _megaohms(r, 'Rauvw'),
+      });
+    }
+    for (final r in rows('TableR14')) {
+      row('TableR14', r, 'motors', {
+        'rodzaj': 'rozdzielony',
+        'U-PE': _megaohms(r, 'Risou'),
+        'V-PE': _megaohms(r, 'Risov'),
+        'W-PE': _megaohms(r, 'Risow'),
+        'ra': _megaohms(r, 'Rauvw'),
+      });
+    }
+
     final skipped = <String, int>{};
     for (final t in data) {
       if (t == _loop || t == _rcd || t == _continuity) continue;
-      if (_insulation.contains(t)) continue;
+      if (_insulation.contains(t) || _earth.contains(t)) continue;
+      if (t == 'TableR13' || t == 'TableR14') continue;
       final columns = db.select('PRAGMA table_info($t)');
       if (!columns.any((c) => c['name'] == 'TAB_RowTyp')) continue;
       final n = rows(t).length;
       if (n > 0) skipped[t] = n;
     }
     final (forms, unrated) = _inspection(db, tables);
-    return Pe6Import(circuits, skipped, forms: forms, unrated: unrated);
+    return Pe6Import(
+      circuits,
+      skipped,
+      forms: forms,
+      unrated: unrated,
+      rows: other,
+    );
   } on SqliteException {
     throw const FormatException('Nie da się odczytać pliku PE6.');
   } on TypeError {

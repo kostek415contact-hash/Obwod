@@ -112,25 +112,29 @@ class _PriceListScreenState extends State<PriceListScreen> {
       appBar: AppBar(
         title: const Text('Cennik'),
         actions: [
-          IconButton(
-            onPressed: import,
-            tooltip: 'Importuj (wklej)',
-            icon: const Icon(Icons.content_paste),
-          ),
-          IconButton(
-            onPressed: changePercent,
-            tooltip: 'Zmień ceny o %',
-            icon: const Icon(Icons.percent),
-          ),
+          if (widget.app.access.edits('item'))
+            IconButton(
+              onPressed: import,
+              tooltip: 'Importuj (wklej)',
+              icon: const Icon(Icons.content_paste),
+            ),
+          if (widget.app.access.edits('item'))
+            IconButton(
+              onPressed: changePercent,
+              tooltip: 'Zmień ceny o %',
+              icon: const Icon(Icons.percent),
+            ),
         ],
       ),
-      bottomNavigationBar: ActionBar([
-        BarAction(
-          'Dodaj pozycję',
-          () => edit(PriceItem(kind: kind)),
-          accent: true,
-        ),
-      ]),
+      bottomNavigationBar: !widget.app.access.edits('item')
+          ? null
+          : ActionBar([
+              BarAction(
+                'Dodaj pozycję',
+                () => edit(PriceItem(kind: kind)),
+                accent: true,
+              ),
+            ]),
       body: Column(
         children: [
           Padding(
@@ -161,20 +165,28 @@ class _PriceListScreenState extends State<PriceListScreen> {
                     widget.app,
                     kind,
                     item: i,
-                    onEdit: () => edit(i),
-                    onDelete: () => remove(i),
+                    onEdit: widget.app.access.edits('item')
+                        ? () => edit(i)
+                        : null,
+                    onDelete: widget.app.access.deletes('item')
+                        ? () => remove(i)
+                        : null,
                   );
                 }
                 return Card(
                   child: ListTile(
                     title: Text(i.name),
                     subtitle: Text('${formatMoney(i.price)} netto / ${i.unit}'),
-                    onTap: () => edit(i),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Usuń',
-                      onPressed: () => remove(i),
-                    ),
+                    onTap: widget.app.access.edits('item')
+                        ? () => edit(i)
+                        : null,
+                    trailing: !widget.app.access.deletes('item')
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.delete_outline),
+                            tooltip: 'Usuń',
+                            onPressed: () => remove(i),
+                          ),
                   ),
                 );
               },

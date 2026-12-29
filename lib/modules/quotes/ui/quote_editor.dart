@@ -44,7 +44,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
   void initState() {
     super.initState();
     // nowa wycena pracownika jest szkicem i nie ma rabatu
-    if (isWorker && !widget.app.quotes.all().any((x) => x.id == q.id)) {
+    if (limited && !widget.app.quotes.all().any((x) => x.id == q.id)) {
       q.draft = true;
     }
     presence.start();
@@ -56,10 +56,11 @@ class _QuoteEditorState extends State<QuoteEditor> {
     super.dispose();
   }
 
-  bool get isWorker => widget.app.sync.isWorker;
+  /// Może tylko szkice: bez rabatu, podpisu i zatwierdzania.
+  bool get limited => !widget.app.access.can('quote.full');
 
   /// Zatwierdzonej wyceny pracownik już nie zmieni.
-  bool get locked => isWorker && !q.draft;
+  bool get locked => !widget.app.access.edits('quote') || (limited && !q.draft);
 
   void change(VoidCallback f) {
     if (locked) return;
@@ -218,7 +219,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
           child: ListTile(
             leading: const Icon(Icons.hourglass_top),
             title: const Text('Szkic do zatwierdzenia'),
-            trailing: isWorker
+            trailing: limited
                 ? null
                 : FilledButton(
                     onPressed: () => change(() => q.draft = false),
@@ -289,7 +290,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
                       fontSize: 16,
                     ),
                   ),
-                  if (!isWorker)
+                  if (!limited)
                     IconButton(
                       icon: const Icon(Icons.close, size: 18),
                       tooltip: 'Usuń pozycję',
@@ -338,7 +339,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
 
   /// Rozliczenie: prawa kolumna na komputerze.
   List<Widget> summary() => [
-    if (!isWorker) ...[
+    if (!limited) ...[
       DiscountBar(q, change: change),
       const SizedBox(height: 8),
     ],
@@ -356,7 +357,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
       ],
     ),
     // pracownik nie podpisuje z klientem szkicu ani zmian
-    if (!isWorker) ...[
+    if (!limited) ...[
       const SizedBox(height: 8),
       QuoteSignature(
         widget.app,
@@ -388,7 +389,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
       appBar: AppBar(
         title: const Text('Wycena'),
         actions: [
-          if (!locked)
+          if (!locked && widget.app.access.deletes('quote'))
             IconButton(
               icon: const Icon(Icons.delete_outline),
               tooltip: 'Usuń wycenę',
@@ -421,7 +422,7 @@ class _QuoteEditorState extends State<QuoteEditor> {
         // szkic pracownika nie trafia do klienta
         BarAction(
           'PDF',
-          q.lines.isEmpty || (isWorker && q.draft) ? null : pdf,
+          q.lines.isEmpty || (limited && q.draft) ? null : pdf,
           accent: locked,
         ),
       ]),

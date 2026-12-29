@@ -147,7 +147,7 @@ class _HomeState extends State<Home> {
             for (final m in modules)
               if (m.shown(widget.app)) m,
           ]
-        : phoneTabs();
+        : phoneTabs(widget.app);
     if (index >= tabs.length) index = 0;
     // ustawienia mają pola tekstowe: nowe dane wymagają ich odtworzenia
     final body = Appear(

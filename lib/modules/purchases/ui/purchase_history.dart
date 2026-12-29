@@ -33,7 +33,7 @@ class PurchaseHistory extends StatelessWidget {
                     trailing: Text('${formatQty(m.qty)} ${m.unit}'),
                   ),
                 // serwer nie przyjmuje usuwania od każdego pracownika
-                if (!app.sync.isWorker && app.sync.role != 'viewer')
+                if (app.access.deletes('stock'))
                   TextButton.icon(
                     icon: const Icon(Icons.delete_outline),
                     label: const Text('Usuń przyjęcie'),

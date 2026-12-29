@@ -137,7 +137,7 @@ class _ClientSectionState extends State<ClientSection> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      if (widget.app.sync.role != 'viewer')
+                      if (widget.app.access.edits('client'))
                         FilledButton(
                           onPressed: () => save(card),
                           child: const Text('Zapisz w karcie klienta'),

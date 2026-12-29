@@ -10,7 +10,7 @@ import 'package:obwod/modules/jobs/data/jobs.dart';
 /// Zlecenia widoczne na tym koncie.
 List<Job> visibleJobs(AppData app) => [
   for (final j in app.jobs.all())
-    if (!app.sync.isWorker || j.worker == app.sync.email) j,
+    if (app.access.can('job.all') || j.worker == app.sync.email) j,
 ];
 
 /// Wiersz zlecenia; [showDay] dla list obejmujących różne dni.
@@ -35,7 +35,7 @@ class JobTile extends StatelessWidget {
       job.time,
       client?.title ?? '',
       // sam początek adresu mieści się w wierszu
-      if (!app.sync.isWorker) job.worker.split('@').first,
+      if (app.access.can('job.all')) job.worker.split('@').first,
     ].where((s) => s.isNotEmpty).join(' · ');
     return Card(
       child: ListTile(
@@ -65,9 +65,10 @@ class JobTile extends StatelessWidget {
   }
 }
 
-/// Właściciel edytuje, pozostali tylko czytają.
+/// Kto może, edytuje; pozostali tylko czytają.
 Future<void> openJob(BuildContext context, AppData app, Job job) async {
-  if (canPlan(app)) {
+  if (canPlan(app) &&
+      (app.access.can('job.all') || job.worker == app.sync.email)) {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(builder: (_) => JobEditor(app, job)),

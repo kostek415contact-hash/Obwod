@@ -163,20 +163,22 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
               ),
               isThreeLine: true,
               onTap: () => open(r.protocol),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline),
-                tooltip: 'Usuń',
-                onPressed: () async {
-                  if (!await confirm(
-                    context,
-                    'Usunąć protokół (${r.client})?',
-                  )) {
-                    return;
-                  }
-                  widget.app.protocols.delete(r.protocol.id);
-                  if (mounted) setState(() {});
-                },
-              ),
+              trailing: !widget.app.access.deletes('protocol')
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      tooltip: 'Usuń',
+                      onPressed: () async {
+                        if (!await confirm(
+                          context,
+                          'Usunąć protokół (${r.client})?',
+                        )) {
+                          return;
+                        }
+                        widget.app.protocols.delete(r.protocol.id);
+                        if (mounted) setState(() {});
+                      },
+                    ),
             ),
           );
         },
@@ -212,7 +214,9 @@ class _ProtocolsScreenState extends State<ProtocolsScreen> {
             Padding(padding: const EdgeInsets.only(right: 12), child: data),
         ],
       ),
-      bottomNavigationBar: MediaQuery.sizeOf(context).width >= railFrom
+      bottomNavigationBar:
+          MediaQuery.sizeOf(context).width >= railFrom ||
+              !widget.app.access.edits('protocol')
           ? null
           : ActionBar([
               BarAction('Nowy protokół', () async {

@@ -94,6 +94,11 @@ Wyniki wpisujesz ręcznie, program ocenia je według kryteriów wydrukowanych na
 PDF (pętla zwarcia, izolacja, RCD). Ocenę zawsze sprawdź sam: program nie
 zastępuje osoby z uprawnieniami.
 
+## Pracownicy i uprawnienia
+**Więcej → Pracownicy** (tylko właściciel, po zalogowaniu do
+serwera). Załóż grupy albo dodaj gotowe, potem przypisz je pracownikom. Dla
+każdego działu wybierasz: brak, podgląd, edycja albo usuwanie.
+
 ## Synchronizacja
 
 Serwer może stać na tym komputerze albo na Proxmoksie ([docs/SERWER.md](docs/SERWER.md)).

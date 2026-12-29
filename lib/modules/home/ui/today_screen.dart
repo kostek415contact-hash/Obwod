@@ -227,19 +227,21 @@ class _TodayScreenState extends State<TodayScreen> {
   List<Widget> pending() {
     final missing = shortages(app).length;
     final due = dueCount(app);
-    final unpaid = seesMoney(app) ? unpaidQuotes(app) : <(Quote, int)>[];
-    final drafts = app.sync.isWorker
+    final unpaid = seesMoney(app) && app.access.sees('quote')
+        ? unpaidQuotes(app)
+        : <(Quote, int)>[];
+    final drafts = !app.access.can('quote.full') || !app.access.sees('quote')
         ? <Quote>[]
         : app.quotes.all().where((q) => q.draft).toList();
     final rows = [
-      if (missing > 0)
+      if (missing > 0 && app.access.sees('shopping'))
         todo(
           'Do dokupienia',
           'braki w magazynie',
           '$missing',
           () => open(ShoppingScreen(app)),
         ),
-      if (due > 0)
+      if (due > 0 && app.access.sees('protocol'))
         todo(
           'Przeglądy',
           'po terminie lub w ciągu 60 dni',
@@ -280,37 +282,41 @@ class _TodayScreenState extends State<TodayScreen> {
   Widget build(BuildContext context) {
     final phone = MediaQuery.sizeOf(context).width < 800;
     final now = DateTime.now();
-    final viewer = app.sync.role == 'viewer';
+    final can = app.access;
+    final buttons = [
+      if (can.edits('quote'))
+        action(
+          '+ Wycena',
+          Icons.request_quote_outlined,
+          () => open(QuoteEditor(app, Quote())),
+        ),
+      if (can.edits('protocol'))
+        action('+ Protokół', Icons.fact_check_outlined, () async {
+          final p = await startProtocol(context, app);
+          if (p != null && context.mounted) {
+            open(ProtocolEditor(app, p));
+          }
+        }),
+      if (can.edits('client'))
+        action('Zdjęcie z pracy', Icons.photo_camera_outlined, photo),
+      if (can.edits('stock') && can.edits('item'))
+        action(
+          'Paragon / faktura',
+          Icons.receipt_long_outlined,
+          () => open(PurchaseScreen(app)),
+        ),
+    ];
     final actions = [
-      if (!viewer) ...[
+      for (var i = 0; i < buttons.length; i += 2)
         Row(
           children: [
-            action(
-              '+ Wycena',
-              Icons.request_quote_outlined,
-              () => open(QuoteEditor(app, Quote())),
-            ),
-            const SizedBox(width: 8),
-            action('+ Protokół', Icons.fact_check_outlined, () async {
-              final p = await startProtocol(context, app);
-              if (p != null && context.mounted) {
-                open(ProtocolEditor(app, p));
-              }
-            }),
+            buttons[i],
+            if (i + 1 < buttons.length) ...[
+              const SizedBox(width: 8),
+              buttons[i + 1],
+            ],
           ],
         ),
-        Row(
-          children: [
-            action('Zdjęcie z pracy', Icons.photo_camera_outlined, photo),
-            const SizedBox(width: 8),
-            action(
-              'Paragon / faktura',
-              Icons.receipt_long_outlined,
-              () => open(PurchaseScreen(app)),
-            ),
-          ],
-        ),
-      ],
     ];
     return Scaffold(
       appBar: AppBar(
@@ -336,7 +342,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 padding: const EdgeInsets.all(12),
                 children: [
                   if (phone) ...account(),
-                  ...jobs(),
+                  if (app.access.sees('job')) ...jobs(),
                   ...actions,
                   ...pending(),
                 ],
@@ -349,7 +355,7 @@ class _TodayScreenState extends State<TodayScreen> {
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.all(16),
-                  children: jobs(),
+                  children: app.access.sees('job') ? jobs() : const [],
                 ),
               ),
               Expanded(

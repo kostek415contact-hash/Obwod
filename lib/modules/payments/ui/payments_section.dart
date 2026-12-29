@@ -8,7 +8,7 @@ import 'package:obwod/modules/quotes/data/quotes.dart';
 import 'package:obwod/modules/payments/data/payments.dart';
 
 /// Pieniądze widzi właściciel; bez serwera każdy, kto ma to urządzenie.
-bool seesMoney(AppData app) => !app.sync.loggedIn || app.sync.role == 'owner';
+bool seesMoney(AppData app) => app.access.sees('payment');
 
 /// „Wpłacono 500,00 zł, zostało 730,00 zł”.
 String balance(int gross, int paid) {
@@ -75,32 +75,35 @@ class _PaymentsSectionState extends State<PaymentsSection> {
             subtitle: Text(
               [formatDay(p.day), p.note].where((s) => s.isNotEmpty).join(' · '),
             ),
-            trailing: IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Usuń wpłatę',
-              onPressed: () async {
-                if (!await confirm(context, 'Usunąć tę wpłatę?')) return;
-                widget.app.payments.delete(p.id);
-                if (mounted) setState(() {});
-                widget.onChanged?.call();
-              },
-            ),
+            trailing: !widget.app.access.deletes('payment')
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: 'Usuń wpłatę',
+                    onPressed: () async {
+                      if (!await confirm(context, 'Usunąć tę wpłatę?')) return;
+                      widget.app.payments.delete(p.id);
+                      if (mounted) setState(() {});
+                      widget.onChanged?.call();
+                    },
+                  ),
           ),
-        Wrap(
-          spacing: 8,
-          children: [
-            OutlinedButton.icon(
-              onPressed: () => add('Zaliczka', 0),
-              icon: const Icon(Icons.payments_outlined),
-              label: const Text('Zaliczka'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => add('Płatność', left > 0 ? left : 0),
-              icon: const Icon(Icons.done_all),
-              label: const Text('Płatność'),
-            ),
-          ],
-        ),
+        if (widget.app.access.edits('payment'))
+          Wrap(
+            spacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => add('Zaliczka', 0),
+                icon: const Icon(Icons.payments_outlined),
+                label: const Text('Zaliczka'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => add('Płatność', left > 0 ? left : 0),
+                icon: const Icon(Icons.done_all),
+                label: const Text('Płatność'),
+              ),
+            ],
+          ),
       ],
     );
   }

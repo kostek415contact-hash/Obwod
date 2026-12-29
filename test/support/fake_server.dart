@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:obwod/modules/users/data/access.dart';
+
 /// Atrapa PocketBase z tymi samymi regułami co server/pb_migrations.
 /// Prawdziwy serwer jest testowany w GitHub Actions.
 class FakeServer {
@@ -17,8 +19,11 @@ class FakeServer {
         'role': r,
         'can_prices': false,
         'can_delete': false,
+        'perms': '',
+        'blocked': false,
       },
   };
+  final groups = <Map<String, dynamic>>[];
   var _clock = 0;
 
   /// Otwarte połączenia realtime i te, które poprosiły o zmiany rekordów.
@@ -87,7 +92,7 @@ class FakeServer {
         (u) =>
             u['email'] == body['identity'] && u['password'] == body['password'],
       );
-      if (u.isEmpty) {
+      if (u.isEmpty || u.first['blocked'] == true) {
         status = 400;
       } else {
         reply = session(u.first);
@@ -104,6 +109,28 @@ class FakeServer {
       status = 400;
     } else if (me == null) {
       status = 401;
+    } else if (me['blocked'] == true) {
+      status = 403;
+    } else if (path.contains('/groups/')) {
+      final id = path.split('/').last;
+      final found = groups.where((g) => g['id'] == id);
+      if (role != 'owner') {
+        status = 403;
+      } else if (req.method == 'GET') {
+        reply = {'items': groups};
+      } else if (req.method == 'POST') {
+        final g = {...body, 'id': 'g${++_clock}'};
+        groups.add(g);
+        reply = g;
+      } else if (found.isEmpty) {
+        status = 404;
+      } else if (req.method == 'DELETE') {
+        groups.remove(found.first);
+        reply = {};
+      } else {
+        found.first.addAll(body);
+        reply = found.first;
+      }
     } else if (path == '/api/realtime') {
       subscribed.add(body['clientId'] as String);
       reply = <String, dynamic>{};
@@ -206,9 +233,7 @@ class FakeServer {
       final exists = records.any(
         (r) => r['kind'] == body['kind'] && r['rid'] == body['rid'],
       );
-      if (exists ||
-          !_allowed(me, body['kind'], body['deleted']) && role != 'owner' ||
-          !_draftOnly(me, body['kind'], body['data'])) {
+      if (exists || !_canCreate(me, body)) {
         status = 400;
       } else {
         final r = {
@@ -224,13 +249,7 @@ class FakeServer {
       final r = records.where((r) => r['id'] == path.split('/').last);
       if (r.isEmpty ||
           (body['rev'] as int) <= (r.first['rev'] as int) ||
-          !(_allowed(me, r.first['kind'], body['deleted']) ||
-              _ownJob(me, r.first, body)) ||
-          !_draftOnly(me, r.first['kind'], body['data']) ||
-          !_draftOnly(me, r.first['kind'], r.first['data']) ||
-          (me['can_delete'] != true &&
-              role == 'worker' &&
-              r.first['deleted'] == true)) {
+          !_canUpdate(me, r.first, body)) {
         status = 404;
       } else {
         r.first.addAll({...body, 'updated': _stamp()});
@@ -245,44 +264,118 @@ class FakeServer {
     await req.response.close();
   }
 
-  bool _sees(Map<String, dynamic> u, Map<String, dynamic> r) =>
-      (r['kind'] != 'payment' || u['role'] == 'owner') &&
-      (r['kind'] != 'job' ||
-          u['role'] != 'worker' ||
-          (r['data'] as Map)['worker'] == u['email']);
+  /// Puste dla właściciela, podglądu i pracownika bez zapisanych uprawnień.
+  static Set<String>? _perms(Map<String, dynamic> u) =>
+      u['role'] == 'worker' && (u['perms'] as String? ?? '').isNotEmpty
+      ? decodePerms(u['perms'] as String)
+      : null;
 
-  bool _draftOnly(Map<String, dynamic> u, Object? kind, Object? data) =>
-      u['role'] != 'worker' ||
-      kind != 'quote' ||
-      (data is Map &&
-          data['draft'] == 1 &&
-          data['discount_percent'] == 0 &&
-          data['discount_amount'] == 0);
+  static const _area = {
+    'client': 'client',
+    'visit': 'client',
+    'quote': 'quote',
+    'item': 'item',
+    'job': 'job',
+    'protocol': 'protocol',
+    'preset': 'protocol',
+    'board': 'board',
+    'stock': 'stock',
+    'shopping': 'shopping',
+    'payment': 'payment',
+  };
 
-  bool _ownJob(
+  bool _sees(Map<String, dynamic> u, Map<String, dynamic> r) {
+    final kind = r['kind'], p = _perms(u);
+    final mine = kind != 'job' || (r['data'] as Map)['worker'] == u['email'];
+    if (u['role'] == 'owner') return true;
+    if (u['role'] == 'viewer') return kind != 'payment';
+    if (p == null) return kind != 'payment' && mine;
+    if (kind == 'company') return true;
+    if (kind == 'photo') {
+      return ['client', 'job', 'protocol'].any((a) => p.contains('$a.view'));
+    }
+    return p.contains('${_area[kind]}.view') && (mine || p.contains('job.all'));
+  }
+
+  bool _draft(Object? data) =>
+      data is Map &&
+      data['draft'] == 1 &&
+      data['discount_percent'] == 0 &&
+      data['discount_amount'] == 0;
+
+  bool _photo(Set<String> p) =>
+      p.contains('client.edit') ||
+      p.contains('protocol.edit') ||
+      p.contains('job.view');
+
+  bool _canCreate(Map<String, dynamic> u, Map<String, dynamic> body) {
+    final kind = body['kind'], p = _perms(u);
+    if (u['role'] == 'owner') return true;
+    if (u['role'] != 'worker' || body['deleted'] != false) return false;
+    if (p == null) {
+      return const {
+                'client',
+                'quote',
+                'photo',
+                'protocol',
+                'shopping',
+                'visit',
+                'board',
+                'stock',
+                'preset',
+              }.contains(kind) &&
+              (kind != 'quote' || _draft(body['data'])) ||
+          kind == 'item' && u['can_prices'] == true;
+    }
+    if (kind == 'photo') return _photo(p);
+    if (!p.contains('${_area[kind]}.edit')) return false;
+    if (kind == 'quote')
+      return p.contains('quote.full') || _draft(body['data']);
+    if (kind == 'job') {
+      return p.contains('job.all') ||
+          (body['data'] as Map)['worker'] == u['email'];
+    }
+    return true;
+  }
+
+  bool _canUpdate(
     Map<String, dynamic> u,
     Map<String, dynamic> r,
     Map<String, dynamic> body,
-  ) =>
-      u['role'] == 'worker' &&
-      r['kind'] == 'job' &&
-      (r['data'] as Map)['worker'] == u['email'] &&
-      (body['data'] as Map)['worker'] == u['email'] &&
-      body['deleted'] == false;
-
-  bool _allowed(Map<String, dynamic> u, Object? kind, Object? deleted) =>
-      u['role'] == 'owner' ||
-      (u['role'] == 'worker' &&
-          (kind == 'client' ||
-              kind == 'quote' ||
-              kind == 'photo' ||
-              kind == 'protocol' ||
-              kind == 'shopping' ||
-              kind == 'visit' ||
-              kind == 'board' ||
-              kind == 'stock' ||
-              (kind == 'item' && u['can_prices'] == true)) &&
-          (deleted == false || u['can_delete'] == true));
+  ) {
+    final kind = r['kind'], p = _perms(u);
+    if (u['role'] == 'owner') return true;
+    if (u['role'] != 'worker') return false;
+    final live = r['deleted'] == false && body['deleted'] == false;
+    final mine =
+        kind == 'job' &&
+        (r['data'] as Map)['worker'] == u['email'] &&
+        (body['data'] as Map)['worker'] == u['email'];
+    if (p == null) {
+      if (kind == 'shopping' || mine && live) return true;
+      if (kind == 'job' || kind == 'payment' || kind == 'company') return false;
+      if (kind == 'item' && u['can_prices'] != true) return false;
+      if (kind == 'quote' && !(_draft(r['data']) && _draft(body['data']))) {
+        return false;
+      }
+      return u['can_delete'] == true || live;
+    }
+    if (kind == 'shopping') return p.contains('shopping.edit');
+    if (kind == 'photo') {
+      return _photo(p) && (live || p.contains('client.delete'));
+    }
+    final area = _area[kind];
+    final keep = live || p.contains('$area.delete');
+    if (kind == 'job') {
+      return p.contains('job.view') && mine && live ||
+          p.contains('job.edit') && keep && (p.contains('job.all') || mine);
+    }
+    return p.contains('$area.edit') &&
+        keep &&
+        (kind != 'quote' ||
+            p.contains('quote.full') ||
+            _draft(r['data']) && _draft(body['data']));
+  }
 
   String _stamp() => '2026-01-01 00:00:${'${++_clock}'.padLeft(6, '0')}Z';
 

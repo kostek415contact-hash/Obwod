@@ -75,6 +75,7 @@ class _BoardScreenState extends State<BoardScreen> {
   }
 
   void change(VoidCallback f) {
+    if (!widget.app.access.edits('board')) return;
     setState(f);
     widget.app.boards.save(board);
   }
@@ -230,11 +231,12 @@ class _BoardScreenState extends State<BoardScreen> {
             tooltip: 'Zmień nazwę',
             onPressed: rename,
           ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline),
-            tooltip: 'Usuń rozdzielnicę',
-            onPressed: remove,
-          ),
+          if (widget.app.access.deletes('board'))
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Usuń rozdzielnicę',
+              onPressed: remove,
+            ),
         ],
       ),
       body: EditArea(

@@ -40,6 +40,8 @@ import 'package:obwod/modules/protocols/ui/protocols_screen.dart';
 
 import 'support/nav.dart';
 
+import 'support/fake_server.dart';
+
 void main() {
   for (final size in const [Size(360, 740), Size(1280, 800)]) {
     testWidgets('nowa wycena z cennika, ekran ${size.width.toInt()}', (
@@ -951,18 +953,48 @@ void main() {
     t.view.physicalSize = const Size(360, 640);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
+    // ten test łączy się z atrapą serwera, więc potrzebuje prawdziwej sieci
+    final mocked = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = mocked);
+    final fake = FakeServer();
     final app = AppData(openDatabase(null), '.');
-    // właściciel zalogowany do serwera z zarządzaniem kontami
-    app.settings.set('sync.token', 'x');
-    app.settings.set('sync.role', 'owner');
-    app.settings.set('sync.users', '1');
+    await t.runAsync(() async {
+      await fake.start();
+      await app.sync.login(fake.url, 'owner@test.pl', 'test-haslo-123');
+    });
+    addTearDown(() => fake.http.close(force: true));
+    // bez pumpAndSettle: kręciołek czekania przewinąłby zegar testu
+    // aż do limitu czasu zapytania
+    Future<void> wait() async {
+      for (var i = 0; i < 8; i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    }
+
     await t.pumpWidget(MaterialApp(home: UsersScreen(app)));
-    await t.pump(const Duration(seconds: 1));
+    await wait();
+    await t.tap(find.text('Grupy uprawnień'));
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('Dodaj gotowe'));
+    await wait();
+    await wait();
+    // trzecia grupa może być pod krawędzią ekranu, więc pytamy serwer
+    expect(fake.groups.map((g) => g['name']), contains('Monter'));
+    await t.tap(find.text('Pracownicy'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Dodaj pracownika'));
-    await t.pump();
-    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
     expect(find.text('Nowe konto'), findsOneWidget);
-    expect(find.text('Może zmieniać cennik'), findsOneWidget);
+    await t.scrollUntilVisible(
+      find.text('Uprawnienia tej osoby'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Sprawdzający'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

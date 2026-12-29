@@ -24,6 +24,7 @@ class AppModule {
     this.phoneTab = false,
     this.visible,
     this.badge,
+    this.area,
   });
   final String label;
   final IconData icon;
@@ -36,7 +37,11 @@ class AppModule {
   /// Liczba spraw na znaczku.
   final int Function(AppData)? badge;
 
-  bool shown(AppData app) => visible?.call(app) ?? true;
+  /// Dział uprawnień; bez podglądu modułu nie ma w menu.
+  final String? area;
+
+  bool shown(AppData app) =>
+      (visible?.call(app) ?? true) && (area == null || app.access.sees(area!));
   int count(AppData app) => badge?.call(app) ?? 0;
 }
 
@@ -46,29 +51,43 @@ int _missing(AppData app) => shortages(app).length;
 /// biorą wszystko stąd.
 const modules = <AppModule>[
   AppModule('Dziś', Icons.today_outlined, TodayScreen.new, phoneTab: true),
-  AppModule('Zlecenia', Icons.event_outlined, JobsScreen.new),
+  AppModule('Zlecenia', Icons.event_outlined, JobsScreen.new, area: 'job'),
   AppModule(
     'Wyceny',
     Icons.request_quote_outlined,
     QuotesScreen.new,
+    area: 'quote',
     phoneTab: true,
   ),
-  AppModule('Klienci', Icons.people_outline, ClientsScreen.new, phoneTab: true),
+  AppModule(
+    'Klienci',
+    Icons.people_outline,
+    ClientsScreen.new,
+    area: 'client',
+    phoneTab: true,
+  ),
   AppModule(
     'Protokoły',
     Icons.fact_check_outlined,
     ProtocolsScreen.new,
+    area: 'protocol',
     badge: dueCount,
   ),
-  AppModule('Cennik', Icons.list_alt, PriceListScreen.new),
+  AppModule('Cennik', Icons.list_alt, PriceListScreen.new, area: 'item'),
   AppModule(
     'Zakupy',
     Icons.shopping_cart_outlined,
     ShoppingScreen.new,
+    area: 'shopping',
     phoneTab: true,
     badge: _missing,
   ),
-  AppModule('Magazyn', Icons.warehouse_outlined, StockScreen.new),
+  AppModule(
+    'Magazyn',
+    Icons.warehouse_outlined,
+    StockScreen.new,
+    area: 'stock',
+  ),
   AppModule(
     'Pracownicy',
     Icons.badge_outlined,
@@ -79,8 +98,8 @@ const modules = <AppModule>[
 ];
 
 /// Zakładki dolnego paska na telefonie. „Więcej” zbiera resztę i ich znaczki.
-List<AppModule> phoneTabs() => [
-  ...modules.where((m) => m.phoneTab),
+List<AppModule> phoneTabs(AppData app) => [
+  ...modules.where((m) => m.phoneTab && m.shown(app)),
   const AppModule('Więcej', Icons.menu, MoreScreen.new, badge: _moreBadge),
 ];
 

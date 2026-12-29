@@ -63,7 +63,7 @@ class Reservations extends StatelessWidget {
                     : app.clients.byId(m.clientId)?.name ?? 'Bez klienta',
               ),
               subtitle: Text('${formatQty(reserved)} ${m.unit}'),
-              trailing: app.sync.role == 'viewer'
+              trailing: !app.access.edits('stock')
                   ? null
                   : TextButton(
                       onPressed: () => cancel(context, m, reserved),

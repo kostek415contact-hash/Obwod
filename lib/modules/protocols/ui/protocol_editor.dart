@@ -142,7 +142,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
   }
 
   void undo() {
-    if (undoSteps.isEmpty || widget.app.sync.role == 'viewer') return;
+    if (undoSteps.isEmpty || !widget.app.access.edits('protocol')) return;
     final was = jsonDecode(undoSteps.removeLast()) as Map<String, dynamic>;
     setState(() {
       p.circuits
@@ -285,7 +285,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         bottom: rail ? null : StepBar(p, tabs),
         actions: [
           helpMenu(),
-          if (!rail && widget.app.sync.role != 'viewer')
+          if (!rail && widget.app.access.edits('protocol'))
             IconButton(
               onPressed: costing,
               icon: const Icon(Icons.request_quote_outlined),
@@ -352,7 +352,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
                 ),
                 onInstructions: () =>
                     InstructionsScreen.show(context, widget.app),
-                onCosting: widget.app.sync.role == 'viewer' ? null : costing,
+                onCosting: widget.app.access.edits('quote') ? costing : null,
                 onPdf: pdf,
               ),
               Expanded(child: page),
