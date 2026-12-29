@@ -134,7 +134,16 @@ class _QuickEntryState extends State<QuickEntry> {
       at = to;
       load();
     });
-    focus.requestFocus();
+    write();
+  }
+
+  /// Kursor do pola wyniku. Kolejny punkt ma nowe pole, więc dopiero po jego
+  /// narysowaniu: wcześniejsza prośba przepadała i pisanie się urywało.
+  void write() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && at < points.length) focus.requestFocus();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void enter() {
@@ -170,7 +179,7 @@ class _QuickEntryState extends State<QuickEntry> {
             TextButton(
               onPressed: () {
                 setState(value.clear);
-                focus.requestFocus();
+                write();
               },
               child: const Text('Popraw'),
             ),
@@ -278,7 +287,7 @@ class _QuickEntryState extends State<QuickEntry> {
           if (test == Test.insulation)
             QuickPicks(const ['>999', '>500', '>200', '>'], (v) {
               setState(() => value.text = v);
-              focus.requestFocus();
+              write();
             }, label: 'Odczyt'),
           if (test == Test.rcd) ...[
             const SizedBox(height: 10),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/ui/ask_fields.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/ui/data_step.dart';
 
@@ -13,6 +14,7 @@ class SeriesScreen extends StatefulWidget {
     required this.picks,
     required this.validate,
     required this.build,
+    this.dependent = const {},
     this.others = const [],
     super.key,
   });
@@ -20,6 +22,7 @@ class SeriesScreen extends StatefulWidget {
 
   /// Pola wybierane (bez wpisywania) i podpowiedzi pod polami.
   final Map<int, List<String>> choices, picks;
+  final Map<int, DependentPicks> dependent;
   final String? Function(List<String>) validate;
   final List<Circuit> Function(List<String>) build;
 
@@ -45,9 +48,25 @@ class _SeriesScreenState extends State<SeriesScreen> {
   }
 
   void put(int i, String v) => setState(() {
+    final changed = values[i] != v;
+    set(i, v);
+    if (!changed) return;
+    // model innego producenta nie pasuje
+    for (final MapEntry(key: to, value: (from, _))
+        in widget.dependent.entries) {
+      if (from == i) set(to, '');
+    }
+  });
+
+  void set(int i, String v) {
     values[i] = v;
     if (controllers[i].text != v) controllers[i].text = v;
-  });
+  }
+
+  List<String>? hints(int i) => switch (widget.dependent[i]) {
+    (final from, final options) => options(values[from]),
+    null => widget.picks[i],
+  };
 
   Widget chips(int i, List<String> options) => Wrap(
     spacing: 6,
@@ -81,7 +100,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
             ),
             onChanged: (v) => put(i, v),
           ),
-          if (widget.picks[i] case final options? when options.isNotEmpty) ...[
+          if (hints(i) case final options? when options.isNotEmpty) ...[
             const SizedBox(height: 4),
             chips(i, options),
           ],

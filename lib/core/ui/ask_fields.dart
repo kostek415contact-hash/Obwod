@@ -5,6 +5,10 @@ import 'package:obwod/core/util/input.dart';
 import 'package:obwod/core/ui/sheets.dart';
 import 'package:obwod/core/ui/quick_picks.dart';
 
+/// Podpowiedzi zależne od innego pola, np. modele wybranego producenta:
+/// numer tamtego pola i lista dla jego wartości. Zmiana tamtego pola czyści to.
+typedef DependentPicks = (int, List<String> Function(String));
+
 /// Okno z polami tekstowymi; zwraca wartości albo null po anulowaniu.
 /// [validate] zwraca komunikat błędu lub null.
 Future<List<String>?> askFields(
@@ -15,9 +19,11 @@ Future<List<String>?> askFields(
   int lines = 1,
   Map<int, List<String>> choices = const {},
   Map<int, List<String>> picks = const {},
+  Map<int, DependentPicks> dependent = const {},
 }) => showSheet<List<String>>(
   context,
-  (_) => _FieldsDialog(title, fields, validate, lines, choices, picks),
+  (_) =>
+      _FieldsDialog(title, fields, validate, lines, choices, picks, dependent),
   width: 620,
 );
 
@@ -29,6 +35,7 @@ class _FieldsDialog extends StatefulWidget {
     this.lines,
     this.choices,
     this.picks,
+    this.dependent,
   );
   final String title;
   final Map<String, String> fields;
@@ -40,6 +47,7 @@ class _FieldsDialog extends StatefulWidget {
 
   /// Gotowe wartości pod polami o tych numerach.
   final Map<int, List<String>> picks;
+  final Map<int, DependentPicks> dependent;
   @override
   State<_FieldsDialog> createState() => _FieldsDialogState();
 }
@@ -49,6 +57,19 @@ class _FieldsDialogState extends State<_FieldsDialog> {
     for (final v in widget.fields.values) TextEditingController(text: v),
   ];
   String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final MapEntry(key: i, value: (from, _)) in widget.dependent.entries) {
+      var was = controllers[from].text;
+      controllers[from].addListener(() {
+        if (controllers[from].text == was) return;
+        was = controllers[from].text;
+        controllers[i].clear();
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -123,6 +144,23 @@ class _FieldsDialogState extends State<_FieldsDialog> {
     decoration: decoration(i),
   );
 
+  Widget picked(int i, List<String> options) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [field(i), QuickPicks(options, (v) => controllers[i].text = v)],
+  );
+
+  /// Pole z gotowymi wartościami pod spodem albo samo.
+  Widget typedField(int i) {
+    if (widget.dependent[i] case (final from, final options)) {
+      return ListenableBuilder(
+        listenable: controllers[from],
+        builder: (_, _) => picked(i, options(controllers[from].text)),
+      );
+    }
+    final options = widget.picks[i];
+    return options == null || options.isEmpty ? field(i) : picked(i, options);
+  }
+
   Widget choice(int i) {
     final value = controllers[i].text;
     return DropdownButtonFormField<String>(
@@ -155,20 +193,7 @@ class _FieldsDialogState extends State<_FieldsDialog> {
         for (var i = 0; i < controllers.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: widget.choices.containsKey(i)
-                ? choice(i)
-                : widget.picks[i]?.isNotEmpty != true
-                ? field(i)
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      field(i),
-                      QuickPicks(
-                        widget.picks[i]!,
-                        (v) => controllers[i].text = v,
-                      ),
-                    ],
-                  ),
+            child: widget.choices.containsKey(i) ? choice(i) : typedField(i),
           ),
         if (error != null)
           Text(

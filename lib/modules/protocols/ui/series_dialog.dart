@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/ui/ask_fields.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/boards/data/device.dart' show makers;
 import 'package:obwod/modules/protocols/data/products.dart';
@@ -73,15 +74,31 @@ Future<List<Circuit>?> askSeries(
       'Budynek gospodarczy',
     }.where((s) => s.isNotEmpty).toList(),
     12: makers,
-    13: {
-      ...?breakerModels[last?.maker],
-      for (final c in p.circuits) c.breaker,
-    }.where((s) => s.isNotEmpty).toList(),
     14: makers,
-    15: {
-      ...?rcdModels[last?.rcdMaker],
-      for (final c in p.circuits) c.rcdModel,
-    }.where((s) => s.isNotEmpty).toList(),
+  };
+  // modele: popularne serie producenta i te, które już są w protokole
+  List<String> models(
+    Map<String, List<String>> known,
+    String maker,
+    Iterable<(String, String)> used,
+  ) => {
+    ...?known[maker],
+    for (final (m, model) in used)
+      if (maker.isEmpty || m == maker) model,
+  }.where((s) => s.isNotEmpty).toList();
+  final dependent = <int, DependentPicks>{
+    13: (
+      12,
+      (maker) => models(breakerModels, maker, [
+        for (final c in p.circuits) (c.maker, c.breaker),
+      ]),
+    ),
+    15: (
+      14,
+      (maker) => models(rcdModels, maker, [
+        for (final c in p.circuits) (c.rcdMaker, c.rcdModel),
+      ]),
+    ),
   };
   String? validate(List<String> v) {
     final n = int.tryParse(v[0]);
@@ -155,6 +172,7 @@ Future<List<Circuit>?> askSeries(
           initial: fields.values.toList(),
           choices: choices,
           picks: picks,
+          dependent: dependent,
           validate: validate,
           build: build,
         ),
@@ -167,6 +185,7 @@ Future<List<Circuit>?> askSeries(
     fields,
     choices: choices,
     picks: picks,
+    dependent: dependent,
     validate: validate,
   );
   return v == null ? null : build(v);

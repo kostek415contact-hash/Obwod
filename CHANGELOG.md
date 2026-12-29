@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.59.0
+
+- Seria punktów: podpowiedzi modeli zmieniają się razem z wybranym
+  producentem, a model innego producenta się czyści.
+- Szybkie wpisywanie: po „Dalej” i „Pomiń” kursor zostaje w polu wyniku, więc
+  można od razu pisać kolejny odczyt.
+
 ## 0.58.0
 
 Płynność (w wyglądzie i obsłudze nic się nie zmienia):

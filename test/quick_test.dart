@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -39,4 +40,42 @@ void main() {
     expect(find.text('Wróć do protokołu'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('po „Dalej” kursor zostaje w polu i można pisać dalej', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1600, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final p = Protocol(
+      circuits: [
+        for (var i = 1; i <= 3; i++) Circuit(name: 'Gniazdo $i', amps: 16),
+      ],
+    );
+    final saved = <String, double?>{};
+    await t.pumpWidget(
+      MaterialApp(
+        home: QuickEntry(
+          AppData(openDatabase(null), '.'),
+          p,
+          Test.loop,
+          QuickEntry.waiting(p, Test.loop),
+          save: (c) => saved[c.name] = c.zs,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    for (final value in ['0,43', '0,51', '0,62']) {
+      // bez dotykania pola: tak pisze klawiatura komputera
+      expect(
+        t.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+        isTrue,
+      );
+      t.testTextInput.enterText(value);
+      await t.pump();
+      await t.tap(find.text('Dalej'), kind: PointerDeviceKind.mouse);
+      await t.pumpAndSettle();
+    }
+    expect(saved, {'Gniazdo 1': .43, 'Gniazdo 2': .51, 'Gniazdo 3': .62});
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }
