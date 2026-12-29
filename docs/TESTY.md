@@ -1,0 +1,245 @@
+# Testy Obwodu 1.0.0
+
+Rób po kolei: kolejne testy korzystają z danych z poprzednich. Każdy test ma
+numer, czynność, **oczekiwany wynik** i powód, po co to sprawdzamy. Przy błędzie
+zapisz numer, urządzenie (telefon, Linux, Windows) i zrób zrzut ekranu.
+
+Gotowe: **OK** / **błąd** / **pominięty** (np. brak sprzętu).
+
+## A. Przygotowanie (zanim cokolwiek zmienisz)
+
+**1. Kopia z obecnej wersji.** Ustawienia → Kopia zapasowa → zrób kopię, na
+telefonie wyślij ją poza telefon.
+*Wynik:* plik kopii leży poza programem.
+*Po co:* jedyny powrót, gdyby aktualizacja coś zepsuła.
+
+**2. Zapisz stan.** Policz klientów, wyceny, protokoły i pozycje cennika.
+Otwórz jeden protokół i zapamiętaj kilka wyników.
+*Po co:* po aktualizacji porównasz, czy nic nie zginęło.
+
+**3. Klucz podpisu.** Skopiuj `~/obwod-klucz` i hasło poza komputer.
+*Po co:* bez nich nie wydasz kolejnej aktualizacji na Androida.
+
+## B. Wydanie i aktualizacja
+
+**4. Budowanie na GitHubie.** Po wypchnięciu otwórz zakładkę **Actions**.
+*Wynik:* wszystkie zadania zielone (Android, Linux, Windows, testy serwera).
+*Po co:* testów serwera i budowania Windows nie da się zrobić poza CI.
+
+**5. Releases.** *Wynik:* wydanie 1.0.0 z plikiem `.apk` (bez `TESTOWY`),
+`.tar.gz`, `.exe` i `SHA256SUMS`.
+
+**6. Aktualizacja na telefonie** ze starej wersji (nie instaluj od nowa).
+*Wynik:* program sam proponuje 1.0.0, instaluje się na starym, dane z testu 2 są.
+*Po co:* to droga, którą dostaniesz każdą następną poprawkę.
+
+**7. Aktualizacja na Linuksie** przyciskiem w Ustawieniach.
+*Wynik:* jak w teście 6, po restarcie w Ustawieniach widać 1.0.0.
+
+**8. Windows** (jeśli masz): instalacja i start. *Wynik:* program się otwiera.
+
+**9. Serwer.** W kontenerze `obwod-update teraz`, potem `obwod-kopia stan`.
+*Wynik:* bez błędów, widać datę ostatniej kopii.
+
+## C. Baza testowa
+
+Testy od D do K rób na **bazie testowej**, żeby nie śmiecić w prawdziwych
+danych. Instrukcja: [SERWER.md](SERWER.md), „Dane testowe”.
+
+**10. Włącz bazę testową** (Konto → Zarządzaj bazami), adres z portem 8091.
+*Wynik:* na górze pasek „Pracujesz na bazie testowej”.
+*Po co:* masz zawsze widzieć, że to nie prawdziwe dane.
+
+## D. Firma, wygląd, cennik
+
+**11. Dane firmy.** Ustawienia → Firma: nazwa, NIP (spróbuj wpisać litery).
+*Wynik:* liter nie da się wpisać, dane się zapisują.
+
+**12. Logo i uprawnienia.** Protokoły → Dane do protokołów: logo, pomiarowiec,
+sprawdzający, miernik z datą wzorcowania.
+*Po co:* to trafia na każdy PDF.
+
+**13. Motywy.** Ustawienia → Wygląd: jasny, ciemny, większy tekst.
+*Wynik:* wszystko czytelne, nic się nie ucina.
+
+**14. Licencje.** Ustawienia → Program → Licencje. *Wynik:* lista bibliotek
+i czcionka DejaVu.
+
+**15. Nowa pozycja** w cenniku: usługa i materiał, przycisk „Zapisz i dodaj
+następną”. *Wynik:* obie na liście, w oddzielnych grupach.
+
+**16. Wklej z arkusza:** `Punkt testowy;szt.;100,00`.
+*Wynik:* pozycja z ceną 100,00 zł.
+
+**17. Zmień ceny o %** (np. 10). *Wynik:* 100,00 staje się 110,00.
+
+**18. Usuń pozycję** w jej oknie. *Wynik:* pyta o potwierdzenie, znika.
+*Po co:* to poprawka z 0.79.0.
+
+## E. Klienci, wyceny, pieniądze
+
+**19. Nowy klient** z telefonem, e-mailem i adresem. Spróbuj błędnego telefonu.
+*Wynik:* klawiatura pasuje do pola, błędny numer jest zgłaszany.
+
+**20. Karta klienta.** Zadzwoń i otwórz nawigację przyciskami.
+Na telefonie przełącz Historia / Instalacja / Materiały.
+
+**21. Wycena:** 2 usługi i 2 materiały, rabat 10%, VAT 23%.
+*Wynik:* rabat zmniejsza **tylko robociznę**; policz na kalkulatorze.
+*Po co:* błąd w kwotach jest najdroższy.
+
+**22. Dodaj koszt** z rabatem i bez rabatu.
+*Wynik:* osobna pozycja, suma zgadza się z kalkulatorem.
+
+**23. PDF i podpis klienta.** *Wynik:* polskie znaki, logo, kwoty jak na ekranie.
+Po podpisie zmień cenę: ma się pokazać
+„Wycena zmieniła się po podpisie, podpisz ponownie.”
+
+**24. Zmień cenę w cenniku**, otwórz zapisaną wycenę.
+*Wynik:* wycena ma starą cenę.
+
+**25. Zaliczka i płatność.** *Wynik:* „Do zapłaty” maleje o wpłatę.
+
+**26. Dane do faktury** i pro forma (PDF). „Kopiuj wszystko”, wklej w notatniku.
+*Wynik:* dane nabywcy i kwoty kompletne.
+
+## F. Zlecenia i zdjęcia
+
+**27. Nowe zlecenie** z godziną `15:18`. *Wynik:* widać w kalendarzu i na Dziś.
+
+**28. Zdjęcia i opis** w zleceniu i u klienta (aparat i galeria).
+*Wynik:* zdjęcia w karcie klienta, z pomieszczeniem.
+
+## G. Zakupy, magazyn, paragony
+
+**29. Zakupy:** dodaj ręcznie i z cennika, usuń jedną pozycję i „Cofnij”.
+*Wynik:* pozycja wraca.
+
+**30. Magazyn:** przyjmij, wydaj, zarezerwuj, cofnij rezerwację.
+*Wynik:* stan i ilość zarezerwowana zgadzają się po każdym kroku.
+
+**31. Minimum.** Ustaw minimum wyższe niż stan.
+*Wynik:* materiał w „Do kupienia”.
+
+**32. Kod kreskowy:** przypisz do materiału, zeskanuj. Dodaj `kod*100`.
+*Wynik:* rozpoznaje materiał, karton liczy jako 100.
+
+**33. Paragon:** skan na żywo i ze zdjęcia. Popraw źle odczytane nazwy.
+*Wynik:* po „Przyjmij na magazyn” stan rośnie. Odczyt bywa niedokładny,
+ważne, czy da się go wygodnie poprawić.
+
+**34. Ten sam paragon drugi raz.** *Wynik:* ostrzeżenie, nic się nie dubluje.
+
+## H. Rozdzielnice
+
+**35. Nowa rozdzielnica:** rząd, RCD i kilka wyłączników, „Zapisz i następny”.
+
+**36. Skanuj aparaty kamerą.** *Wynik:* podpowiedzi z napisów; typ RCD
+wybierasz sam. Zapisz, ile aparatów odczytał dobrze.
+
+**37. Naklejka na drzwiczki.** Wydrukuj albo otwórz PDF, zeskanuj kod telefonem.
+*Wynik:* czytelny opis obwodów.
+
+**38. Nowy protokół z tymi obwodami.** *Wynik:* punkty jak w rozdzielnicy.
+
+## I. Protokół pomiarów
+
+**39. Nowy protokół**, kroki: Dane, Oględziny, Pomiary, Inne pomiary, Zdjęcia,
+Podsumowanie. *Wynik:* da się przejść w obie strony bez utraty wpisów.
+
+**40. Seria** 4 punktów i 2 RCD. *Wynik:* dokładnie tyle punktów, ile wybrałeś.
+
+**41. Szybkie wpisywanie:** pętla, RCD, izolacja.
+*Wynik:* po „Dalej” od razu można pisać następny wynik.
+
+**42. Ocena.** Wpisz wynik dobry, zły i nietypowy. Dla B16 (Ia = 80 A, 230 V)
+granica Zs to **2,875 Ω**, a z poprawką 2/3 około **1,917 Ω**.
+*Wynik:* ocena zgodna z granicą, przy nietypowym ostrzeżenie „Popraw / Zostaw”.
+*Po co:* to najważniejsze miejsce. Sprawdź też kilka innych zabezpieczeń,
+które znasz na pamięć.
+
+**43. Uziom** ze współczynnikiem Kp (stan gruntu, rodzaj uziomu).
+*Wynik:* wynik po korekcie zgadza się z Twoim obliczeniem.
+
+**44. Z opisu / Z poprzedniego protokołu.** *Wynik:* punkty bez starych odczytów.
+
+**45. Szkic i struktura** (komputer): zdjęcie w tle, punkty na rysunku.
+
+**46. Podpis i zatwierdzenie:** „Oddaj do sprawdzenia” → „Zatwierdź”.
+*Wynik:* zatwierdzonego nie da się edytować; „Zatwierdził” jest na PDF.
+
+**47. PDF pełny i skrócony.** Przeczytaj cały: normy, dane, każdy wynik.
+*Po co:* to dokument, pod którym się podpisujesz.
+
+**48. Załącznik** (JPG lub PDF). *Wynik:* na końcu protokołu.
+
+**49. Kod QR.** Pokaż kod na komputerze, w Protokołach na telefonie zeskanuj go
+(pole szukania). *Wynik:* otwiera się ten protokół (po synchronizacji).
+
+**50. Import `.pe6` i `.val6`.** *Wynik:* punkty, oględziny i inne pomiary jak
+w pliku; porównaj z wydrukiem z Sonela. Danych klientów z tych plików nie
+wrzucaj do repozytorium.
+
+**51. MPI-520 przez USB** (jeśli masz miernik pod ręką).
+*Wynik:* okno „SPRAWDŹ WYNIKI”; porównaj **każdy** wynik z ekranem miernika.
+*Uwaga:* odczyt RCD i banków nie został sprawdzony na urządzeniu.
+
+## J. Synchronizacja (telefon i komputer na tej samej bazie)
+
+**52. Parowanie:** kod QR z komputera na telefonie. *Wynik:* po haśle te same dane.
+
+**53. Zmiana na żywo.** Zmień klienta na komputerze.
+*Wynik:* w kilka sekund widać na telefonie.
+
+**54. Bez sieci.** Wyłącz Wi-Fi, dodaj wycenę, włącz.
+*Wynik:* pasek pokazuje pracę na lokalnej kopii, potem wycena dochodzi.
+
+**55. To samo pole na dwóch urządzeniach** bez sieci (dwa różne numery
+telefonu), potem włącz sieć.
+*Wynik:* na ekranie synchronizacji „Sprawdź” z obiema wartościami.
+
+**56. Różne pola tego samego klienta** na dwóch urządzeniach bez sieci.
+*Wynik:* obie zmiany zostają.
+
+**57. Zdjęcie** dodane na telefonie pojawia się na komputerze.
+
+**58. Masowe usunięcie:** bez sieci usuń 10 testowych pozycji cennika,
+potem włącz sieć.
+*Wynik:* przed usunięciem tylu rekordów program prosi o potwierdzenie.
+
+**59. Płynność.** Po kilku dniach pracy: czy coś przycina przy zapisie?
+*Po co:* 0.80.0 zmieniło sposób zbierania zmian.
+
+## K. Pracownicy, zabezpieczenia, kopie
+
+**60. Grupa i pracownik** (Więcej → Pracownicy), hasło od 15 znaków.
+*Wynik:* krótsze jest odrzucane.
+
+**61. Zaloguj się jako pracownik** na drugim urządzeniu.
+*Wynik:* widzi tylko dozwolone działy; „tylko moi klienci” działa.
+
+**62. PIN:** Ustawienia → Zabezpieczenia. Zostaw program w tle ponad minutę.
+*Wynik:* prosi o PIN; na telefonie działa odcisk palca.
+
+**63. Zgubiony telefon:** zmień hasło pracownika.
+*Wynik:* jego urządzenie przestaje synchronizować.
+
+**64. Kopia i przywracanie z programu** (Synchronizacja → Wersje i kopie).
+Dodaj klienta po kopii, przywróć.
+*Wynik:* opis zachowania w [README](../README.md), „Kopie na serwerze”.
+
+**65. Próba przywrócenia na serwerze:** polecenia z README na bazie testowej.
+*Po co:* kopia, której nie próbowano przywrócić, to tylko nadzieja.
+
+## L. Na sam koniec
+
+**66. Czyszczenie bazy testowej** (Synchronizacja → Wersje i kopie).
+**Najpierw sprawdź pasek „Pracujesz na bazie testowej”.** Czyszczenie usuwa
+dane z serwera i ze wszystkich urządzeń.
+*Wynik:* po potwierdzeniu i haśle baza jest pusta, konta zostają.
+
+**67. Wróć na bazę główną.** *Wynik:* dane z testu 2 bez zmian.
+
+## Jeśli masz mało czasu
+
+Zrób co najmniej: 1, 4–6, 21–23, 40–42, 46, 47, 52–55, 64 i 67.

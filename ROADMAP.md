@@ -1,5 +1,8 @@
 # Plan prac
 
+**1.0.0 wydane.** Teraz testy według [docs/TESTY.md](docs/TESTY.md) i poprawki
+1.0.x. Otwarte pozycje poniżej są na później.
+
 ## 0.1: pierwsza wersja
 - [x] szkielet aplikacji i lokalna baza
 - [x] klienci i zlecenia
@@ -39,7 +42,7 @@
 - [x] zysk na zleceniu
 - [x] skanowanie faktur i paragonów (kosztów): przyjęcie na magazyn i ceny zakupu
 - [x] przypomnienia o przeglądach
-- [ ] eksport do programu do faktur
+- [x] dane do faktury i pro forma (bez wysyłki do KSeF)
 
 ## 0.5: magazyn
 - [x] lista zakupów: ogólna i dla klienta

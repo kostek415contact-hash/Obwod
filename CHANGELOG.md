@@ -1,5 +1,12 @@
 # Zmiany
 
+## 1.0.0
+
+Pierwsze pełne wydanie.
+
+- Licencja programu i ekran „Licencje” w Ustawieniach.
+- Uzupełniona dokumentacja i lista testów (docs/TESTY.md).
+
 ## 0.80.0
 
 Porządki w kodzie i szybkość przed wersją 1.0. Wygląd i działanie bez zmian.

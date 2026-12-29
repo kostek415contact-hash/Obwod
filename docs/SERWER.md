@@ -110,8 +110,8 @@ Usunięcie danych testowych:
 
 **Konto** (na telefonie na ekranie Dziś, na komputerze na dole menu), wpisz adres kontenera z portem (przy instalacji
 jak wyżej `:8080`), naciśnij **Utwórz pierwsze konto właściciela**, podaj e-mail i hasło
-(minimum 8 znaków). To działa tylko, dopóki na serwerze nie ma żadnego konta. Konta pracowników
-dodasz potem w **Konto → Synchronizacja i wylogowanie → Pracownicy i uprawnienia**. Na kolejnych
+(minimum 15 znaków). To działa tylko, dopóki na serwerze nie ma żadnego konta. Konta pracowników
+dodasz potem w **Więcej → Pracownicy** (na komputerze w menu z boku). Na kolejnych
 urządzeniach po prostu się zaloguj.
 
 ![Ekran logowania w programie](img/logowanie.png)

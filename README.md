@@ -6,7 +6,8 @@ Program dla elektryka na Androida, Linuksa i Windowsa: klienci, zlecenia i płat
 cennik i wyceny w PDF, zakupy i magazyn, rozdzielnice i protokoły pomiarów.
 
 **[Pobierz z Releases](https://github.com/kostek415contact-hash/Obwod/releases)** ·
-[Zmiany](CHANGELOG.md) · [Plan prac](ROADMAP.md) · [Serwer danych](docs/SERWER.md)
+[Zmiany](CHANGELOG.md) · [Plan prac](ROADMAP.md) · [Serwer danych](docs/SERWER.md) ·
+[Lista testów](docs/TESTY.md) · [Licencja](LICENSE)
 
 > Synchronizacja telefonu i komputera działa przez własny serwer: [docs/SERWER.md](docs/SERWER.md).
 
@@ -149,6 +150,15 @@ sieci domowej i pierwsze konto. **Serwer i Proxmox** (właściciel): rozmiar dan
 kopie, „Kopia teraz”, a po wklejeniu kodu z Proxmoxa także start, restart,
 migawki i przydział kontenera ([docs/SERWER.md](docs/SERWER.md)).
 
+## Faktury, kody QR i import
+- **Dane do faktury** (przy wycenie) przygotowują dane i pro formę. Program nie
+  wystawia faktur i nic nie wysyła do KSeF.
+- **Kod QR protokołu** otwiera go na drugim urządzeniu: w Protokołach zeskanuj
+  kod z pola szukania.
+- **Import** punktów z plików Sonel PE6 (`.pe6`) i MPI-520 (`.val6`). Odczyt z
+  miernika przez USB nie został sprawdzony na prawdziwym urządzeniu: porównaj
+  każdy wynik z ekranem miernika.
+
 ## Zabezpieczenia
 
 - **PIN:** Ustawienia → Zabezpieczenia. Program prosi o niego przy otwarciu i po
@@ -237,5 +247,16 @@ GitHub buduje program po każdym wysłaniu zmian do `main`. Wydanie w Releases
 powstaje, gdy wersja w `pubspec.yaml` jest nowa. Przebieg widać w zakładce **Actions**.
 
 ## Kod
-`lib/app` składa moduły w całość (dane programu i lista baz), `lib/core` to wspólne rzeczy (nie zna modułów, czego pilnuje test) (`data` baza, `ui` wygląd i elementy, `util` kwoty, daty, pliki), `lib/modules/<moduł>` to moduły podzielone na `data` (dane i logika), `ui` (ekrany) i `pdf` (dokumenty), a `lib/shell` to menu i spis modułów (nowy moduł to jeden wpis w `lib/shell/modules.dart`). Testy: `flutter test`.
-Czcionka DejaVu: licencja w `assets/fonts/LICENSE-DejaVu.txt`.
+- `lib/app`: składa moduły w całość (dane programu i lista baz).
+- `lib/core`: wspólne rzeczy (`data` baza, `ui` wygląd i elementy, `util`
+  kwoty, daty, pliki). Nie zna modułów, czego pilnuje test.
+- `lib/modules/<moduł>`: `data` (dane i logika), `ui` (ekrany), `pdf`
+  (dokumenty). Dane i PDF nie importują ekranów.
+- `lib/shell`: menu i spis modułów; nowy moduł to jeden wpis w `modules.dart`.
+
+Testy: `flutter test`.
+
+## Licencja
+Wszelkie prawa zastrzeżone, szczegóły w [LICENSE](LICENSE). Czcionka DejaVu ma
+[własną licencję](assets/fonts/LICENSE-DejaVu.txt), a licencje bibliotek są w
+programie: Ustawienia → Program → Licencje.
