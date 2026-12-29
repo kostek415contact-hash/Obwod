@@ -57,6 +57,24 @@ void main() {
     await t.tap(find.text('Zapisz'));
     await t.pumpAndSettle();
     expect(p.circuits.every((c) => c.room == 'Jadalnia'), isTrue);
+
+    // puste pomieszczenie zostaje, a punkt można do niego przeciągnąć
+    await t.tap(find.text('+ Pomieszczenie'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, 'Spiżarnia');
+    await t.tap(find.text('Zapisz'));
+    await t.pumpAndSettle();
+    expect(find.text('Spiżarnia'), findsOneWidget);
+    await t.tap(find.text('Jadalnia'));
+    await t.pumpAndSettle();
+    final from = t.getCenter(find.byIcon(Icons.drag_indicator).first);
+    final g = await t.startGesture(from);
+    await t.pump(const Duration(milliseconds: 50));
+    await g.moveTo(t.getCenter(find.text('Spiżarnia')));
+    await t.pump();
+    await g.up();
+    await t.pumpAndSettle();
+    expect(p.circuits.where((c) => c.room == 'Spiżarnia').length, 1);
     await t.pumpWidget(const SizedBox());
   });
 }

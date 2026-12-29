@@ -1,5 +1,18 @@
 # Zmiany
 
+## 0.57.0
+
+Układy komputerowe na pozostałych ekranach. Telefon bez zmian.
+
+- Rozdzielnica: rzędy jak na szynie, obwody za RCD w jednej ramce.
+- Aparat, zlecenie, dodawanie z opisu, pozycja magazynu, paragon,
+  synchronizacja, serwer i instrukcje pomiarów: kilka kolumn zamiast jednej.
+- Szybkie wpisywanie: obok lista punktów, z przeskakiwaniem.
+- Pracownicy i bazy danych: tabela i karty.
+- Seria punktów: obok inne sposoby dodawania (przy szerokim oknie).
+- Struktura obiektu: nowe budynki, piętra i pomieszczenia (także puste),
+  przeciąganie punktów, pomieszczeń i pięter.
+
 ## 0.56.0
 
 - Na komputerze klienci, wyceny, magazyn i zakupy są tabelami.

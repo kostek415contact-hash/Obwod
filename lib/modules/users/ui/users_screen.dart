@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:obwod/core/ui/data_list.dart';
 
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/util/money.dart';
@@ -63,6 +64,31 @@ class _UsersScreenState extends State<UsersScreen> {
               final list = snapshot.data;
               if (list == null) {
                 return const Center(child: CircularProgressIndicator());
+              }
+              final columns = [
+                column('E-mail', flex: 2),
+                column('Rola i uprawnienia', flex: 3),
+              ];
+              if (isWide(context)) {
+                return ListView(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  children: [
+                    TableLine(columns),
+                    for (final u in list)
+                      TableLine(
+                        columns,
+                        // własne konto: bez zmian z programu
+                        onTap: u.email == widget.app.sync.email
+                            ? null
+                            : () => edit(u),
+                        end: u.email == widget.app.sync.email
+                            ? const Center(child: Text('Ty'))
+                            : const Icon(Icons.chevron_right),
+                        cells: [Text(u.email), Text(u.summary)],
+                      ),
+                    ...drafts(),
+                  ],
+                );
               }
               return Narrow(
                 child: ListView(

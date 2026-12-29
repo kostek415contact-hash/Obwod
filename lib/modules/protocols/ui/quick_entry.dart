@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:obwod/core/ui/data_list.dart';
 import 'package:flutter/services.dart';
 
 import 'package:obwod/core/app.dart';
@@ -244,6 +245,18 @@ class _QuickEntryState extends State<QuickEntry> {
     ),
   );
 
+  /// Na komputerze obok wpisywania jest lista punktów.
+  Widget entry(BuildContext context, Widget Function() list, Widget pad) {
+    if (!isWide(context)) return pad;
+    return Row(
+      children: [
+        SizedBox(width: 360, child: list()),
+        const VerticalDivider(width: 1),
+        Expanded(child: pad),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final done = at >= points.length;
@@ -367,6 +380,29 @@ class _QuickEntryState extends State<QuickEntry> {
       ),
     );
 
+    Widget list() {
+      final byId = {for (final c in widget.p.circuits) c.id: c};
+      return ListView(
+        padding: const EdgeInsets.all(8),
+        children: [
+          for (final (i, id) in points.indexed)
+            if (byId[id] case final c?)
+              ListTile(
+                dense: true,
+                selected: i == at,
+                selectedTileColor: theme.colorScheme.secondaryContainer,
+                leading: Text('${i + 1}'),
+                title: Text(c.name.isEmpty ? 'Punkt bez nazwy' : c.name),
+                subtitle: Text(placeName(c.level, c.room)),
+                trailing: QuickEntry.waiting(widget.p, test).contains(id)
+                    ? null
+                    : const Icon(Icons.check),
+                onTap: () => go(i),
+              ),
+        ],
+      );
+    }
+
     final screen = Scaffold(
       appBar: AppBar(
         title: Text(test.label),
@@ -390,74 +426,78 @@ class _QuickEntryState extends State<QuickEntry> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(short ? 8 : 16),
+      body: entry(
+        context,
+        list,
+        Column(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(short ? 8 : 16),
+                  child: narrow(
+                    // nowy punkt wjeżdża z boku
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 180),
+                      transitionBuilder: (child, a) => FadeTransition(
+                        opacity: a,
+                        child: SlideTransition(
+                          position: Tween(
+                            begin: const Offset(.08, 0),
+                            end: Offset.zero,
+                          ).animate(a),
+                          child: child,
+                        ),
+                      ),
+                      // stary punkt znika od razu: pola mają wspólne kontrolery
+                      layoutBuilder: (child, _) => child!,
+                      child: KeyedSubtree(
+                        key: ValueKey('${test.name} $at'),
+                        child: body(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (!done)
+              SafeArea(
+                top: false,
                 child: narrow(
-                  // nowy punkt wjeżdża z boku
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 180),
-                    transitionBuilder: (child, a) => FadeTransition(
-                      opacity: a,
-                      child: SlideTransition(
-                        position: Tween(
-                          begin: const Offset(.08, 0),
-                          end: Offset.zero,
-                        ).animate(a),
-                        child: child,
-                      ),
-                    ),
-                    // stary punkt znika od razu: pola mają wspólne kontrolery
-                    layoutBuilder: (child, _) => child!,
-                    child: KeyedSubtree(
-                      key: ValueKey('${test.name} $at'),
-                      child: body(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (usesKeypad) Keypad(key),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            IconButton.outlined(
+                              onPressed: at == 0 ? null : () => go(at - 1),
+                              icon: const Icon(Icons.arrow_back),
+                              tooltip: 'Poprzedni punkt',
+                            ),
+                            const SizedBox(width: 8),
+                            OutlinedButton(
+                              onPressed: () => go(at + 1),
+                              child: const Text('Pomiń'),
+                            ),
+                            const Spacer(),
+                            FilledButton(
+                              onPressed: typedPoint() == null ? null : enter,
+                              child: const Text('Dalej'),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
-          if (!done)
-            SafeArea(
-              top: false,
-              child: narrow(
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (usesKeypad) Keypad(key),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          IconButton.outlined(
-                            onPressed: at == 0 ? null : () => go(at - 1),
-                            icon: const Icon(Icons.arrow_back),
-                            tooltip: 'Poprzedni punkt',
-                          ),
-                          const SizedBox(width: 8),
-                          OutlinedButton(
-                            onPressed: () => go(at + 1),
-                            child: const Text('Pomiń'),
-                          ),
-                          const Spacer(),
-                          FilledButton(
-                            onPressed: typedPoint() == null ? null : enter,
-                            child: const Text('Dalej'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
     return CallbackShortcuts(

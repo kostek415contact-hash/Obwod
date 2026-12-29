@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:obwod/core/ui/data_list.dart';
 
 import 'package:obwod/modules/photos/ui/photo_thumbnail.dart';
 import 'package:obwod/modules/photos/ui/add_photos.dart';
@@ -201,6 +202,92 @@ class _JobEditorState extends State<JobEditor> {
   Widget build(BuildContext context) {
     final client = widget.app.clients.byId(clientId);
     const border = OutlineInputBorder();
+    final basics = <Widget>[
+      TextField(
+        controller: title,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(
+          labelText: 'Co do zrobienia',
+          border: border,
+        ),
+      ),
+      ListTile(
+        leading: const Icon(Icons.person_outline),
+        title: Text(client?.title ?? 'Wybierz klienta'),
+        onTap: () async {
+          final choice = await pickClient(
+            context,
+            widget.app,
+            allowNone: clientId != null,
+          );
+          if (choice != null && mounted) {
+            setState(() => clientId = choice.client?.id);
+          }
+        },
+      ),
+      ListTile(
+        leading: const Icon(Icons.event_outlined),
+        title: Text(formatDay(day)),
+        onTap: () async {
+          final picked = await showDatePicker(
+            context: context,
+            initialDate: DateTime.fromMillisecondsSinceEpoch(day),
+            firstDate: DateTime(2000),
+            lastDate: DateTime(2100),
+          );
+          if (picked != null && mounted) {
+            setState(() => day = dayStart(picked));
+          }
+        },
+      ),
+      TextField(
+        controller: time,
+        keyboardType: TextInputType.number,
+        inputFormatters: timeInput,
+        decoration: const InputDecoration(
+          labelText: 'Godzina (opcjonalnie)',
+          border: border,
+        ),
+      ),
+      const SizedBox(height: 12),
+      Text('Pracownik', style: Theme.of(context).textTheme.titleSmall),
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final email in {'', ...workers, worker})
+            ChoiceChip(
+              label: Text(email.isEmpty ? 'nikt' : email),
+              selected: worker == email,
+              onSelected: (_) => setState(() => worker = email),
+            ),
+        ],
+      ),
+    ];
+    final rest = <Widget>[
+      const SizedBox(height: 12),
+      TextField(
+        controller: note,
+        minLines: 3,
+        maxLines: 8,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(
+          labelText: 'Uwagi',
+          alignLabelWithHint: true,
+          border: border,
+        ),
+      ),
+      ...work(context),
+      if (error != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ),
+      const SizedBox(height: 12),
+      FilledButton(onPressed: save, child: const Text('Zapisz')),
+    ];
     return Scaffold(
       appBar: AppBar(
         title: const Text('Zlecenie'),
@@ -217,100 +304,17 @@ class _JobEditorState extends State<JobEditor> {
             ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(
-            padding: const EdgeInsets.all(12),
-            children: [
-              TextField(
-                controller: title,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Co do zrobienia',
-                  border: border,
+      body: isWide(context)
+          ? Columns([basics, rest])
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: ListView(
+                  padding: const EdgeInsets.all(12),
+                  children: [...basics, ...rest],
                 ),
               ),
-              ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: Text(client?.title ?? 'Wybierz klienta'),
-                onTap: () async {
-                  final choice = await pickClient(
-                    context,
-                    widget.app,
-                    allowNone: clientId != null,
-                  );
-                  if (choice != null && mounted) {
-                    setState(() => clientId = choice.client?.id);
-                  }
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.event_outlined),
-                title: Text(formatDay(day)),
-                onTap: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: DateTime.fromMillisecondsSinceEpoch(day),
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime(2100),
-                  );
-                  if (picked != null && mounted) {
-                    setState(() => day = dayStart(picked));
-                  }
-                },
-              ),
-              TextField(
-                controller: time,
-                keyboardType: TextInputType.number,
-                inputFormatters: timeInput,
-                decoration: const InputDecoration(
-                  labelText: 'Godzina (opcjonalnie)',
-                  border: border,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text('Pracownik', style: Theme.of(context).textTheme.titleSmall),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final email in {'', ...workers, worker})
-                    ChoiceChip(
-                      label: Text(email.isEmpty ? 'nikt' : email),
-                      selected: worker == email,
-                      onSelected: (_) => setState(() => worker = email),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: note,
-                minLines: 3,
-                maxLines: 8,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Uwagi',
-                  alignLabelWithHint: true,
-                  border: border,
-                ),
-              ),
-              ...work(context),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 12),
-              FilledButton(onPressed: save, child: const Text('Zapisz')),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }

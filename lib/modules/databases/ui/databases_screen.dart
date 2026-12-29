@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:obwod/core/ui/data_list.dart';
 
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/databases/data/databases.dart';
@@ -142,7 +143,16 @@ class _DatabasesScreenState extends State<DatabasesScreen> {
           'Na tym urządzeniu można mieć ich kilka.',
         ),
         const SizedBox(height: 8),
-        for (final e in all.list) entry(e),
+        if (isWide(context))
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final e in all.list) SizedBox(width: 460, child: entry(e)),
+            ],
+          )
+        else
+          for (final e in all.list) entry(e),
       ],
     ),
   );

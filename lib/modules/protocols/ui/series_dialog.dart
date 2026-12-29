@@ -15,6 +15,7 @@ Future<List<Circuit>?> askSeries(
   String floor = '',
   String room = '',
   Map<String, double> own = const {},
+  List<(String, VoidCallback)> others = const [],
 }) async {
   final types = [
     ...protectionTypes.keys.where((t) => t != 'inne'),
@@ -149,6 +150,7 @@ Future<List<Circuit>?> askSeries(
       context,
       MaterialPageRoute(
         builder: (_) => SeriesScreen(
+          others: others,
           labels: fields.keys.toList(),
           initial: fields.values.toList(),
           choices: choices,

@@ -13,6 +13,7 @@ class SeriesScreen extends StatefulWidget {
     required this.picks,
     required this.validate,
     required this.build,
+    this.others = const [],
     super.key,
   });
   final List<String> labels, initial;
@@ -21,6 +22,9 @@ class SeriesScreen extends StatefulWidget {
   final Map<int, List<String>> choices, picks;
   final String? Function(List<String>) validate;
   final List<Circuit> Function(List<String>) build;
+
+  /// Inne sposoby dodania punktów: zamykają serię i otwierają wybrany.
+  final List<(String, VoidCallback)> others;
 
   @override
   State<SeriesScreen> createState() => _SeriesScreenState();
@@ -107,6 +111,29 @@ class _SeriesScreenState extends State<SeriesScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (widget.others.isNotEmpty &&
+                MediaQuery.sizeOf(context).width >= 1400)
+              SizedBox(
+                width: 220,
+                child: ListView(
+                  padding: const EdgeInsets.all(6),
+                  children: [
+                    const Card(
+                      child: ListTile(title: Text('Seria'), selected: true),
+                    ),
+                    for (final (label, open) in widget.others)
+                      Card(
+                        child: ListTile(
+                          title: Text(label),
+                          onTap: () {
+                            Navigator.pop(context);
+                            open();
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             // ilość, nazwa, miejsce
             column('Punkty i miejsce', const [0, 1, 16, 2, 3, 10, 11]),
             column('Zabezpieczenie', const [4, 5, 12, 13]),

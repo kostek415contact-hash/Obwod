@@ -321,6 +321,16 @@ class _ProtocolEditorState extends State<ProtocolEditor>
       floor: floor,
       room: room,
       own: ownProtections([...widget.app.protocols.all(), p]),
+      others: [
+        ('Jeden punkt', () => add(floor, room)),
+        ('Z jednego zdania', fromText),
+        ('Ze starego protokołu', oldPoints),
+        (
+          'Z rozdzielnicy',
+          () => importFromBoard(context, widget.app, p, change),
+        ),
+        ('Z MPI-520', () => importFromMeter(context, widget.app, p, change)),
+      ],
     );
     if (added != null && mounted) change(() => p.circuits.addAll(added));
   }

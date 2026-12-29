@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:obwod/core/ui/data_list.dart';
 
 import 'package:obwod/core/util/input.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
@@ -207,122 +208,113 @@ class _DeviceEditorState extends State<DeviceEditor> {
     final rcds = widget.board.ordered
         .where((x) => x.kind == 'rcd' && x.id != d.id)
         .toList();
+    final basics = <Widget>[
+      chips('', deviceKinds, d.kind, (v) {
+        // model poprzedniego wyłącznika nie pasuje do innego rodzaju
+        if (widget.isNew && v != d.kind) model.clear();
+        d.kind = v;
+      }),
+      text(d.isCircuit ? 'Nazwa obwodu' : 'Opis', d.name, (v) => d.name = v),
+      if (d.isCircuit)
+        chips(
+          'Charakterystyka',
+          {'B': 'B', 'C': 'C', 'D': 'D'},
+          d.type,
+          (v) => d.type = v,
+        ),
+      if (d.kind != 'spd') ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: TextField(
+            controller: amps,
+            inputFormatters: decimalInput,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'Prąd znamionowy In [A]',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (final a in [6, 10, 16, 20, 25, 32, 40, 63])
+              ChoiceChip(
+                label: Text('$a'),
+                selected: parseNumber(amps.text) == a,
+                onSelected: (_) => setState(() => amps.text = '$a'),
+              ),
+          ],
+        ),
+      ],
+      chips('Bieguny', {1: '1P', 2: '2P', 3: '3P', 4: '4P'}, d.poles, (v) {
+        d.poles = v;
+        refit();
+      }),
+    ];
+    final product = <Widget>[
+      suggested('Producent', maker, {
+        for (final x in widget.board.devices)
+          if (x.maker.isNotEmpty) x.maker,
+        ...makers,
+      }),
+      suggested('Model, np. CLS6 albo S301', model, {
+        for (final x in widget.board.devices)
+          if (x.kind == d.kind &&
+              x.maker == maker.text.trim() &&
+              x.model.isNotEmpty)
+            x.model,
+      }),
+      if (d.kind == 'spd')
+        chips('Klasa', spdClasses, d.spdClass, (v) => d.spdClass = v),
+      if (d.hasRcd) ...[
+        chips<int?>(
+          'IΔn',
+          {10: '10 mA', 30: '30 mA', 100: '100 mA', 300: '300 mA'},
+          d.rcdMa,
+          (v) => d.rcdMa = v,
+        ),
+        chips(
+          'Typ',
+          {for (final t in rcdTypes) t: t},
+          d.rcdType,
+          (v) => d.rcdType = v,
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Selektywny (S)'),
+          value: d.selective,
+          onChanged: (v) => setState(() => d.selective = v),
+        ),
+      ],
+      if (d.kind == 'mcb' && rcds.isNotEmpty)
+        chips<String?>(
+          'Za różnicówką',
+          {null: 'brak', for (final r in rcds) r.id: marks[r.id]!},
+          d.rcdId,
+          (v) => d.rcdId = v,
+        ),
+    ];
+    final extra = <Widget>[
+      if (d.isCircuit) wiring(),
+      text('Uwagi', d.note, (v) => d.note = v),
+    ];
     return Scaffold(
       appBar: AppBar(title: Text(widget.isNew ? 'Nowy aparat' : 'Aparat')),
       body: Column(
         children: [
           if (widget.presence case final presence?) EditBanner(presence),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  chips('', deviceKinds, d.kind, (v) {
-                    // model poprzedniego wyłącznika nie pasuje do innego rodzaju
-                    if (widget.isNew && v != d.kind) model.clear();
-                    d.kind = v;
-                  }),
-                  text(
-                    d.isCircuit ? 'Nazwa obwodu' : 'Opis',
-                    d.name,
-                    (v) => d.name = v,
+            child: isWide(context)
+                ? Columns([basics, product, extra])
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [...basics, ...product, ...extra],
+                    ),
                   ),
-                  if (d.isCircuit)
-                    chips(
-                      'Charakterystyka',
-                      {'B': 'B', 'C': 'C', 'D': 'D'},
-                      d.type,
-                      (v) => d.type = v,
-                    ),
-                  if (d.kind != 'spd') ...[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: TextField(
-                        controller: amps,
-                        inputFormatters: decimalInput,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Prąd znamionowy In [A]',
-                          border: OutlineInputBorder(),
-                        ),
-                        onChanged: (_) => setState(() {}),
-                      ),
-                    ),
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        for (final a in [6, 10, 16, 20, 25, 32, 40, 63])
-                          ChoiceChip(
-                            label: Text('$a'),
-                            selected: parseNumber(amps.text) == a,
-                            onSelected: (_) => setState(() => amps.text = '$a'),
-                          ),
-                      ],
-                    ),
-                  ],
-                  chips(
-                    'Bieguny',
-                    {1: '1P', 2: '2P', 3: '3P', 4: '4P'},
-                    d.poles,
-                    (v) {
-                      d.poles = v;
-                      refit();
-                    },
-                  ),
-                  suggested('Producent', maker, {
-                    for (final x in widget.board.devices)
-                      if (x.maker.isNotEmpty) x.maker,
-                    ...makers,
-                  }),
-                  suggested('Model, np. CLS6 albo S301', model, {
-                    for (final x in widget.board.devices)
-                      if (x.kind == d.kind &&
-                          x.maker == maker.text.trim() &&
-                          x.model.isNotEmpty)
-                        x.model,
-                  }),
-                  if (d.kind == 'spd')
-                    chips(
-                      'Klasa',
-                      spdClasses,
-                      d.spdClass,
-                      (v) => d.spdClass = v,
-                    ),
-                  if (d.hasRcd) ...[
-                    chips<int?>(
-                      'IΔn',
-                      {10: '10 mA', 30: '30 mA', 100: '100 mA', 300: '300 mA'},
-                      d.rcdMa,
-                      (v) => d.rcdMa = v,
-                    ),
-                    chips(
-                      'Typ',
-                      {for (final t in rcdTypes) t: t},
-                      d.rcdType,
-                      (v) => d.rcdType = v,
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Selektywny (S)'),
-                      value: d.selective,
-                      onChanged: (v) => setState(() => d.selective = v),
-                    ),
-                  ],
-                  if (d.kind == 'mcb' && rcds.isNotEmpty)
-                    chips<String?>(
-                      'Za różnicówką',
-                      {null: 'brak', for (final r in rcds) r.id: marks[r.id]!},
-                      d.rcdId,
-                      (v) => d.rcdId = v,
-                    ),
-                  if (d.isCircuit) wiring(),
-                  text('Uwagi', d.note, (v) => d.note = v),
-                ],
-              ),
-            ),
           ),
           SafeArea(
             top: false,

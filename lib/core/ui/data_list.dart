@@ -48,3 +48,34 @@ class TableLine extends StatelessWidget {
     );
   }
 }
+
+/// Czy ekran jest dość szeroki na układ komputerowy.
+bool isWide(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= tableFrom;
+
+/// Kolumny obok siebie, każda przewija się osobno. [flex] to ich proporcje.
+class Columns extends StatelessWidget {
+  const Columns(this.columns, {this.flex, super.key});
+  final List<List<Widget>> columns;
+  final List<int>? flex;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final (i, children) in columns.indexed)
+        Expanded(
+          flex: flex?[i] ?? 1,
+          child: FocusTraversalGroup(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+}

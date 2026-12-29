@@ -271,90 +271,94 @@ class _StockItemScreenState extends State<StockItemScreen> {
   Widget build(BuildContext context) {
     final moves = repo.ofItem(item.id);
     final edit = widget.app.sync.role != 'viewer';
+    final state = <Widget>[
+      Text(
+        levelOf(moves).describe(item.unit),
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
+      const SizedBox(height: 12),
+      if (edit)
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton.icon(
+              icon: const Icon(Icons.add),
+              label: const Text('Przyjmij'),
+              onPressed: () => move(MoveKind.receive),
+            ),
+            FilledButton.icon(
+              icon: const Icon(Icons.remove),
+              label: const Text('Wydaj'),
+              onPressed: () => move(MoveKind.issue),
+            ),
+            OutlinedButton(
+              onPressed: () => move(MoveKind.reserve),
+              child: const Text('Zarezerwuj'),
+            ),
+            OutlinedButton(
+              onPressed: count,
+              child: const Text('Po przeliczeniu'),
+            ),
+            if (!widget.app.sync.isWorker)
+              OutlinedButton.icon(
+                icon: const Icon(Icons.warning_amber),
+                label: Text(
+                  item.minQty == null
+                      ? 'Ustaw minimum'
+                      : 'Minimum: ${formatQty(item.minQty!)}',
+                ),
+                onPressed: setMinimum,
+              ),
+          ],
+        ),
+      Reservations(
+        widget.app,
+        itemId: item.id,
+        onChanged: () => setState(() {}),
+      ),
+    ];
+    final history = <Widget>[
+      if (moves.isEmpty) const Text('Jeszcze nie było ruchów.'),
+      for (final m in moves)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('${m.kind.label}: ${formatQty(m.qty)} ${m.unit}'),
+          subtitle: Text(
+            [
+              formatDay(m.day),
+              widget.app.clients.byId(m.clientId)?.name ?? '',
+              m.note,
+            ].where((s) => s.isNotEmpty).join(' · '),
+          ),
+          trailing: !edit
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Usuń wpis',
+                  onPressed: () async {
+                    if (!await confirm(context, 'Usunąć ten wpis?')) {
+                      return;
+                    }
+                    repo.delete(m.id);
+                    if (mounted) setState(() {});
+                  },
+                ),
+        ),
+    ];
     return Scaffold(
       appBar: AppBar(title: Text(item.name)),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(
-            padding: const EdgeInsets.all(12),
-            children: [
-              Text(
-                levelOf(moves).describe(item.unit),
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              if (edit)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton.icon(
-                      icon: const Icon(Icons.add),
-                      label: const Text('Przyjmij'),
-                      onPressed: () => move(MoveKind.receive),
-                    ),
-                    FilledButton.icon(
-                      icon: const Icon(Icons.remove),
-                      label: const Text('Wydaj'),
-                      onPressed: () => move(MoveKind.issue),
-                    ),
-                    OutlinedButton(
-                      onPressed: () => move(MoveKind.reserve),
-                      child: const Text('Zarezerwuj'),
-                    ),
-                    OutlinedButton(
-                      onPressed: count,
-                      child: const Text('Po przeliczeniu'),
-                    ),
-                    if (!widget.app.sync.isWorker)
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.warning_amber),
-                        label: Text(
-                          item.minQty == null
-                              ? 'Ustaw minimum'
-                              : 'Minimum: ${formatQty(item.minQty!)}',
-                        ),
-                        onPressed: setMinimum,
-                      ),
-                  ],
+      body: isWide(context)
+          ? Columns([state, history])
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: ListView(
+                  padding: const EdgeInsets.all(12),
+                  children: [...state, const Divider(height: 24), ...history],
                 ),
-              Reservations(
-                widget.app,
-                itemId: item.id,
-                onChanged: () => setState(() {}),
               ),
-              const Divider(height: 24),
-              if (moves.isEmpty) const Text('Jeszcze nie było ruchów.'),
-              for (final m in moves)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('${m.kind.label}: ${formatQty(m.qty)} ${m.unit}'),
-                  subtitle: Text(
-                    [
-                      formatDay(m.day),
-                      widget.app.clients.byId(m.clientId)?.name ?? '',
-                      m.note,
-                    ].where((s) => s.isNotEmpty).join(' · '),
-                  ),
-                  trailing: !edit
-                      ? null
-                      : IconButton(
-                          icon: const Icon(Icons.delete_outline),
-                          tooltip: 'Usuń wpis',
-                          onPressed: () async {
-                            if (!await confirm(context, 'Usunąć ten wpis?')) {
-                              return;
-                            }
-                            repo.delete(m.id);
-                            if (mounted) setState(() {});
-                          },
-                        ),
-                ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }

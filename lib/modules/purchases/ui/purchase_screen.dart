@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:obwod/core/ui/data_list.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:obwod/modules/purchases/ui/receipt_photos.dart';
@@ -308,6 +309,113 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
     final matching =
         total != null &&
         (total == sum || !gross && isNetSum(sum, total, rows.length));
+    final source = <Widget>[
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          if (canReadPhotos) ...[
+            FilledButton.icon(
+              icon: const Icon(Icons.document_scanner),
+              label: const Text('Skanuj na żywo'),
+              onPressed: busy ? null : live,
+            ),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.photo_camera),
+              label: const Text('Zdjęcie'),
+              onPressed: busy ? null : () => photo(ImageSource.camera),
+            ),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.image),
+              label: const Text('Z galerii'),
+              onPressed: busy ? null : () => photo(ImageSource.gallery),
+            ),
+          ],
+          OutlinedButton(
+            onPressed: busy ? null : paste,
+            child: const Text('Wklej tekst'),
+          ),
+        ],
+      ),
+      if (busy)
+        const Padding(
+          padding: EdgeInsets.all(12),
+          child: LinearProgressIndicator(),
+        ),
+      const SizedBox(height: 8),
+      SegmentedButton(
+        segments: const [
+          ButtonSegment(value: true, label: Text('Ceny brutto')),
+          ButtonSegment(value: false, label: Text('Ceny netto')),
+        ],
+        selected: {gross},
+        onSelectionChanged: (v) => setState(() => gross = v.first),
+      ),
+      if (photos.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: ReceiptPhotos(photos),
+        ),
+    ];
+    final result = <Widget>[
+      if (duplicate)
+        Card(
+          color: Theme.of(context).colorScheme.errorContainer,
+          child: CheckboxListTile(
+            value: anyway,
+            onChanged: (v) => setState(() => anyway = v!),
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text(
+              'Ten dokument wygląda na już przyjęty',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            subtitle: const Text('Zaznacz tylko, gdy to na pewno inny zakup.'),
+          ),
+        ),
+      if (rows.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            [
+              'Pozycji: ${rows.length}, razem ${formatMoney(sum)}',
+              if (matching) 'zgadza się z sumą dokumentu',
+              if (total != null && !matching)
+                'na dokumencie ${formatMoney(total)}, różnica '
+                    '${formatMoney(total - sum)}',
+            ].join(' · '),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: total != null && !matching
+                  ? Theme.of(context).colorScheme.error
+                  : null,
+            ),
+          ),
+        ),
+      for (final row in rows)
+        PurchaseRowCard(
+          row,
+          levels,
+          onChoose: () => choose(row),
+          onEdit: () => edit(row),
+          onScan: () => scan(row),
+          onRemove: () => setState(() => rows.remove(row)),
+        ),
+      if (rows.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: FilledButton(
+            onPressed: duplicate && !anyway ? null : save,
+            child: const Text('Przyjmij na magazyn'),
+          ),
+        ),
+      if (rows.isNotEmpty || photos.isNotEmpty)
+        TextButton.icon(
+          icon: const Icon(Icons.delete_outline),
+          label: const Text('Usuń ten odczyt'),
+          onPressed: clear,
+        ),
+      if (rows.isEmpty) PurchaseHistory(widget.app, remove),
+    ];
     return PopScope(
       canPop: rows.isEmpty,
       onPopInvokedWithResult: (popped, _) async {
@@ -322,125 +430,17 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
       },
       child: Scaffold(
         appBar: AppBar(title: const Text('Paragon / faktura')),
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: ListView(
-              padding: const EdgeInsets.all(12),
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (canReadPhotos) ...[
-                      FilledButton.icon(
-                        icon: const Icon(Icons.document_scanner),
-                        label: const Text('Skanuj na żywo'),
-                        onPressed: busy ? null : live,
-                      ),
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.photo_camera),
-                        label: const Text('Zdjęcie'),
-                        onPressed: busy
-                            ? null
-                            : () => photo(ImageSource.camera),
-                      ),
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.image),
-                        label: const Text('Z galerii'),
-                        onPressed: busy
-                            ? null
-                            : () => photo(ImageSource.gallery),
-                      ),
-                    ],
-                    OutlinedButton(
-                      onPressed: busy ? null : paste,
-                      child: const Text('Wklej tekst'),
-                    ),
-                  ],
+        body: isWide(context)
+            ? Columns([source, result], flex: const [2, 3])
+            : Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: ListView(
+                    padding: const EdgeInsets.all(12),
+                    children: [...source, ...result],
+                  ),
                 ),
-                if (busy)
-                  const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: LinearProgressIndicator(),
-                  ),
-                const SizedBox(height: 8),
-                SegmentedButton(
-                  segments: const [
-                    ButtonSegment(value: true, label: Text('Ceny brutto')),
-                    ButtonSegment(value: false, label: Text('Ceny netto')),
-                  ],
-                  selected: {gross},
-                  onSelectionChanged: (v) => setState(() => gross = v.first),
-                ),
-                if (photos.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: ReceiptPhotos(photos),
-                  ),
-                if (duplicate)
-                  Card(
-                    color: Theme.of(context).colorScheme.errorContainer,
-                    child: CheckboxListTile(
-                      value: anyway,
-                      onChanged: (v) => setState(() => anyway = v!),
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: const Text(
-                        'Ten dokument wygląda na już przyjęty',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: const Text(
-                        'Zaznacz tylko, gdy to na pewno inny zakup.',
-                      ),
-                    ),
-                  ),
-                if (rows.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      [
-                        'Pozycji: ${rows.length}, razem ${formatMoney(sum)}',
-                        if (matching) 'zgadza się z sumą dokumentu',
-                        if (total != null && !matching)
-                          'na dokumencie ${formatMoney(total)}, różnica '
-                              '${formatMoney(total - sum)}',
-                      ].join(' · '),
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: total != null && !matching
-                            ? Theme.of(context).colorScheme.error
-                            : null,
-                      ),
-                    ),
-                  ),
-                for (final row in rows)
-                  PurchaseRowCard(
-                    row,
-                    levels,
-                    onChoose: () => choose(row),
-                    onEdit: () => edit(row),
-                    onScan: () => scan(row),
-                    onRemove: () => setState(() => rows.remove(row)),
-                  ),
-                if (rows.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: FilledButton(
-                      onPressed: duplicate && !anyway ? null : save,
-                      child: const Text('Przyjmij na magazyn'),
-                    ),
-                  ),
-                if (rows.isNotEmpty || photos.isNotEmpty)
-                  TextButton.icon(
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('Usuń ten odczyt'),
-                    onPressed: clear,
-                  ),
-                if (rows.isEmpty) PurchaseHistory(widget.app, remove),
-              ],
-            ),
-          ),
-        ),
+              ),
       ),
     );
   }
