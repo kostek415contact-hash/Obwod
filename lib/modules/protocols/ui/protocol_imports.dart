@@ -9,11 +9,13 @@ import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/core/ui/progress_dialog.dart';
 import 'package:obwod/core/util/files.dart';
 import 'package:obwod/modules/boards/data/boards.dart';
+import 'package:obwod/modules/protocols/data/gaps.dart';
 import 'package:obwod/modules/protocols/data/mpi520.dart';
 import 'package:obwod/modules/protocols/data/mpi520_port.dart';
 import 'package:obwod/modules/protocols/data/pe6.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/data/sonel.dart';
+import 'package:obwod/modules/protocols/ui/usb_warning.dart';
 
 /// Dodaje obwody z opisanej rozdzielnicy klienta.
 Future<void> importFromBoard(
@@ -126,7 +128,12 @@ Future<void> importFromUsb(
   });
   if (!context.mounted) return;
   if (error != null) return say(error!);
-  if (data != null) await addMeterPoints(context, p, change, data);
+  if (data == null) return;
+  final before = p.circuits.length;
+  await addMeterPoints(context, p, change, data);
+  if (p.circuits.length == before || !context.mounted) return;
+  change(() => p.forms[usbCheckKey] = '1');
+  await showUsbWarning(context);
 }
 
 /// Zapisuje surową pamięć miernika do pliku, który można wysłać do analizy.

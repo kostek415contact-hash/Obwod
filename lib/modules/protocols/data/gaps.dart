@@ -5,9 +5,14 @@ import 'package:obwod/modules/protocols/data/reminders.dart';
 typedef Gap = ({String text, Circuit? circuit});
 
 /// Co warto uzupełnić przed wydrukiem.
+/// Znacznik w `forms`: punkty z USB czekają na porównanie z miernikiem.
+const usbCheckKey = 'usb.check';
+
 List<Gap> gaps(Protocol p) {
   Gap data(String text) => (text: text, circuit: null);
   return [
+    if (p.forms.containsKey(usbCheckKey))
+      data('Porównaj z miernikiem punkty odczytane przez USB'),
     if (p.clientId == null && p.place.isEmpty) data('Brak klienta i adresu'),
     if (p.inspector.isEmpty) data('Brak osoby wykonującej pomiary'),
     if (p.text('meterSerial').isEmpty) data('Brak numeru seryjnego przyrządu'),

@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.63.1
+
+- Po odczycie z miernika przez USB duże ostrzeżenie: odczyt niesprawdzony,
+  trzeba porównać wyniki (zwłaszcza RCD), a banki inne niż 1 nie są czytane.
+  Czerwony pasek zostaje w protokole do potwierdzenia, a przed PDF program o
+  tym przypomina.
+
 ## 0.63.0
 
 - Osoby i miernik wybiera się w protokole zawsze, także gdy jest po jednej

@@ -11,7 +11,8 @@ import 'package:obwod/modules/protocols/ui/step_rail.dart';
 int stepOf(Gap g) {
   if (g.text.startsWith('Brak pomiaru') ||
       g.text.startsWith('Brak badania') ||
-      g.text.startsWith('Brak punktów')) {
+      g.text.startsWith('Brak punktów') ||
+      g.text.startsWith('Porównaj z miernikiem')) {
     return 2;
   }
   if (g.text.contains('nieocenione')) return 1;

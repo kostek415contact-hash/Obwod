@@ -79,6 +79,7 @@ extension _Steps on _ProtocolEditorState {
   Widget measurements() => Column(
     children: [
       PerformerBar(widget.app, p, change: change, onAdd: protocolData),
+      UsbCheckBanner(p, change: change),
       Expanded(child: points()),
     ],
   );
