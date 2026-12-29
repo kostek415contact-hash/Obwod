@@ -1,5 +1,15 @@
 # Zmiany
 
+## 0.72.0
+
+- Synchronizacja po polach: program wysyła i pobiera pojedyncze zmiany (kolekcja „changes”). Dwie osoby mogą poprawiać ten sam dokument i nic nie ginie.
+- Ekran synchronizacji: „Sprawdź” dla pola zmienionego na dwóch urządzeniach (przywróć albo „Jest dobrze”), liczba zmian czekających, ostrzeżenie o złym zegarze.
+- „Historia zmian”: kto, kiedy i co zmienił.
+- Na ekranie synchronizacji także wersja programu i kopie na urządzeniu.
+- Serwer: starsze wersje programu nie mogą już nic zapisać. Zaktualizuj wszystkie urządzenia.
+- Poprawione: odpowiedź prawdziwego serwera na paczkę zmian kończyła się błędem (0.71.0).
+- Przy pierwszej synchronizacji program robi kopię bazy `przed-przelaczeniem.db`.
+
 ## 0.71.0
 
 - Serwer: kolekcja „changes” (tylko dopisywanie, z uprawnieniami) i wysyłka paczkami. Program jeszcze z niej nie korzysta, synchronizacja działa jak dotąd.

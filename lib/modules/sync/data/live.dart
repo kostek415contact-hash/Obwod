@@ -47,13 +47,13 @@ class LiveUpdates {
               '/api/realtime',
               body: {
                 'clientId': data['clientId'],
-                'subscriptions': ['records/*'],
+                'subscriptions': ['changes/*'],
               },
             );
             _wait = 2;
             // mogło się coś zmienić, zanim się połączyliśmy
             onChange();
-          } else if (event == 'records/*') {
+          } else if (event == 'changes/*') {
             onChange();
           }
         }

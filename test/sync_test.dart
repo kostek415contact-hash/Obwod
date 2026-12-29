@@ -137,16 +137,20 @@ void main() {
     final idle = (await b.sync.run())!;
     expect([idle.sent, idle.received, idle.conflicts], [0, 0, 0]);
 
-    // konflikt: obowiązuje serwer, moja wersja do przywrócenia
+    // to samo pole na dwóch: wygrywa nowsza zmiana, starsza do przywrócenia
     a.clients.save(Client(id: client.id, name: 'Wersja A'));
     b.clients.save(Client(id: client.id, name: 'Wersja B'));
     await a.sync.run();
     expect((await b.sync.run())!.conflicts, 1);
-    expect(b.clients.all().single.name, 'Wersja A');
+    expect(b.clients.all().single.name, 'Wersja B');
     b.sync.restore(b.sync.conflicts().single);
     expect((await b.sync.run())!.sent, 1);
     await a.sync.run();
-    expect(a.clients.all().single.name, 'Wersja B');
+    expect(a.clients.all().single.name, 'Wersja A');
+    // rozstrzygnięte znika z list na obu urządzeniach
+    await b.sync.run();
+    expect(a.sync.conflicts(), isEmpty);
+    expect(b.sync.conflicts(), isEmpty);
 
     // pracownik: nie zmieni cennika ani niczego nie usunie
     final w = await device('worker');
@@ -349,14 +353,14 @@ void main() {
       ]);
     }
 
-    // to samo pole: jedna wersja zostaje odłożona, nic nie ginie
+    // to samo pole: obowiązuje nowsza, druga do sprawdzenia
     final xa = of(a)..circuits[0].zs = 1.1;
     a.protocols.save(xa);
     final xb = of(b)..circuits[0].zs = 2.2;
     b.protocols.save(xb);
     await a.sync.run();
     expect((await b.sync.run())!.conflicts, 1);
-    expect(of(b).circuits[0].zs, 1.1);
+    expect(of(b).circuits[0].zs, 2.2);
     expect(b.sync.conflicts(), hasLength(1));
 
     // opis pracy pracownika i historia zakupów dochodzą na drugie urządzenie
@@ -384,8 +388,12 @@ void main() {
     await a.sync.run();
     expect((await b.sync.run())!.conflicts, 0);
     await a.sync.run();
-    expect(seen(a).devices.map((d) => d.name), ['kuchnia', 'salon']);
-    expect(seen(b).devices.length, 2);
+    // dodane równocześnie: kolejność dowolna, ale ta sama na obu
+    List<String> names(AppData app) => [
+      for (final d in seen(app).devices) d.name,
+    ];
+    expect(names(a), unorderedEquals(['kuchnia', 'salon']));
+    expect(names(b), names(a));
 
     // wpłaty widzi tylko właściciel, na każdym swoim urządzeniu
     a.payments.save(Payment(quoteId: 'q1', day: 1, amount: 500));

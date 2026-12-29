@@ -6,6 +6,11 @@ import 'package:obwod/modules/users/data/devices.dart';
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/photos/data/photo_sync.dart';
 import 'package:obwod/modules/sync/data/api.dart';
+import 'package:obwod/modules/sync/data/change_api.dart';
+import 'package:obwod/modules/sync/data/change_store.dart';
+import 'package:obwod/modules/sync/data/crdt/change.dart';
+import 'package:obwod/modules/sync/data/crdt/fields.dart';
+import 'package:obwod/modules/sync/data/crdt/hlc.dart';
 import 'package:obwod/modules/sync/data/documents.dart';
 import 'package:obwod/modules/sync/data/sync_auth.dart';
 import 'package:obwod/modules/sync/data/sync_base.dart';
@@ -18,7 +23,7 @@ export 'package:obwod/modules/sync/data/sync_result.dart';
 const deleteLimit = 10;
 
 /// Logowanie i synchronizacja. Stan trzymany w bazie programu.
-class Sync extends SyncBase with SyncAuth, SyncState {
+class Sync extends SyncBase with SyncAuth, ChangeStore, SyncState {
   Sync(super.db, super.directory, [super.secrets]);
 
   /// Nazwa tego urządzenia na liście w programie.
@@ -59,42 +64,42 @@ class Sync extends SyncBase with SyncAuth, SyncState {
     bool free() => canApply?.call() ?? true;
     try {
       try {
-        remember(await api.call('POST', '$usersPath/auth-refresh'));
+        final auth = await api.call('POST', '$usersPath/auth-refresh');
+        remember(auth);
       } on ApiException catch (e) {
         if (e.status != 403) rethrow;
         logout();
         throw ApiException(403, 'Konto zostało zablokowane.');
       }
       api.token = token;
+      // drobne różnice to zaokrąglenia i czas przesyłania
+      final skew = api.skew ?? 0;
+      final off = skew.abs() > clockTolerance.inMilliseconds;
+      settings.set('crdt.skew', off ? '$skew' : '');
       await _report(api);
       final result = SyncResult();
-      final remote = await _fetch(api);
-      var apply = free();
-      // liczone także przy otwartej edycji, żeby ostrzeżenie nie znikało
-      if (!confirmDeletes) {
-        final deletes = _incomingDeletes(remote);
-        if (deletes >= deleteLimit) {
-          result.held = deletes;
-          apply = false;
-        }
+      final sent = <Key>{};
+      final refused = <Key>{};
+      Future<void> send() =>
+          _send(api, result, free, confirmDeletes, sent, refused);
+      // edycje sprzed tej chwili dostają znacznik czasu od razu
+      capture();
+      // bez wiedzy, co ma serwer, najpierw pobieramy
+      if (joined && settings.get('sync.cursor').isNotEmpty) {
+        await send();
       }
-      if (!apply && result.held == 0) result.deferred = remote.isNotEmpty;
-      if (apply && remote.isNotEmpty) {
-        _dailyBackup();
-        applyRemote(remote, result);
-        _noteCreated(remote);
-      }
-      if (apply && _jobsChanged()) {
-        // nowe zlecenie odsłania klienta, którego rekordy są starsze niż
+      Future<void> receive() =>
+          _receive(api, result, free, confirmDeletes, sent);
+      await receive();
+      if (free() && _jobsChanged()) {
+        // nowe zlecenie odsłania klienta, którego zmiany są starsze niż
         // ostatnie pobranie, więc bierzemy wszystko od nowa
         settings.set('sync.cursor', '');
-        final again = await _fetch(api);
-        if (free() && again.isNotEmpty) {
-          applyRemote(again, result);
-          _noteCreated(again);
-        }
+        await receive();
       }
-      await _push(api, result, () => apply && free(), confirmDeletes);
+      await send();
+      forget(refused);
+      result.sent = sent.length;
       final (files, failed) = await syncPhotoFiles(db, directory, api);
       result
         ..files = files
@@ -105,18 +110,131 @@ class Sync extends SyncBase with SyncAuth, SyncState {
         logout();
         throw ApiException(401, 'Sesja wygasła. Zaloguj się ponownie.');
       }
+      if (e.status == 404) {
+        throw ApiException(
+          404,
+          'Serwer nie ma jeszcze tej aktualizacji (pobiera ją sam w ciągu '
+          'kilku minut).',
+        );
+      }
       rethrow;
     }
   }
 
+  Future<void> _receive(
+    Api api,
+    SyncResult result,
+    bool Function() free,
+    bool confirmDeletes,
+    Set<Key> sent,
+  ) async {
+    final after = int.tryParse(settings.get('sync.cursor')) ?? 0;
+    final got = await ChangeApi(api).pull(after);
+    if (!confirmDeletes) {
+      // liczone także przy otwartej edycji, żeby ostrzeżenie nie znikało
+      final deletes = _incomingDeletes(got.changes);
+      if (deletes >= deleteLimit) {
+        result.held = deletes;
+        return;
+      }
+    }
+    if (!free()) {
+      result.deferred = got.changes.any((c) => c.device != device);
+      return;
+    }
+    // kopia sprzed przełączenia na zmiany pól, na wszelki wypadek
+    if (!joined) {
+      final before = p.join(directory, 'przed-przelaczeniem.db');
+      if (!File(before).existsSync()) backupDatabase(db, before);
+    }
+    // od tego miejsca bez przerw: nic nie może wejść między zapis a scalanie
+    capture();
+    if (got.changes.isNotEmpty) {
+      if (got.changes.any((c) => c.device != device)) _dailyBackup();
+      merge(got.changes, result, sent);
+      _noteCreated(got.changes);
+    }
+    settings.set('crdt.joined', '1');
+    settings.set('sync.cursor', '${got.cursor}');
+    capture();
+  }
+
+  Future<void> _send(
+    Api api,
+    SyncResult result,
+    bool Function() free,
+    bool confirmDeletes,
+    Set<Key> sent,
+    Set<Key> refused,
+  ) async {
+    if (!joined) return;
+    var waiting = [
+      for (final r in db.select(
+        'SELECT * FROM changes WHERE sent=0 ORDER BY hlc',
+      ))
+        Change.fromJson(r),
+    ];
+    if (waiting.isEmpty) return;
+    if (!confirmDeletes) {
+      final removed = {
+        for (final c in waiting)
+          if (_removes(c) && c.kind != 'shopping') (c.kind, c.rid),
+      };
+      if (removed.length >= deleteLimit) {
+        result.held = removed.length;
+        waiting = [
+          for (final c in waiting)
+            if (!removed.contains((c.kind, c.rid))) c,
+        ];
+      }
+    }
+    // odmówione w tym przebiegu nie idą drugi raz
+    waiting = [
+      for (final c in waiting)
+        if (!refused.contains((c.kind, c.rid))) c,
+    ];
+    final rejected = await ChangeApi(api).push(waiting);
+    final no = {for (final c in rejected) c.cid};
+    db.execute('BEGIN');
+    for (final c in waiting) {
+      if (no.contains(c.cid)) continue;
+      db.execute('UPDATE changes SET sent=1 WHERE cid=?', [c.cid]);
+      sent.add((c.kind, c.rid));
+    }
+    db.execute('COMMIT');
+    // przy otwartej edycji nie nadpisujemy bazy: rozstrzygniemy później
+    if (rejected.isNotEmpty && free()) {
+      capture();
+      refused.addAll(reject(rejected, result));
+    }
+  }
+
+  static bool _removes(Change c) =>
+      c.value == 'true' && c.field == path([deletedMark]);
+
+  int _incomingDeletes(List<Change> incoming) {
+    if (incoming.isEmpty) return 0;
+    final local = {for (final k in kinds) k: readDocs(db, k)};
+    return {
+      for (final c in incoming)
+        if (_removes(c) &&
+            c.device != device &&
+            c.kind != 'shopping' &&
+            local[c.kind]?[c.rid]?.deleted == false)
+          (c.kind, c.rid),
+    }.length;
+  }
+
   /// Klienci założeni przez tę osobę na innym urządzeniu też są „jej”.
-  void _noteCreated(List<Map<String, dynamic>> remote) {
+  void _noteCreated(List<Change> incoming) {
     if (!access.onlyMine) return;
-    final known = {...settings.get('mine.clients').split(',')};
     final more = {
-      ...known,
-      for (final r in remote)
-        if (r['kind'] == 'client' && r['creator'] == email) r['rid'] as String,
+      ...settings.get('mine.clients').split(','),
+      for (final c in incoming)
+        if (c.kind == 'client' &&
+            c.author == email &&
+            c.field == path([deletedMark]))
+          c.rid,
     }..remove('');
     settings.set('mine.clients', more.join(','));
   }
@@ -135,28 +253,6 @@ class Sync extends SyncBase with SyncAuth, SyncState {
     if (now == settings.get('mine.jobs')) return false;
     settings.set('mine.jobs', now);
     return true;
-  }
-
-  /// Czy coś na tym urządzeniu czeka na wysłanie.
-  bool hasPending([Iterable<String> only = kinds]) => only.any((kind) {
-    final sent = sentDocs(kind);
-    return readDocs(db, kind).entries.any(
-      (e) => sent.containsKey(e.key)
-          ? !unchanged(sent, kind, e.key, e.value)
-          : !e.value.deleted,
-    );
-  });
-
-  int _incomingDeletes(List<Map<String, dynamic>> remote) {
-    if (remote.isEmpty) return 0;
-    final local = {for (final k in kinds) k: readDocs(db, k)};
-    return remote.where((r) {
-      final doc = local[r['kind']]?[r['rid']];
-      return r['kind'] != 'shopping' &&
-          r['deleted'] == true &&
-          doc != null &&
-          !doc.deleted;
-    }).length;
   }
 
   Directory get backups => Directory(p.join(directory, 'kopie'));
@@ -182,118 +278,4 @@ class Sync extends SyncBase with SyncAuth, SyncState {
             .where((f) => f.path.endsWith('.db'))
             .toList()
           ..sort((a, b) => b.path.compareTo(a.path)));
-
-  /// Zmiany z serwera od ostatniego razu (stronicowanie po dacie i id).
-  Future<List<Map<String, dynamic>>> _fetch(Api api) async {
-    final all = <Map<String, dynamic>>[];
-    var date = settings.get('sync.cursor'), id = '';
-    while (true) {
-      final r = await api.call(
-        'GET',
-        recordsPath,
-        query: {
-          'perPage': '200',
-          'skipTotal': '1',
-          'sort': 'updated,id',
-          if (date.isNotEmpty)
-            'filter':
-                '(updated>${quoted(date)} || (updated=${quoted(date)} && id>${quoted(id)}))',
-        },
-      );
-      final items = (r['items'] as List).cast<Map<String, dynamic>>();
-      if (items.isEmpty) return all;
-      all.addAll(items);
-      date = items.last['updated'] as String;
-      id = items.last['id'] as String;
-    }
-  }
-
-  static String quoted(String s) => '"${s.replaceAll('"', '')}"';
-
-  Future<void> _push(
-    Api api,
-    SyncResult result,
-    bool Function() mayApply,
-    bool confirmDeletes,
-  ) async {
-    var holdDeletes = false;
-    if (!confirmDeletes) {
-      var deletes = 0;
-      for (final kind in kinds.where((k) => k != 'shopping')) {
-        for (final e in readDocs(db, kind).entries) {
-          final base = baseOf(kind, e.key);
-          if (e.value.deleted && base != null && !base.doc.deleted) deletes++;
-        }
-      }
-      if (deletes >= deleteLimit) {
-        holdDeletes = true;
-        result.held += deletes;
-      }
-    }
-    for (final kind in kinds) {
-      // oddech dla interfejsu między rodzajami danych
-      await Future<void>.delayed(Duration.zero);
-      final sent = sentDocs(kind);
-      for (final e in readDocs(db, kind).entries) {
-        final doc = e.value;
-        if (sent.containsKey(e.key)
-            ? unchanged(sent, kind, e.key, doc)
-            : doc.deleted) {
-          continue;
-        }
-        final base = baseOf(kind, e.key);
-        if (holdDeletes && doc.deleted && kind != 'shopping') continue;
-        final rev = (base?.rev ?? 0) + 1;
-        final body = {'data': doc.data, 'deleted': doc.deleted, 'rev': rev};
-        try {
-          final r = base == null
-              ? await api.call(
-                  'POST',
-                  recordsPath,
-                  body: {...body, 'kind': kind, 'rid': e.key, 'creator': email},
-                )
-              : await api.call(
-                  'PATCH',
-                  '$recordsPath/${base.pbId}',
-                  body: body,
-                );
-          setBase(kind, e.key, rev, r['id'] as String, doc);
-          result.sent++;
-        } on ApiException catch (error) {
-          if (![400, 403, 404].contains(error.status)) rethrow;
-          // przy otwartej edycji nie nadpisujemy bazy: rozstrzygniemy później
-          if (mayApply()) await _rejected(api, kind, e.key, result);
-        }
-      }
-    }
-  }
-
-  /// Serwer odrzucił zapis: ktoś był szybszy albo rola na to nie pozwala.
-  Future<void> _rejected(
-    Api api,
-    String kind,
-    String rid,
-    SyncResult result,
-  ) async {
-    final r = await api.call(
-      'GET',
-      recordsPath,
-      query: {'filter': 'kind=${quoted(kind)} && rid=${quoted(rid)}'},
-    );
-    final found = (r['items'] as List).cast<Map<String, dynamic>>();
-    if (found.isEmpty) {
-      result.skipped++; // nowy rekord bez uprawnień zostaje tylko lokalnie
-      return;
-    }
-    final base = baseOf(kind, rid);
-    final newer = base == null || (found.first['rev'] as int) > base.rev;
-    take(
-      found.first,
-      readDocs(db, kind)[rid],
-      result,
-      newer ? 'zmienione też na innym urządzeniu' : 'brak uprawnień',
-      // przy braku uprawnień połączony wynik znów zostałby odrzucony
-      canMerge: newer,
-    );
-  }
 }

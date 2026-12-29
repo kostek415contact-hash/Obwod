@@ -17,6 +17,8 @@ const _watched = {
   'payments': 'payment',
   'jobs': 'job',
   'stock_moves': 'stock',
+  'presets': 'preset',
+  'settings': 'company',
 };
 
 /// Synchronizacja po każdej zmianie, po sygnale z serwera i co pewien czas.
@@ -43,11 +45,12 @@ class AutoSync {
   bool get enabled => app.sync.loggedIn && app.settings.get('sync.auto') != '0';
 
   void start() {
+    // to, co zmieniono tuż przed zamknięciem programu
+    app.sync.capture();
     _changes = app.db.updates
         .where((u) => _watched.containsKey(u.tableName))
         .listen((u) {
           _dirty.add(_watched[u.tableName]!);
-          if (!enabled) return;
           // czekamy, aż użytkownik skończy serię zmian
           _debounce?.cancel();
           _debounce = Timer(delay, _changed);
@@ -88,7 +91,12 @@ class AutoSync {
   void _changed() {
     final changed = {..._dirty};
     _dirty.clear();
-    if (app.sync.hasPending(changed)) now();
+    // także bez sieci i przy wyłączonej synchronizacji: liczy się chwila zmiany
+    final made = app.sync.capture(changed);
+    if (enabled &&
+        (made > 0 || (!app.sync.joined && app.sync.hasPending(changed)))) {
+      now();
+    }
   }
 
   Future<void> now() async {

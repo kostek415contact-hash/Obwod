@@ -228,12 +228,12 @@ class ChangeLog {
     ];
   }
 
-  /// Pola do sprawdzenia we wszystkich rekordach.
-  List<Collision> collisions() {
+  /// Pola do sprawdzenia: w rekordach [only] albo we wszystkich.
+  List<Collision> collisions([Iterable<(String, String)>? only]) {
     final result = <Collision>[];
-    for (final entry in _records.entries) {
-      final (kind, rid) = entry.key;
-      final fields = entry.value;
+    for (final key in only ?? _records.keys) {
+      final (kind, rid) = key;
+      final fields = _records[key] ?? const <String, List<Change>>{};
       final current = _current(fields);
       final frozen = _frozen(current);
       for (final f in fields.entries) {

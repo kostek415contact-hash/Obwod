@@ -117,20 +117,14 @@ void main() {
       await app.syncNow();
       expect(app.syncProblem, isFalse, reason: app.syncStatus.value);
       final names = [for (final c in app.clients.all()) c.name]..sort();
-      expect(names, ['Po kopii', 'Próba']);
-      expect(
-        app.sync.conflicts().map((c) => c.reason),
-        contains('serwer przywrócono z kopii'),
-      );
+      // usunięcie to też zmiana: urządzenie dosyła je na nowo
+      expect(names, ['Po kopii']);
 
       // czyste urządzenie widzi przywrócone dane razem ze zdjęciem
       final fresh = device('b');
       await fresh.sync.login('127.0.0.1:8096', 'a@test.pl', 'test-haslo-12345');
       await fresh.syncNow();
-      expect([for (final c in fresh.clients.all()) c.name]..sort(), [
-        'Po kopii',
-        'Próba',
-      ]);
+      expect([for (final c in fresh.clients.all()) c.name], ['Po kopii']);
       final restored = fresh.photos.all().single;
       expect(restored.id, picture.id);
       expect(fresh.photos.file(restored).readAsBytesSync(), png);

@@ -46,7 +46,9 @@ mixin SyncAuth on SyncBase {
     if (settings.get('sync.account') != account) {
       // inny serwer lub użytkownik: poprzedni stan synchronizacji nie pasuje
       db.execute('DELETE FROM sync_state');
+      db.execute('DELETE FROM changes');
       db.execute('DELETE FROM photo_uploads');
+      settings.set('crdt.joined', '');
       settings.set('sync.cursor', '');
       settings.set('sync.account', account);
       settings.set('sync.epoch', '');
@@ -82,19 +84,16 @@ mixin SyncAuth on SyncBase {
     );
   }
 
-  /// Serwer przywrócono z kopii: zapomniany stan synchronizacji sprawia, że
-  /// obowiązuje wersja z serwera, różniące się wersje z tego urządzenia idą do
-  /// odłożonych zmian, a to, czego w kopii nie było, zostaje wysłane od nowa.
+  /// Serwer przywrócono z kopii: pobieramy wszystko od nowa, a zmiany,
+  /// których serwer już nie ma, wysyłamy jeszcze raz. Nic nie ginie.
   void _noteRestore(Map<String, dynamic> record) {
     if (!record.containsKey('epoch')) return;
     final epoch = record['epoch'] as String? ?? '';
     if (epoch == settings.get('sync.epoch')) return;
     settings.set('sync.epoch', epoch);
-    if (db.select('SELECT 1 FROM sync_state LIMIT 1').isEmpty) return;
-    db.execute('DELETE FROM sync_state');
+    db.execute('UPDATE changes SET sent=0');
     db.execute('DELETE FROM photo_uploads');
     settings.set('sync.cursor', '');
-    settings.set('sync.restored', '1');
   }
 
   void logout() => token = '';

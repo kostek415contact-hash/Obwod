@@ -51,6 +51,10 @@ class Api {
   final String server;
   String? token;
 
+  /// O ile zegar tego urządzenia wyprzedza zegar serwera (ms), z ostatniej
+  /// odpowiedzi z nagłówkiem „date”.
+  int? skew;
+
   Future<Map<String, dynamic>> call(
     String method,
     String path, {
@@ -115,6 +119,8 @@ class Api {
     if (r.status == 429) {
       throw ApiException(429, 'Za dużo prób. Odczekaj minutę.');
     }
+    // wysyłka paczkami odpowiada listą
+    if (r.status < 300 && json is List) return {'items': json};
     if (r.status >= 300 || json is! Map<String, dynamic>) {
       final message = json is Map ? json['message'] : null;
       throw ApiException(
@@ -147,6 +153,10 @@ class Api {
           request.add(bytes);
         }
         final response = await request.close();
+        final stamp = response.headers.date;
+        if (stamp != null) {
+          skew = DateTime.now().difference(stamp).inMilliseconds;
+        }
         final data = BytesBuilder();
         await response.forEach(data.add);
         return (status: response.statusCode, bytes: data.takeBytes());

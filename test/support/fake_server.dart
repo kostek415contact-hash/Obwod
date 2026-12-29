@@ -7,7 +7,7 @@ import 'package:obwod/modules/users/data/access.dart';
 /// Prawdziwy serwer jest testowany w GitHub Actions.
 class FakeServer {
   late HttpServer http;
-  final records = <Map<String, dynamic>>[];
+  final changes = <Map<String, dynamic>>[];
   final files = <Map<String, dynamic>>[];
   final editing = <Map<String, dynamic>>[];
   final users = <String, Map<String, dynamic>>{
@@ -36,9 +36,9 @@ class FakeServer {
     to.flush().ignore();
   }
 
-  void _changed(Map<String, dynamic> record) {
+  void _changed() {
     for (final id in subscribed) {
-      _event(_live[id]!, 'records/*', {'record': record});
+      _event(_live[id]!, 'changes/*', <String, dynamic>{});
     }
   }
 
@@ -258,41 +258,37 @@ class FakeServer {
         other.first.value.addAll(body);
         reply = other.first.value;
       }
-    } else if (req.method == 'GET') {
+    } else if (path == '/api/batch') {
+      final all = [
+        for (final r in body['requests'] as List)
+          (r as Map)['body'] as Map<String, dynamic>,
+      ];
+      final before = changes.length;
+      if (all.every((c) => _append(me, c))) {
+        // jak PocketBase: lista wyników
+        reply = [
+          for (final _ in all) {'status': 200},
+        ];
+        _changed();
+      } else {
+        changes.length = before; // paczka w całości albo wcale
+        status = 400;
+      }
+    } else if (path.contains('/changes/') && req.method == 'GET') {
+      final filter = req.uri.queryParameters['filter']!;
+      final wanted = filter.split(RegExp('[=>]')).last.replaceAll("'", '');
+      final page = int.parse(req.uri.queryParameters['perPage'] ?? '500');
       reply = {
         'items': [
-          for (final r in _list(req.uri.queryParameters['filter']))
-            if (_sees(me, r) && _isMine(me, r)) r,
-        ],
+          for (final c in changes)
+            if (filter.startsWith('cid')
+                ? c['cid'] == wanted
+                : (c['seq'] as int) > int.parse(wanted))
+              if (_sees(me, c)) c,
+        ].take(page).toList(),
       };
-    } else if (req.method == 'POST') {
-      final exists = records.any(
-        (r) => r['kind'] == body['kind'] && r['rid'] == body['rid'],
-      );
-      if (exists || !_canCreate(me, body) || !_unlocked(me, null, body)) {
-        status = 400;
-      } else {
-        final r = {
-          ...body,
-          'id': 'p${++_clock}'.padLeft(15, '0'),
-          'updated': _stamp(),
-        };
-        records.add(r);
-        reply = r;
-        _changed(r);
-      }
     } else {
-      final r = records.where((r) => r['id'] == path.split('/').last);
-      if (r.isEmpty ||
-          (body['rev'] as int) <= (r.first['rev'] as int) ||
-          !_canUpdate(me, r.first, body) ||
-          !_unlocked(me, r.first, body)) {
-        status = 404;
-      } else {
-        r.first.addAll({...body, 'updated': _stamp()});
-        reply = r.first;
-        _changed(r.first);
-      }
+      status = 404;
     }
     req.response
       ..statusCode = status
@@ -321,36 +317,75 @@ class FakeServer {
     'payment': 'payment',
   };
 
-  /// Jak w 1799800000_mine.js.
-  bool _isMine(Map<String, dynamic> u, Map<String, dynamic> r) {
-    final me = u['email'];
-    if (!(_perms(u)?.contains('client.mine') ?? false)) return true;
-    const bound = {'quote', 'protocol', 'board', 'visit', 'photo', 'shopping'};
-    bool job(Object? id) => records.any(
-      (j) =>
-          j['kind'] == 'job' &&
-          j['deleted'] == false &&
-          (j['data'] as Map)['worker'] == me &&
-          (j['data'] as Map)['client_id'] == id,
+  /// Stan rekordu policzony ze zmian, jak tabela changes_state.
+  ({
+    bool exists,
+    String creator,
+    String client,
+    String worker,
+    String draft,
+    bool deleted,
+    bool approved,
+  })
+  _state(Object? kind, Object? rid) {
+    final own = changes.where((c) => c['kind'] == kind && c['rid'] == rid);
+    String current(List<String> path) {
+      final field = jsonEncode(path.length == 1 && path[0] == '0' ? [0] : path);
+      final found = own.where((c) => c['field'] == field).toList()
+        ..sort((a, b) => (a['hlc'] as String).compareTo(b['hlc'] as String));
+      return found.isEmpty ? '' : found.last['value'] as String;
+    }
+
+    String text(List<String> path) {
+      final v = current(path);
+      return v.isEmpty ? '' : '${jsonDecode(v) ?? ''}';
+    }
+
+    return (
+      exists: own.isNotEmpty,
+      creator: own.isEmpty ? '' : own.first['author'] as String,
+      client: kind == 'client' ? '$rid' : text(['client_id']),
+      worker: text(['worker']),
+      draft: current(['draft']),
+      deleted: current(['0']) == 'true',
+      approved: current(['data', 'protocolState']) == '"approved"',
     );
-    if (r['kind'] == 'client') return r['creator'] == me || job(r['rid']);
-    if (!bound.contains(r['kind'])) return true;
-    final client = (r['data'] as Map)['client_id'];
-    return r['creator'] == me ||
-        client == null ||
-        client == '' ||
-        job(client) ||
-        records.any(
-          (c) =>
-              c['kind'] == 'client' && c['creator'] == me && c['rid'] == client,
-        );
   }
 
-  bool _sees(Map<String, dynamic> u, Map<String, dynamic> r) {
-    final kind = r['kind'], p = _perms(u);
-    final mine = kind != 'job' || (r['data'] as Map)['worker'] == u['email'];
+  static const _bound = {
+    'client',
+    'quote',
+    'protocol',
+    'board',
+    'visit',
+    'photo',
+    'shopping',
+  };
+
+  /// Jak kolumna audience: kto widzi rekord przy „tylko moi klienci”.
+  bool _isMine(Map<String, dynamic> u, Object? kind, Object? rid) {
+    if (!(_perms(u)?.contains('client.mine') ?? false)) return true;
+    if (!_bound.contains(kind)) return true;
+    final me = u['email'];
+    final s = _state(kind, rid);
+    if (s.client.isEmpty || s.creator == me) return true;
+    final jobs = {
+      for (final c in changes)
+        if (c['kind'] == 'job') c['rid'],
+    };
+    return jobs.any((id) {
+          final j = _state('job', id);
+          return !j.deleted && j.worker == me && j.client == s.client;
+        }) ||
+        _state('client', s.client).creator == me;
+  }
+
+  bool _sees(Map<String, dynamic> u, Map<String, dynamic> c) {
+    final kind = c['kind'], p = _perms(u);
+    final mine = kind != 'job' || _state(kind, c['rid']).worker == u['email'];
     if (u['role'] == 'owner') return true;
     if (u['role'] == 'viewer') return kind != 'payment';
+    if (!_isMine(u, kind, c['rid'])) return false;
     if (p == null) return kind != 'payment' && mine;
     if (kind == 'company') return true;
     if (kind == 'photo') {
@@ -359,115 +394,71 @@ class FakeServer {
     return p.contains('${_area[kind]}.view') && (mine || p.contains('job.all'));
   }
 
-  bool _draft(Object? data) =>
-      data is Map &&
-      data['draft'] == 1 &&
-      data['discount_percent'] == 0 &&
-      data['discount_amount'] == 0;
-
-  bool _photo(Set<String> p) =>
-      p.contains('client.edit') ||
-      p.contains('protocol.edit') ||
-      p.contains('job.view');
-
-  /// Jak w 1799700000_approval.js.
-  static bool _unlocked(
-    Map<String, dynamic> u,
-    Map<String, dynamic>? r,
-    Map<String, dynamic> body,
-  ) {
-    if ((r ?? body)['kind'] != 'protocol' || u['role'] == 'owner') return true;
-    if (_perms(u)?.contains('protocol.approve') ?? false) return true;
-    bool approved(Object? data) =>
-        data is Map && '${data['data']}'.contains('"protocolState":"approved"');
-    return !approved(r?['data']) && !approved(body['data']);
-  }
-
-  bool _canCreate(Map<String, dynamic> u, Map<String, dynamic> body) {
-    final kind = body['kind'], p = _perms(u);
-    if (u['role'] == 'owner') return true;
-    if (u['role'] != 'worker' || body['deleted'] != false) return false;
-    if (p == null) {
-      return const {
-                'client',
-                'quote',
-                'photo',
-                'protocol',
-                'shopping',
-                'visit',
-                'board',
-                'stock',
-                'preset',
-              }.contains(kind) &&
-              (kind != 'quote' || _draft(body['data'])) ||
-          kind == 'item' && u['can_prices'] == true;
-    }
-    if (kind == 'photo') return _photo(p);
-    if (!p.contains('${_area[kind]}.edit')) return false;
-    if (kind == 'quote')
-      return p.contains('quote.full') || _draft(body['data']);
-    if (kind == 'job') {
-      return p.contains('job.all') ||
-          (body['data'] as Map)['worker'] == u['email'];
-    }
-    return true;
-  }
-
-  bool _canUpdate(
-    Map<String, dynamic> u,
-    Map<String, dynamic> r,
-    Map<String, dynamic> body,
-  ) {
-    final kind = r['kind'], p = _perms(u);
+  /// Jak wyzwalacz changes_guard.
+  bool _allows(Map<String, dynamic> u, Map<String, dynamic> c) {
+    final kind = c['kind'] as String, field = c['field'] as String;
+    final value = c['value'] as String, p = _perms(u), me = u['email'];
+    if (c['author'] != me) return false;
     if (u['role'] == 'owner') return true;
     if (u['role'] != 'worker') return false;
-    final live = r['deleted'] == false && body['deleted'] == false;
-    final mine =
-        kind == 'job' &&
-        (r['data'] as Map)['worker'] == u['email'] &&
-        (body['data'] as Map)['worker'] == u['email'];
-    if (p == null) {
-      if (kind == 'shopping' || mine && live) return true;
-      if (kind == 'job' || kind == 'payment' || kind == 'company') return false;
-      if (kind == 'item' && u['can_prices'] != true) return false;
-      if (kind == 'quote' && !(_draft(r['data']) && _draft(body['data']))) {
+    final s = _state(kind, c['rid']);
+    if (s.exists && !_isMine(u, kind, c['rid'])) return false;
+    final removes = field == '[0]' && (value == 'true' || s.deleted);
+    final workerField = field == '["worker"]';
+    final keepsMine = !workerField || value == jsonEncode(me);
+    final owns = s.worker == me;
+    if (kind == 'quote' && !(p?.contains('quote.full') ?? false)) {
+      final draft = field == '["draft"]'
+          ? value == '1' && (!s.exists || s.draft == '1')
+          : s.draft == '1';
+      final discount =
+          (field == '["discount_percent"]' || field == '["discount_amount"]') &&
+          value != '0' &&
+          value.isNotEmpty;
+      if (!draft || discount) return false;
+    }
+    if (kind == 'protocol' && !(p?.contains('protocol.approve') ?? false)) {
+      if (s.approved ||
+          field == '[2]' ||
+          (field == '["data","protocolState"]' && value == '"approved"')) {
         return false;
       }
-      return u['can_delete'] == true || live;
     }
-    if (kind == 'shopping') return p.contains('shopping.edit');
+    if (p == null) {
+      if (kind == 'company' || kind == 'payment') return false;
+      if (kind == 'item' && u['can_prices'] != true) return false;
+      if (kind == 'job' && !(s.exists && owns && keepsMine && !removes)) {
+        return false;
+      }
+      return !removes || kind == 'shopping' || u['can_delete'] == true;
+    }
+    final photo =
+        p.contains('client.edit') ||
+        p.contains('protocol.edit') ||
+        p.contains('job.view');
     if (kind == 'photo') {
-      return _photo(p) && (live || p.contains('client.delete'));
+      return photo && (!removes || p.contains('client.delete'));
     }
-    final area = _area[kind];
-    final keep = live || p.contains('$area.delete');
     if (kind == 'job') {
-      return p.contains('job.view') && mine && live ||
-          p.contains('job.edit') && keep && (p.contains('job.all') || mine);
+      final ownJob = workerField
+          ? value == jsonEncode(me) && (!s.exists || owns)
+          : owns;
+      final create =
+          p.contains('job.edit') && (p.contains('job.all') || ownJob) ||
+          p.contains('job.view') && s.exists && owns && keepsMine && !removes;
+      return create && (!removes || p.contains('job.delete'));
     }
-    return p.contains('$area.edit') &&
-        keep &&
-        (kind != 'quote' ||
-            p.contains('quote.full') ||
-            _draft(r['data']) && _draft(body['data']));
+    if (!p.contains('${_area[kind]}.edit')) return false;
+    return !removes ||
+        kind == 'shopping' ||
+        p.contains('${_area[kind]}.delete');
   }
 
-  String _stamp() => '2026-01-01 00:00:${'${++_clock}'.padLeft(6, '0')}Z';
-
-  List<Map<String, dynamic>> _list(String? filter) {
-    final sorted = [...records]
-      ..sort(
-        (a, b) => (a['updated'] as String).compareTo(b['updated'] as String),
-      );
-    if (filter == null) return sorted;
-    final values = RegExp('"([^"]*)"').allMatches(filter).map((m) => m[1]!);
-    if (filter.startsWith('kind=')) {
-      return sorted
-          .where((r) => r['kind'] == values.first && r['rid'] == values.last)
-          .toList();
+  bool _append(Map<String, dynamic> u, Map<String, dynamic> c) {
+    if (changes.any((x) => x['cid'] == c['cid']) || !_allows(u, c)) {
+      return false;
     }
-    return sorted
-        .where((r) => (r['updated'] as String).compareTo(values.first) > 0)
-        .toList();
+    changes.add({...c, 'seq': changes.isEmpty ? 1 : changes.last['seq'] + 1});
+    return true;
   }
 }

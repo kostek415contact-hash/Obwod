@@ -1,9 +1,22 @@
 import 'package:obwod/modules/sync/data/documents.dart';
 
 class Conflict {
-  Conflict(this.id, this.kind, this.rid, this.doc, this.reason, this.at);
+  Conflict(
+    this.id,
+    this.kind,
+    this.rid,
+    this.doc,
+    this.reason,
+    this.at, {
+    this.field = '',
+    this.value = '',
+    this.other = '',
+  });
   final int id, at;
   final String kind, rid, reason;
+
+  /// Dla „sprawdź”: pole, wartość obowiązująca i ta druga (JSON).
+  final String field, value, other;
   final Doc doc;
   String get title => doc.deleted
       ? 'usunięcie'

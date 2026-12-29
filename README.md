@@ -127,8 +127,13 @@ e-mail.
 
 Pierwsze konto właściciela na nowym serwerze zakłada się na ekranie logowania.
 Obok bazy głównej można trzymać testową: [docs/SERWER.md](docs/SERWER.md).
-Po zalogowaniu program sam wysyła zmiany kilka sekund po edycji i co 2 minuty
-pobiera cudze. Stan pokazuje pasek na dole. Gdy 10 lub więcej rekordów ma zostać
+Po zalogowaniu program sam wysyła zmiany kilka sekund po edycji i pobiera cudze
+(na żywo i co minutę). Stan pokazuje pasek na dole. Każde pole synchronizuje się
+osobno: nowsza zmiana wygrywa, a gdy dwie osoby bez wiedzy o sobie zmieniły to
+samo pole, ekran synchronizacji pokazuje obie wartości w „Sprawdź”. Kto i co
+zmienił, widać w „Historii zmian”. Serwer zmiany tylko dopisuje.
+Od 0.72.0 starsze wersje programu nie mogą już nic zapisać na serwerze —
+zaktualizuj wszystkie urządzenia. Gdy 10 lub więcej rekordów ma zostać
 usuniętych naraz, program czeka na potwierdzenie. Przed przyjęciem zmian z serwera
 robi raz dziennie kopię bazy i trzyma 7 ostatnich (folder `kopie` obok bazy).
 
@@ -176,20 +181,22 @@ obwod-kopia lista
 obwod-kopia przywroc PLIK         # obecne dane są odkładane obok, nie kasowane
 ```
 
-Po przywróceniu aplikacja przy następnej synchronizacji sama przyjmuje stan z
-serwera. To, co na urządzeniu było inne, trafia do „Odłożonych zmian”, a to,
-czego w kopii nie było, zostaje wysłane od nowa. Wracają też konta i hasła z
-dnia kopii.
+Po przywróceniu urządzenia przy następnej synchronizacji dosyłają wszystkie
+swoje zmiany od nowa, więc to, co na nich jest (także usunięcia), nie cofa się.
+Kopia ratuje dane, gdy przepadnie serwer albo urządzenia. Wracają też konta i
+hasła z dnia kopii.
 
 **Sprawdź przywracanie na bazie testowej:** włącz w aplikacji bazę testową,
-dodaj klienta „Próba” i zsynchronizuj. W kontenerze `obwod-kopia teraz`. Usuń
-klienta w aplikacji i zsynchronizuj. Potem:
+dodaj klienta „Próba” i zsynchronizuj. W kontenerze `obwod-kopia teraz`. Dodaj
+klienta „Po kopii”, zsynchronizuj i zamknij aplikację. Potem:
 
 ```
 obwod-kopia przywroc /opt/obwod-kopie/testowa/dzienne/obwod-DATA.tar.gz
 ```
 
-Po synchronizacji „Próba” powinna wrócić. Baza główna zostaje nietknięta.
+W panelu serwera (`/_/`, kolekcja `changes`) jest „Próba”, nie ma „Po kopii”.
+Po otwarciu aplikacji „Po kopii” zostaje wysłana od nowa. Baza główna zostaje
+nietknięta.
 
 **Serwer na komputerze:** kopie robi program (okno „Serwer na tym komputerze”).
 

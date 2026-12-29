@@ -75,8 +75,13 @@ void restoreDatabase(Database db, String backup, String workDirectory) {
       db.execute(
         "INSERT INTO main.settings SELECT * FROM kopia.settings WHERE key NOT LIKE 'sync.%'",
       );
+      // jak przy pierwszym połączeniu: wygra serwer, różnice z kopii
+      // trafią do odłożonych zmian
       db.execute('DELETE FROM main.sync_state');
-      db.execute("DELETE FROM main.settings WHERE key='sync.cursor'");
+      db.execute('DELETE FROM main.changes');
+      db.execute(
+        "DELETE FROM main.settings WHERE key IN ('sync.cursor', 'crdt.joined')",
+      );
       db.execute('COMMIT');
     } catch (_) {
       db.execute('ROLLBACK');
@@ -162,6 +167,18 @@ const _migrations = <List<String>>[
   [
     'CREATE TABLE presets(id TEXT PRIMARY KEY, type TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)',
     "DELETE FROM settings WHERE key='sync.cursor'",
+  ],
+  // synchronizacja zmianami pól (CRDT); pierwsze połączenie zaczyna od nowa
+  [
+    'CREATE TABLE changes(cid TEXT PRIMARY KEY, kind TEXT NOT NULL, rid TEXT NOT NULL, field TEXT NOT NULL, value TEXT NOT NULL, hlc TEXT NOT NULL, base TEXT NOT NULL, device TEXT NOT NULL, author TEXT NOT NULL, sent INTEGER NOT NULL DEFAULT 0)',
+    'CREATE INDEX changes_record ON changes(kind, rid)',
+    'CREATE INDEX changes_waiting ON changes(sent) WHERE sent=0',
+    // pole do sprawdzenia albo (puste field) cała odłożona wersja
+    "ALTER TABLE conflicts ADD COLUMN field TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE conflicts ADD COLUMN value TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE conflicts ADD COLUMN other TEXT NOT NULL DEFAULT ''",
+    'DELETE FROM sync_state',
+    "DELETE FROM settings WHERE key IN ('sync.cursor', 'crdt.joined')",
   ],
 ];
 

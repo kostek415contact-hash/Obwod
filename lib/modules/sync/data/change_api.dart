@@ -28,52 +28,86 @@ class ChangeApi {
   ChangeApi(this.api);
   final Api api;
 
-  /// Powtórzona wysyłka niczego nie dubluje. Zwraca zmiany, których serwer
-  /// nie przyjął (brak uprawnień); błąd sieci rzuca wyjątek.
+  /// Powtórzona wysyłka niczego nie dubluje. Zmiany jednego rekordu idą w
+  /// jednej paczce, więc serwer przyjmuje je razem albo wcale. Zwraca zmiany
+  /// nieprzyjęte (brak uprawnień); błąd sieci rzuca wyjątek.
   Future<List<Change>> push(List<Change> changes) async {
-    // przy tej samej randze zostaje kolejność powstawania
-    final order = [
-      for (var rank = 0; rank <= 3; rank++)
-        ...changes.where((c) => _rank(c) == rank),
-    ];
+    final records = <(String, String), List<Change>>{};
+    for (final c in changes) {
+      (records[(c.kind, c.rid)] ??= []).add(c);
+    }
     final rejected = <Change>[];
-    for (var i = 0; i < order.length; i += changeBatch) {
-      final part = order.skip(i).take(changeBatch).toList();
-      try {
-        await api.call(
-          'POST',
-          '/api/batch',
-          body: {
-            'requests': [
-              for (final c in part)
-                {'method': 'POST', 'url': _records, 'body': c.toJson()},
-            ],
-          },
-        );
-      } on ApiException catch (e) {
-        if (e.status != 400 && e.status != 403) rethrow;
-        // paczka przechodzi w całości albo wcale: po jednej
-        for (final c in part) {
-          if (!await _one(c)) rejected.add(c);
+    var batch = <List<Change>>[];
+    var size = 0;
+    Future<void> flush() async {
+      if (batch.isEmpty) return;
+      if (!await _batch([for (final g in batch) ...g])) {
+        // któryś rekord nie przeszedł: po jednym
+        for (final group in batch) {
+          if (!await _group(group)) rejected.addAll(group);
+        }
+      }
+      batch = [];
+      size = 0;
+    }
+
+    for (final list in records.values) {
+      // przy tej samej randze zostaje kolejność powstawania
+      final group = [
+        for (var rank = 0; rank <= 3; rank++)
+          ...list.where((c) => _rank(c) == rank),
+      ];
+      if (size + group.length > changeBatch) await flush();
+      if (group.length <= changeBatch) {
+        batch.add(group);
+        size += group.length;
+        continue;
+      }
+      // rekord większy niż paczka: po kawałku, pierwsza odmowa kończy
+      for (var i = 0; i < group.length; i += changeBatch) {
+        if (!await _group(group.skip(i).take(changeBatch).toList())) {
+          rejected.addAll(group.skip(i));
+          break;
         }
       }
     }
+    await flush();
     return rejected;
   }
 
-  Future<bool> _one(Change c) async {
+  Future<bool> _batch(List<Change> part) async {
     try {
-      await api.call('POST', _records, body: c.toJson());
+      await api.call(
+        'POST',
+        '/api/batch',
+        body: {
+          'requests': [
+            for (final c in part)
+              {'method': 'POST', 'url': _records, 'body': c.toJson()},
+          ],
+        },
+      );
       return true;
     } on ApiException catch (e) {
       if (e.status != 400 && e.status != 403) rethrow;
+      return false;
+    }
+  }
+
+  /// Jeden rekord: część mogła już dojść przy przerwanej wysyłce.
+  Future<bool> _group(List<Change> group) async {
+    if (await _batch(group)) return true;
+    final missing = <Change>[];
+    for (final c in group) {
       final r = await api.call(
         'GET',
         _records,
         query: {'filter': 'cid=${_quoted(c.cid)}', 'skipTotal': '1'},
       );
-      return (r['items'] as List).isNotEmpty;
+      if ((r['items'] as List).isEmpty) missing.add(c);
     }
+    if (missing.isEmpty) return true;
+    return missing.length < group.length && await _batch(missing);
   }
 
   static String _quoted(String s) => "'${s.replaceAll("'", r"\'")}'";

@@ -108,7 +108,8 @@ check_archive() { # check_archive PLIK
   ok=""
   if tar -xzf "$1" -C "$t" 2>/dev/null && [ -f "$t/data.db" ] &&
     [ "$(sqlite3 "$t/data.db" 'PRAGMA integrity_check;')" = ok ]; then
-    records=$(sqlite3 "$t/data.db" 'SELECT count(*) FROM records;' 2>/dev/null || echo "?")
+    records=$(sqlite3 "$t/data.db" 'SELECT count(*) FROM changes;' 2>/dev/null ||
+    sqlite3 "$t/data.db" 'SELECT count(*) FROM records;' 2>/dev/null || echo "?")
     mkdir "$t/data"
     cp "$t/data.db" "$t/data/"
     [ -d "$t/pb_migrations" ] || mkdir "$t/pb_migrations"

@@ -181,7 +181,7 @@ void main() {
   });
 
   test(
-    'po przywróceniu serwera: stan z kopii, różnice odłożone, nic nie ginie',
+    'po przywróceniu serwera urządzenie dosyła to, czego brak w kopii',
     () async {
       HttpOverrides.global = null;
       final server = FakeServer();
@@ -193,7 +193,7 @@ void main() {
       app.clients.save(kept);
       await app.sync.run();
       final copy = [
-        for (final r in server.records) {...r},
+        for (final r in server.changes) {...r},
       ];
 
       // po kopii: usunięcie i nowy klient
@@ -201,16 +201,20 @@ void main() {
       app.clients.save(Client(name: 'Po kopii'));
       await app.sync.run();
 
-      server.records
+      server.changes
         ..clear()
         ..addAll(copy);
       server.users['owner']!['epoch'] = '1';
       await app.sync.run();
 
       final names = [for (final c in app.clients.all()) c.name]..sort();
-      expect(names, ['Po kopii', 'Próba']);
-      expect(app.sync.conflicts().single.reason, 'serwer przywrócono z kopii');
-      expect(server.records.where((r) => r['kind'] == 'client'), hasLength(2));
+      // usunięcie to też zmiana: nie wraca
+      expect(names, ['Po kopii']);
+      expect(app.sync.conflicts(), isEmpty);
+      expect({
+        for (final c in server.changes)
+          if (c['kind'] == 'client') c['rid'],
+      }, hasLength(2));
       await server.http.close(force: true);
     },
   );

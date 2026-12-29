@@ -30,8 +30,9 @@ Future<(int, int)> syncPhotoFiles(
     if (exists && uploaded) continue;
     // wysyłamy tylko zdjęcia, których opis serwer przyjął
     final accepted = db.select(
-      "SELECT 1 FROM sync_state WHERE kind='photo' AND rid=?",
-      [ph.id],
+      "SELECT 1 FROM sync_state WHERE kind='photo' AND rid=? AND NOT EXISTS "
+      "(SELECT 1 FROM changes WHERE kind='photo' AND rid=? AND sent=0)",
+      [ph.id, ph.id],
     ).isNotEmpty;
     if (!accepted) continue;
     try {

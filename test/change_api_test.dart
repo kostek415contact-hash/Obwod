@@ -7,10 +7,10 @@ import 'package:obwod/modules/sync/data/change_api.dart';
 import 'package:obwod/modules/sync/data/crdt/change.dart';
 import 'package:obwod/modules/sync/data/crdt/fields.dart';
 
-Change _change(int i, {String field = 'name'}) => Change(
+Change _change(int i, {String field = 'name', String? rid}) => Change(
   cid: 'c$i',
   kind: 'client',
-  rid: 'r',
+  rid: rid ?? 'r$i',
   field: path([field]),
   value: '"$i"',
   hlc: '$i'.padLeft(10, '0'),
@@ -51,6 +51,10 @@ void main() {
           if (!all.every(accept)) {
             stored.length = before; // paczka w całości albo wcale
             status = 400;
+          } else {
+            answer = [
+              for (var i = 0; i < all.length; i++) {'status': 200},
+            ];
           }
         } else if (request.method == 'POST') {
           if (!accept(body!.cast())) status = 400;
@@ -73,7 +77,7 @@ void main() {
       final api = ChangeApi(Api('http://127.0.0.1:${server.port}'));
       final changes = [
         for (var i = 0; i < 600; i++) _change(i),
-        _change(600, field: 'draft'),
+        _change(600, field: 'draft', rid: 'r0'),
       ];
       final refused = await api.push(changes);
       expect(refused.map((c) => c.cid), ['c7']);
@@ -81,6 +85,9 @@ void main() {
       expect(stored, hasLength(600));
       // pole, od którego zależą uprawnienia, poszło pierwsze
       expect(stored.first['cid'], 'c600');
+      // rekord przechodzi w całości albo wcale
+      final both = [_change(7, rid: 'x'), _change(1000, rid: 'x')];
+      expect((await api.push(both)).map((c) => c.cid), ['c7', 'c1000']);
       expect((await api.push(changes)).map((c) => c.cid), ['c7']);
       expect(stored, hasLength(600));
       final got = await api.pull();
