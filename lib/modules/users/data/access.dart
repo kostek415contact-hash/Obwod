@@ -199,8 +199,7 @@ class Access {
   /// Może zatwierdzać protokoły.
   bool get approves => edits('protocol') && can('protocol.approve');
 
-  /// Ma widzieć tylko swoich klientów. To porządek na ekranie, nie zamek:
-  /// dane innych i tak trafiają na urządzenie.
+  /// Ma widzieć tylko swoich klientów; serwer nie wysyła mu cudzych.
   bool get onlyMine => role == 'worker' && can('client.mine');
 
   bool sees(String area) => can('$area.view');

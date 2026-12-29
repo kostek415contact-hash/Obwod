@@ -84,6 +84,14 @@ oznacza karton po 100.
 Opis obwodów, zdjęcia, naklejka na drzwiczki z kodem QR i wczytanie obwodów
 do protokołu.
 
+**Skanowanie kamerą** (telefon): „Skanuj aparaty kamerą”, po jednym aparacie od
+lewej. Program podpowiada, co odczytał z napisów; sprawdź przed dodaniem. Typ
+RCD to symbol, więc wybierasz go sam.
+
+**Uprawnienie „tylko moi klienci”:** serwer wysyła pracownikowi tylko klientów z
+jego zleceń i tych, których sam założył. To, co urządzenie pobrało wcześniej,
+na nim zostaje.
+
 ## Zdjęcia instalacji
 **Klienci → ikona aparatu** przy kliencie (albo przy wycenie). Wybierz pomieszczenie
 i rób zdjęcia jedno po drugim, cofnięcie w aparacie kończy serię. Zdjęcia trafiają

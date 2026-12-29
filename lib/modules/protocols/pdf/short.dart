@@ -267,6 +267,10 @@ List<pw.Widget> _closing(PdfContext x) {
         person('Sprawdził', 'supervisor', p.supervisor),
       ],
     ),
+    if (p.approvalLine.isNotEmpty) ...[
+      pw.SizedBox(height: 8),
+      pw.Text(p.approvalLine, style: strong),
+    ],
     if (p.signed case final sign?) ...[
       pw.SizedBox(height: 14),
       pw.Text('Odbiorca: ${sign.name}, ${sign.date}', style: normal),

@@ -1,5 +1,20 @@
 # Zmiany
 
+## 0.67.0
+
+- **Skanowanie rozdzielnicy kamerą (telefon).** „Skanuj aparaty kamerą”: ustawiasz
+  w ramce po jednym aparacie od lewej, program podpowiada rodzaj,
+  charakterystykę, prąd, IΔn, producenta i serię, a Ty sprawdzasz i dodajesz.
+  Obraz nie opuszcza telefonu. Typ RCD (AC, A, B) wybierasz sam.
+  Nie sprawdzone na prawdziwej rozdzielnicy.
+- Na wydruku protokołu jest „Zatwierdził” z nazwiskiem i datą.
+- „Pozostałe pomiary”: każda wartość w osobnym polu i w osobnej linii wydruku,
+  można dodać własną z jednostką.
+- „Tylko moi klienci” pilnuje teraz serwer (wymaga zaktualizowanego serwera):
+  nie wysyła cudzych klientów, ich dokumentów ani zdjęć. To, co urządzenie
+  pobrało wcześniej, na nim zostaje. Klient założony przez pracownika przed tą
+  wersją jest dla niego widoczny dopiero ze zleceniem.
+
 ## 0.66.0
 
 - **Zatwierdzanie protokołu:** pomiarowiec oddaje do sprawdzenia, sprawdzający zatwierdza albo zwraca z uwagą. Zatwierdzonego nie da się zmienić ani usunąć w programie bez cofnięcia zatwierdzenia. Nowe uprawnienie „Zatwierdza i odblokowuje protokoły” (w istniejącej grupie trzeba je zaznaczyć).

@@ -226,7 +226,7 @@ class FakeServer {
       reply = {
         'items': [
           for (final r in _list(req.uri.queryParameters['filter']))
-            if (_sees(me, r)) r,
+            if (_sees(me, r) && _isMine(me, r)) r,
         ],
       };
     } else if (req.method == 'POST') {
@@ -284,6 +284,31 @@ class FakeServer {
     'shopping': 'shopping',
     'payment': 'payment',
   };
+
+  /// Jak w 1799800000_mine.js.
+  bool _isMine(Map<String, dynamic> u, Map<String, dynamic> r) {
+    final me = u['email'];
+    if (!(_perms(u)?.contains('client.mine') ?? false)) return true;
+    const bound = {'quote', 'protocol', 'board', 'visit', 'photo', 'shopping'};
+    bool job(Object? id) => records.any(
+      (j) =>
+          j['kind'] == 'job' &&
+          j['deleted'] == false &&
+          (j['data'] as Map)['worker'] == me &&
+          (j['data'] as Map)['client_id'] == id,
+    );
+    if (r['kind'] == 'client') return r['creator'] == me || job(r['rid']);
+    if (!bound.contains(r['kind'])) return true;
+    final client = (r['data'] as Map)['client_id'];
+    return r['creator'] == me ||
+        client == null ||
+        client == '' ||
+        job(client) ||
+        records.any(
+          (c) =>
+              c['kind'] == 'client' && c['creator'] == me && c['rid'] == client,
+        );
+  }
 
   bool _sees(Map<String, dynamic> u, Map<String, dynamic> r) {
     final kind = r['kind'], p = _perms(u);

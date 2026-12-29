@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
+import 'package:obwod/core/ui/camera_text.dart';
 import 'package:obwod/core/util/money.dart';
 import 'package:obwod/modules/purchases/data/live_reading.dart';
 import 'package:obwod/modules/purchases/data/ocr.dart';
@@ -37,22 +38,9 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
 
   Future<void> start() async {
     try {
-      final all = await availableCameras();
-      final back = all.firstWhere(
-        (c) => c.lensDirection == CameraLensDirection.back,
-        orElse: () => all.first,
-      );
-      final c = CameraController(
-        back,
-        ResolutionPreset.veryHigh,
-        enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.nv21,
-      );
-      await c.initialize();
+      final c = await openTextCamera(frame);
       if (!mounted) return await c.dispose();
-      camera = c;
-      await c.startImageStream(frame);
-      if (mounted) setState(() {});
+      setState(() => camera = c);
     } catch (e) {
       if (mounted) setState(() => error = 'Nie udało się włączyć aparatu: $e');
     }
@@ -73,28 +61,9 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
     final c = camera;
     if (c == null) return;
     try {
-      final turned = switch (c.value.deviceOrientation) {
-        DeviceOrientation.portraitUp => 0,
-        DeviceOrientation.landscapeLeft => 90,
-        DeviceOrientation.portraitDown => 180,
-        DeviceOrientation.landscapeRight => 270,
-      };
-      final rotation = InputImageRotationValue.fromRawValue(
-        (c.description.sensorOrientation - turned + 360) % 360,
-      );
-      if (rotation == null) return;
-      final plane = image.planes.first;
-      final result = await recognizer.processImage(
-        InputImage.fromBytes(
-          bytes: plane.bytes,
-          metadata: InputImageMetadata(
-            size: Size(image.width.toDouble(), image.height.toDouble()),
-            rotation: rotation,
-            format: InputImageFormat.nv21,
-            bytesPerRow: plane.bytesPerRow,
-          ),
-        ),
-      );
+      final shot = cameraText(c, image);
+      if (shot == null) return;
+      final result = await recognizer.processImage(shot.input);
       if (!mounted || finishing) return;
       final before = reading.complete;
       setState(() => reading.add(parseReceipt(textRows(result))));

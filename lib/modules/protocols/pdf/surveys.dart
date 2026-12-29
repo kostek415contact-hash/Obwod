@@ -181,7 +181,10 @@ pw.Widget _other(PdfContext x) => x.grid(
         '${n + 1}',
         r.name,
         r.get('rodzaj'),
-        r.get('wartosci'),
+        [
+          for (final (label, value) in r.values)
+            label.isEmpty ? value : '$label: $value',
+        ].join('\n'),
         _ocena(r.verdict),
       ],
   ],

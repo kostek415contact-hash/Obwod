@@ -94,6 +94,10 @@ List<pw.Widget> informationSection(PdfContext x) {
           ),
       ],
     ),
+    if (protocol.approvalLine.isNotEmpty) ...[
+      pw.SizedBox(height: 4),
+      pw.Text(protocol.approvalLine, style: small),
+    ],
     if (protocol.signed != null) ...[
       pw.SizedBox(height: 3),
       pw.Text(signatureScope, style: small),

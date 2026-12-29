@@ -175,4 +175,66 @@ void main() {
     expect(owner.protocols.byId(p.id)!.approved, isTrue);
     await repo.delete((await repo.all()).singleWhere((u) => u.email == mail));
   });
+
+  test('tylko moi klienci: serwer nie wysyła cudzych', () async {
+    var url = Platform.environment['OBWOD_TEST_SERVER'];
+    if (url == null) {
+      final fake = FakeServer();
+      await fake.start();
+      addTearDown(() => fake.http.close(force: true));
+      url = fake.url;
+    }
+    Future<AppData> device(String email) async {
+      final dir = await Directory.systemTemp.createTemp('obwod-mine');
+      addTearDown(() => dir.delete(recursive: true));
+      final app = AppData(openDatabase(null), dir.path);
+      await app.sync.login(url!, email, 'test-haslo-123');
+      return app;
+    }
+
+    final owner = await device('owner@test.pl');
+    final repo = UserRepo(owner.sync.api);
+    final mail = 'swoi${DateTime.now().microsecondsSinceEpoch}@test.pl';
+    await repo.save(
+      User(
+        email: mail,
+        perms: {...starterGroups()['Pomiarowiec']!, 'client.mine'},
+      ),
+      password: 'test-haslo-123',
+    );
+    final mineClient = Client(name: 'Przydzielony');
+    final other = Client(name: 'Cudzy');
+    owner.clients.save(mineClient);
+    owner.clients.save(other);
+    final hidden = blankProtocol(owner)..clientId = other.id;
+    final shown = blankProtocol(owner)..clientId = mineClient.id;
+    owner.protocols.save(hidden);
+    owner.protocols.save(shown);
+    await owner.sync.run();
+
+    final worker = await device(mail);
+    await worker.sync.run();
+    expect(worker.clients.byId(mineClient.id), isNull);
+    expect(worker.clients.byId(other.id), isNull);
+
+    // przydział zlecenia odsłania klienta razem ze starszymi protokołami
+    owner.jobs.save(
+      Job(title: 'Przegląd', day: 1000, worker: mail, clientId: mineClient.id),
+    );
+    await owner.sync.run();
+    await worker.sync.run();
+    expect(worker.clients.byId(mineClient.id), isNotNull);
+    expect(worker.protocols.byId(shown.id), isNotNull);
+    expect(worker.clients.byId(other.id), isNull);
+    expect(worker.protocols.byId(hidden.id), isNull);
+
+    // własnego klienta widzi także po zalogowaniu gdzie indziej
+    final own = Client(name: 'Sam dodał');
+    worker.clients.save(own);
+    expect((await worker.sync.run())!.sent, greaterThan(0));
+    final second = await device(mail);
+    await second.sync.run();
+    expect(second.clients.all().map((c) => c.id), contains(own.id));
+    await repo.delete((await repo.all()).singleWhere((u) => u.email == mail));
+  });
 }

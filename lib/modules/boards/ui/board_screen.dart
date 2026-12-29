@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:obwod/modules/boards/ui/board_scan_screen.dart';
 import 'package:obwod/core/ui/data_list.dart';
 import 'package:obwod/modules/protocols/ui/new_protocol.dart';
 import 'package:obwod/modules/protocols/ui/data_step.dart';
@@ -91,6 +92,16 @@ class _BoardScreenState extends State<BoardScreen> {
     if (result == null || !mounted) return;
     change(() => board.put(result.$1));
     if (result.$2) await edit(board.next(result.$1.row), isNew: true);
+  }
+
+  Future<void> scan() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => BoardScanScreen(board, onChange: change),
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   Future<void> rename() async {
@@ -206,6 +217,14 @@ class _BoardScreenState extends State<BoardScreen> {
         icon: const Icon(Icons.table_rows_outlined),
         label: const Text('Dodaj rząd'),
       ),
+      if (Platform.isAndroid && widget.app.access.edits('board')) ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: scan,
+          icon: const Icon(Icons.document_scanner_outlined),
+          label: const Text('Skanuj aparaty kamerą'),
+        ),
+      ],
       const SizedBox(height: 8),
       FilledButton.icon(
         onPressed: board.devices.any((d) => d.isCircuit) ? protocol : null,

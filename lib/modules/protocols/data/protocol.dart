@@ -1,4 +1,5 @@
 import 'package:obwod/core/data/database.dart';
+import 'package:obwod/core/util/dates.dart';
 import 'package:obwod/modules/protocols/data/forms.dart';
 import 'package:obwod/modules/protocols/ui/signature.dart';
 import 'package:obwod/modules/protocols/data/circuit.dart';
@@ -150,6 +151,17 @@ class Protocol {
       : text('stateNote').isNotEmpty
       ? 'do poprawy'
       : '';
+
+  /// Linijka na wydruk; pusta, dopóki nikt nie zatwierdził.
+  String get approvalLine {
+    final at = int.tryParse(text('stateAt'));
+    return !approved
+        ? ''
+        : [
+            'Zatwierdził: ${text('stateBy')}'.trim(),
+            if (at != null) formatDay(at),
+          ].join(', ');
+  }
 
   void mark(String state, String by, {String note = ''}) {
     extra['protocolState'] = state;

@@ -216,7 +216,35 @@ class _MeasureRowsState extends State<MeasureRows> {
           frame(r, 'Badany punkt', 'Usuń wiersz', [
             field(r, 'rodzaj', 'Rodzaj pomiaru', number: false),
             const SizedBox(height: 6),
-            field(r, 'wartosci', 'Wartości i jednostki', number: false),
+            for (final (i, (label, value)) in r.values.indexed) ...[
+              TextFormField(
+                key: ValueKey('${r.id}.w$i#$picked'),
+                initialValue: value,
+                decoration: InputDecoration(
+                  labelText: label.isEmpty ? 'Wartość' : label,
+                  isDense: true,
+                ),
+                onChanged: (v) => change(() {
+                  final list = r.values;
+                  // wyczyszczone pole zostaje, żeby można było wpisać od nowa
+                  list[i] = (label, v.trim().isEmpty ? '-' : v.trim());
+                  r.setValues(list);
+                }),
+              ),
+              const SizedBox(height: 6),
+            ],
+            TextButton.icon(
+              onPressed: () async {
+                final label = await askValueLabel(context);
+                if (label == null || !mounted) return;
+                change(() {
+                  r.setValues([...r.values, (label, '-')]);
+                  picked++;
+                });
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Dodaj wartość'),
+            ),
             const SizedBox(height: 8),
             chips(
               const {'C': 'pozytywna', 'NC': 'negatywna'},
@@ -246,4 +274,35 @@ class _MeasureRowsState extends State<MeasureRows> {
       ],
     },
   );
+}
+
+/// Nazwa nowej wartości, najlepiej z jednostką, np. „ρ [Ωm]”.
+Future<String?> askValueLabel(BuildContext context) async {
+  final text = TextEditingController();
+  final result = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Nazwa wartości i jednostka'),
+      content: TextField(
+        controller: text,
+        autofocus: true,
+        decoration: const InputDecoration(hintText: 'np. Długość [m]'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Anuluj'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(
+            context,
+            text.text.replaceAll(RegExp('[;:]'), ' ').trim(),
+          ),
+          child: const Text('Dodaj'),
+        ),
+      ],
+    ),
+  );
+  text.dispose();
+  return result == null || result.isEmpty ? null : result;
 }

@@ -52,6 +52,17 @@ class Sync extends SyncBase with SyncAuth, SyncState {
       if (apply && remote.isNotEmpty) {
         _dailyBackup();
         applyRemote(remote, result);
+        _noteCreated(remote);
+      }
+      if (apply && _jobsChanged()) {
+        // nowe zlecenie odsłania klienta, którego rekordy są starsze niż
+        // ostatnie pobranie, więc bierzemy wszystko od nowa
+        settings.set('sync.cursor', '');
+        final again = await _fetch(api);
+        if (free() && again.isNotEmpty) {
+          applyRemote(again, result);
+          _noteCreated(again);
+        }
       }
       await _push(api, result, () => apply && free(), confirmDeletes);
       final (files, failed) = await syncPhotoFiles(db, directory, api);
@@ -66,6 +77,34 @@ class Sync extends SyncBase with SyncAuth, SyncState {
       }
       rethrow;
     }
+  }
+
+  /// Klienci założeni przez tę osobę na innym urządzeniu też są „jej”.
+  void _noteCreated(List<Map<String, dynamic>> remote) {
+    if (!access.onlyMine) return;
+    final known = {...settings.get('mine.clients').split(',')};
+    final more = {
+      ...known,
+      for (final r in remote)
+        if (r['kind'] == 'client' && r['creator'] == email) r['rid'] as String,
+    }..remove('');
+    settings.set('mine.clients', more.join(','));
+  }
+
+  bool _jobsChanged() {
+    if (!access.onlyMine) return false;
+    final now = [
+      for (final r in db.select(
+        'SELECT DISTINCT client_id FROM jobs '
+        'WHERE deleted=0 AND worker=? AND client_id IS NOT NULL '
+        'ORDER BY client_id',
+        [email],
+      ))
+        r['client_id'] as String,
+    ].join(',');
+    if (now == settings.get('mine.jobs')) return false;
+    settings.set('mine.jobs', now);
+    return true;
   }
 
   /// Czy coś na tym urządzeniu czeka na wysłanie.
@@ -181,7 +220,7 @@ class Sync extends SyncBase with SyncAuth, SyncState {
               ? await api.call(
                   'POST',
                   recordsPath,
-                  body: {...body, 'kind': kind, 'rid': e.key},
+                  body: {...body, 'kind': kind, 'rid': e.key, 'creator': email},
                 )
               : await api.call(
                   'PATCH',

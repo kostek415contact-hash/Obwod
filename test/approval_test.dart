@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/clients/data/clients.dart';
@@ -88,5 +89,16 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Jest wersja 9.9.9'), findsOneWidget);
     expect(t.takeException(), isNull);
+  });
+
+  test('linijka „Zatwierdził” i wartości osobno', () {
+    final p = Protocol(clientId: 'c', title: 't');
+    expect(p.approvalLine, isEmpty);
+    p.mark('approved', 'Jan Testowy');
+    expect(p.approvalLine, startsWith('Zatwierdził: Jan Testowy, '));
+    final row = addOtherRow(p, 'r1')..set('wartosci', 'l [m]: 12; ρ: 50;  opis');
+    expect(row.values, [('l [m]', '12'), ('ρ', '50'), ('', 'opis')]);
+    row.setValues([('l [m]', '13;5'), ('', 'opis')]);
+    expect(row.get('wartosci'), 'l [m]: 13,5; opis');
   });
 }
