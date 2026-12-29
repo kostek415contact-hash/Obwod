@@ -8,6 +8,7 @@ import 'package:obwod/modules/protocols/ui/performer_picks.dart';
 import 'package:obwod/modules/protocols/ui/usb_warning.dart';
 import 'package:obwod/modules/protocols/ui/pdf_pages.dart';
 import 'package:obwod/modules/protocols/ui/pdf_choice.dart';
+import 'package:obwod/modules/protocols/ui/protocol_qr.dart';
 import 'package:obwod/modules/protocols/ui/help.dart';
 import 'package:flutter/services.dart';
 
@@ -289,6 +290,11 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         bottom: rail ? null : StepBar(p, tabs),
         actions: [
           helpMenu(),
+          IconButton(
+            onPressed: () => showProtocolQr(context, widget.app, p),
+            icon: const Icon(Icons.qr_code_2),
+            tooltip: 'Kod QR',
+          ),
           if (!rail && widget.app.access.edits('protocol'))
             IconButton(
               onPressed: costing,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/modules/protocols/ui/protocol_qr.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/core/util/dates.dart';
@@ -168,6 +169,11 @@ class LockedProtocol extends StatelessWidget {
     appBar: AppBar(
       title: const Text('Protokół'),
       actions: [
+        IconButton(
+          onPressed: () => showProtocolQr(context, app, p),
+          icon: const Icon(Icons.qr_code_2),
+          tooltip: 'Kod QR',
+        ),
         IconButton(
           onPressed: onPdf,
           icon: const Icon(Icons.picture_as_pdf),

@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.78.0
+
+- Protokół: przycisk „Kod QR” pokazuje sam kod na ekranie i robi naklejkę PDF (90 × 50 mm) do rozdzielnicy.
+
 ## 0.77.0
 
 - Faktury: przycisk „Faktura” w wycenie pokazuje dane do przepisania (dotknięcie kopiuje), rabat rozłożony na pozycje, pro forma w PDF i pole na numer wystawionej faktury. Obwód sam faktur nie wystawia i nie łączy się z KSeF.
