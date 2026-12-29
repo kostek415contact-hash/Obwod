@@ -23,8 +23,8 @@ List<pw.Widget> resultsSection(PdfContext x) {
   return [
     mark('wyniki'),
     bar('Wyniki pomiarowe', size: 13),
-    for (final net in x.nets) ...[
-      if (net != x.nets.first) pw.SizedBox(height: 12),
+    for (final net in x.loopNets) ...[
+      if (net != x.loopNets.first) pw.SizedBox(height: 12),
       pw.NewPage(freeSpace: 100),
       mark(x.loopTitle(net)),
       bar(x.loopTitle(net), size: 9),

@@ -52,7 +52,7 @@ bool expired(Protocol p, String key) {
 List<String> missingReadings(Protocol p, Circuit c) {
   final a = p.assessCircuit(c);
   return [
-    if (a.loop == Verdict.incomplete) c.zs == null ? 'Zs' : 'zabezpieczenia',
+    if (a.loop == Verdict.incomplete) c.zs == null ? 'Zs' : 'In zabezpieczenia',
     if (a.insulation == Verdict.incomplete) 'izolacji',
     if (a.rcd == Verdict.incomplete) 'czasu RCD',
   ];

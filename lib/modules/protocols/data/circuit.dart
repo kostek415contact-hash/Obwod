@@ -65,6 +65,7 @@ class Circuit {
     this.ia,
     this.zs,
     this.zn,
+    this.noLoop = false,
     this.phases = 1,
     this.testVoltage = 500,
     this.riso,
@@ -118,6 +119,9 @@ class Circuit {
   /// Prąd znamionowy zabezpieczenia i ręcznie podany prąd wyłączający (inne).
   /// [riso] to jedna wartość izolacji z protokołów sprzed wersji 0.6.
   double? zn;
+
+  /// Wiersz z samą izolacją, RCD albo ciągłością: pętli tu się nie mierzy.
+  bool noLoop;
 
   /// Prąd zwarciowy L-N, z pętli mierzonej pod kątem zabezpieczenia.
   double? shortCurrentN(double u0) => zn == null || zn == 0 ? null : u0 / zn!;
@@ -198,6 +202,7 @@ class Circuit {
     'ia': ia,
     'zs': zs,
     if (zn != null) 'zn': zn,
+    if (noLoop) 'noLoop': true,
     'phases': phases,
     'testVoltage': testVoltage,
     'riso': riso,
@@ -242,6 +247,7 @@ class Circuit {
       ia: n('ia'),
       zs: n('zs'),
       zn: n('zn'),
+      noLoop: j['noLoop'] as bool? ?? false,
       phases: (j['phases'] as num?)?.toInt() ?? 1,
       testVoltage: (j['testVoltage'] as num?)?.toInt() ?? 500,
       riso: n('riso'),

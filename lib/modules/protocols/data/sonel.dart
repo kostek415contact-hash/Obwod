@@ -24,7 +24,7 @@ class SonelImport {
   final String serial;
 
   /// Pomiary uziemienia: protokół nie ma na nie miejsca, więc tylko lista.
-  final List<String> earth;
+  final List<({String id, String name, String value})> earth;
 }
 
 /// „0.82 Ω”, „581 MΩ”, „>2.00 GΩ” jako liczba w jednostce podstawowej.
@@ -145,7 +145,17 @@ SonelImport readSonel(String path) {
     for (final r in read('ZLN')) {
       cell(r, r['MIE_ZLN_TIME']).zn = _number(r['MIE_ZLN_ZLN']);
     }
-    final earth = [for (final r in read('RE')) '${r['MIE_RE_RE']}'];
+    final earth = [
+      for (final r in read('RE'))
+        if (_number(r['MIE_RE_RE']) case final value?)
+          (
+            id:
+                're-${r['MIE_Bank']}-${r['MIE_Cell']}-'
+                '${_time(r['MIE_RE_TIME'])?.millisecondsSinceEpoch ?? 0}',
+            name: 'Pomiar ${r['MIE_Bank']}/${r['MIE_Cell']}',
+            value: formatNumber(value),
+          ),
+    ];
     final meter = db.select('SELECT MIE_TextName FROM METERS');
     final serial = RegExp(r'SN: *([0-9A-Za-z]+)')
         .firstMatch(meter.isEmpty ? '' : '${meter.first['MIE_TextName']}')?[1];

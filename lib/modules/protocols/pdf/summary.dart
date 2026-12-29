@@ -137,7 +137,7 @@ List<pw.Widget> statisticsSection(PdfContext x) {
   final mark = x.mark;
   final bar = x.bar;
   final tests = <(String, List<Verdict>)>[
-    for (final n in x.nets)
+    for (final n in x.loopNets)
       (x.loopTitle(n), [for (final r in x.on(n)) r.a.loop]),
     if (rcds.isNotEmpty) (rcdTitle, [for (final r in rcds) r.a.rcd!]),
     (isoTitle, [for (final r in x.insulated) r.a.insulation!]),

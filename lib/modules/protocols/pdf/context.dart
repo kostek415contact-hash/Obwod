@@ -81,16 +81,26 @@ class PdfContext {
       'Pętla zwarcia L-N, ochrona przed prądem zwarciowym (PN-HD 60364-4-43)';
   late final rooms = {for (final r in all) placeName(r.c.level, r.c.room)};
   late final nets = protocol.usedNetworks;
+
+  /// Układy, w których jest co pokazać w tabeli pętli.
+  late final loopNets = [
+    for (final n in nets)
+      if (on(n).isNotEmpty) n,
+  ];
   String loopTitle(String net) =>
       '($net) Badanie ochrony przed porażeniem przez samoczynne wyłączenie';
-  List<PdfRow> on(String net) =>
-      all.where((r) => protocol.networkOf(r.c) == net).toList();
+  List<PdfRow> on(String net) => all
+      .where(
+        (r) =>
+            protocol.networkOf(r.c) == net && !(r.c.noLoop && r.c.zs == null),
+      )
+      .toList();
   late final rcdTitle = 'Badanie wyłączników różnicowoprądowych';
   late final isoTitle = 'Badanie rezystancji izolacji';
   late final peTitle = 'Badanie ciągłości przewodów ochronnych';
   late final titles = [
     if (all.isNotEmpty) ...[
-      for (final n in nets) loopTitle(n),
+      for (final n in loopNets) loopTitle(n),
       if (phaseNeutral.isNotEmpty) zlnTitle,
       if (rcds.isNotEmpty) rcdTitle,
       isoTitle,

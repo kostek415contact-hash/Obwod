@@ -62,7 +62,9 @@ Assessment assess(
     zsMax = u0 / c.tripCurrent! * (strict ? 2 / 3 : 1);
   }
   var loop = Verdict.ok;
-  if (c.zs == null || zsMax == null) {
+  if (c.noLoop && c.zs == null) {
+    // nic do oceny
+  } else if (c.zs == null || zsMax == null) {
     loop = Verdict.incomplete;
   } else if (c.zs! > zsMax) {
     loop = Verdict.fail;

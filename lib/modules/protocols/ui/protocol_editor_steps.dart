@@ -80,6 +80,7 @@ extension _Steps on _ProtocolEditorState {
     children: [
       PerformerBar(widget.app, p, change: change, onAdd: protocolData),
       UsbCheckBanner(p, change: change),
+      MissingFuseBar(p, change: change),
       Expanded(child: points()),
     ],
   );

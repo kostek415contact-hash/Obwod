@@ -11,7 +11,18 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 
 class Pe6Import {
-  Pe6Import(this.circuits, this.skipped);
+  Pe6Import(
+    this.circuits,
+    this.skipped, {
+    this.forms = const {},
+    this.unrated = 0,
+  });
+
+  /// Oględziny w postaci pól protokołu.
+  final Map<String, String> forms;
+
+  /// Pozycje oględzin z oceną, której program nie rozumie.
+  final int unrated;
   final List<Circuit> circuits;
 
   /// Tabele z wierszami, których nie wczytujemy: nazwa i liczba wierszy.
@@ -21,6 +32,61 @@ class Pe6Import {
 const _loop = 'TableR01';
 const _rcd = 'TableR05';
 const _continuity = 'TableR06';
+
+/// Początki pytań z załączników 7 w PE6 i nasze pozycje oględzin.
+const _visual = {
+  'Sposób ochrony przed porażeniem': 'ochrona',
+  'Występowanie przegród ogniowych': 'pozar',
+  'Dobór przewodów z uwagi': 'przewody',
+  'Dobór i nastawienie urządzeń': 'aparaty',
+  'Dobór, lokalizacja i montaż ochrony przeciwprzepięciowej': 'spd',
+  'Występowanie i prawidłowe umieszczenie': 'odlaczanie',
+  'Dobór urządzeń i środków ochrony': 'wplywy',
+  'Prawidłowe oznaczenie przewodów neutralnych': 'barwy',
+  'Występowanie schematów': 'schematy',
+  'Oznaczenie obwodów': 'opisy',
+  'Poprawność połączeń': 'polaczenia',
+  'Występowanie i ciągłość przewodów ochronnych': 'pe',
+  'Dostępność urządzeń': 'dostep',
+  'Zastosowane środki ochrony przed zakłóceniami': 'emc',
+  'Uziemienie części przewodzących': 'uziemienie',
+  'Dobór i montaż systemów kablowych': 'trasy',
+};
+
+/// Kod 1 to ocena pozytywna: tak samo PE6 zapisuje wiersze z dobrym wynikiem.
+/// Innych kodów nie zgadujemy.
+(Map<String, String>, int) _inspection(Database db, Set<String> tables) {
+  if (!tables.contains('SettingShortTable')) return (const {}, 0);
+  final codes = <String, Set<String>>{};
+  final notes = <String, String>{};
+  for (final r in db.select(
+    'SELECT SET_Value1, SET_Value2, SET_Value3 FROM SettingShortTable '
+    "WHERE SET_Key LIKE 'ZALACZNIK.Zalacznik7.%.Table_A'",
+  )) {
+    final question = '${r['SET_Value1'] ?? ''}'.trim();
+    final key = _visual.entries
+        .where((e) => question.startsWith(e.key))
+        .firstOrNull
+        ?.value;
+    if (key == null) continue;
+    codes.putIfAbsent(key, () => {}).add('${r['SET_Value2'] ?? ''}'.trim());
+    final note = '${r['SET_Value3'] ?? ''}'.trim();
+    if (note.isNotEmpty && note != 'Brak') notes[key] = note;
+  }
+  final forms = <String, String>{};
+  var unrated = 0;
+  for (final e in codes.entries) {
+    if (e.value.length == 1 && e.value.single == '1') {
+      forms['visual.${e.key}'] = 'C';
+    } else {
+      unrated++;
+    }
+    if (notes[e.key] case final note?) forms['visual.${e.key}.n'] = note;
+  }
+  if (codes.isNotEmpty) forms['visual'] = '1';
+  return (forms, unrated);
+}
+
 const _insulation = [
   'TableR07',
   'TableR08',
@@ -192,7 +258,7 @@ Pe6Import readPe6(String path) {
                   )
                   .firstOrNull
             : null;
-        final c = point ?? create(table, r);
+        final c = point ?? (create(table, r)..noLoop = true);
         c
           ..isoShared = false
           ..phases = three ? 3 : 1
@@ -210,7 +276,10 @@ Pe6Import readPe6(String path) {
       // prąd różnicowy bywa zapisany w amperach
       if (ma != null && ma < 1) ma *= 1000;
       final c =
-          samePoint(r, (c) => !c.hasRcd) ?? (create(_rcd, r)..isoShared = true);
+          samePoint(r, (c) => !c.hasRcd) ??
+          (create(_rcd, r)
+            ..isoShared = true
+            ..noLoop = true);
       c
         ..rcdMa = ma?.round() ?? 30
         ..rcdType = _text(r, 'FuseType')
@@ -222,7 +291,9 @@ Pe6Import readPe6(String path) {
     for (final r in rows(_continuity)) {
       final c =
           samePoint(r, (c) => c.pe == null) ??
-          (create(_continuity, r)..isoShared = true);
+          (create(_continuity, r)
+            ..isoShared = true
+            ..noLoop = true);
       c.pe = _number(r, 'Rs');
     }
 
@@ -235,7 +306,8 @@ Pe6Import readPe6(String path) {
       final n = rows(t).length;
       if (n > 0) skipped[t] = n;
     }
-    return Pe6Import(circuits, skipped);
+    final (forms, unrated) = _inspection(db, tables);
+    return Pe6Import(circuits, skipped, forms: forms, unrated: unrated);
   } on SqliteException {
     throw const FormatException('Nie da się odczytać pliku PE6.');
   } on TypeError {

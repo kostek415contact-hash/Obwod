@@ -1,6 +1,8 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:obwod/modules/protocols/data/gaps.dart';
 import 'package:obwod/modules/protocols/data/shared.dart';
 import 'package:obwod/core/util/input.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
@@ -22,7 +24,7 @@ enum Test {
   Verdict? verdict(Protocol p, Circuit c) {
     final a = p.assessCircuit(c);
     return switch (this) {
-      Test.loop => a.loop,
+      Test.loop => c.noLoop && c.zs == null ? null : a.loop,
       Test.rcd => a.rcd,
       Test.insulation => a.insulation,
       Test.continuity =>
@@ -73,6 +75,24 @@ class CircuitTable extends StatelessWidget {
   /// dopiero po przerwie. Bez tego działa jak [change].
   final void Function(VoidCallback)? typed;
   final void Function(Circuit) onEdit, onDuplicate, onRemove;
+
+  /// Ostatnie naciśnięcie wiersza, do rozpoznania podwójnego kliknięcia.
+  static (String, Duration, Offset)? _pressed;
+
+  /// Słucha samych naciśnięć, więc działa też nad polami do wpisywania i nie
+  /// opóźnia pojedynczego kliknięcia.
+  void _press(Circuit c, PointerDownEvent e) {
+    if (e.buttons != kPrimaryButton) return;
+    final last = _pressed;
+    _pressed = (c.id, e.timeStamp, e.position);
+    if (last != null &&
+        last.$1 == c.id &&
+        e.timeStamp - last.$2 < kDoubleTapTimeout &&
+        (e.position - last.$3).distance < kDoubleTapSlop) {
+      _pressed = null;
+      onEdit(c);
+    }
+  }
 
   static const _dense = InputDecoration(
     isDense: true,
@@ -178,7 +198,10 @@ class CircuitTable extends StatelessWidget {
         final text = switch (a.verdict) {
           Verdict.ok => '✓ dobra',
           Verdict.fail => '✕ ${a.problems.join(', ')}',
-          Verdict.incomplete => 'brak pomiaru',
+          Verdict.incomplete => switch (missingReadings(p, c)) {
+            [] => 'brak pomiaru',
+            final missing => 'brak: ${missing.join(', ')}',
+          },
         };
         // ocena pojawia się płynnie po wpisaniu wyniku
         return Align(
@@ -403,7 +426,11 @@ class CircuitTable extends StatelessWidget {
                               child: Text('${numbers[c.id]}'),
                             ),
                             for (final col in columns)
-                              cell(col.width, col.cell(c)),
+                              Listener(
+                                onPointerDown: (e) => _press(c, e),
+                                behavior: HitTestBehavior.opaque,
+                                child: cell(col.width, col.cell(c)),
+                              ),
                             if (!sheet)
                               SizedBox(
                                 width: 30,

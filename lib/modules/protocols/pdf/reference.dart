@@ -33,7 +33,7 @@ List<pw.Widget> legendSection(PdfContext x) {
   return [
     mark('legenda'),
     bar('Legenda', size: 12),
-    for (final net in x.nets)
+    for (final net in x.loopNets)
       ...part(x.loopTitle(net), [
         'Wyłącznik: nazwa elementu zabezpieczającego obwód',
         'Typ: charakterystyka zabezpieczenia',

@@ -9,11 +9,13 @@ import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/core/ui/progress_dialog.dart';
 import 'package:obwod/core/util/files.dart';
 import 'package:obwod/modules/boards/data/boards.dart';
+import 'package:obwod/modules/protocols/data/earth.dart';
 import 'package:obwod/modules/protocols/data/gaps.dart';
 import 'package:obwod/modules/protocols/data/mpi520.dart';
 import 'package:obwod/modules/protocols/data/mpi520_port.dart';
 import 'package:obwod/modules/protocols/data/pe6.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/data/rows.dart';
 import 'package:obwod/modules/protocols/data/sonel.dart';
 import 'package:obwod/modules/protocols/ui/usb_warning.dart';
 
@@ -174,6 +176,22 @@ Future<void> saveMeterDump(BuildContext context) async {
   }
 }
 
+/// Dopisuje pomiary uziemienia z miernika do tabeli uziemień; oddaje liczbę
+/// nowych. Wymaganej wartości miernik nie zna.
+int addEarth(Protocol p, SonelImport data) {
+  var added = 0;
+  for (final e in data.earth) {
+    final row = EarthRow(p, e.id);
+    if (row.get('r').isNotEmpty) continue;
+    row.set('n', nextOrder(p, 'earth'));
+    row.set('name', e.name);
+    row.set('r', e.value);
+    p.forms['earth'] = '1';
+    added++;
+  }
+  return added;
+}
+
 /// Pyta o zabezpieczenie i dopisuje do protokołu tylko nowe punkty.
 Future<void> addMeterPoints(
   BuildContext context,
@@ -187,44 +205,17 @@ Future<void> addMeterPoints(
   final notes = data.notes.map((n) => ' $n').join();
   final known = {for (final c in p.circuits) c.id};
   final added = data.circuits.where((c) => !known.contains(c.id)).toList();
-  if (added.isEmpty) return say('Nie ma nowych pomiarów do dodania.$notes');
+  if (added.isEmpty) {
+    var earth = 0;
+    change(() => earth = addEarth(p, data));
+    return say(
+      earth == 0
+          ? 'Nie ma nowych pomiarów do dodania.$notes'
+          : 'Dodano uziemienia: $earth.$notes',
+    );
+  }
   // miernik nie wie, jakie jest zabezpieczenie, a od niego zależy ocena Zs
-  final fuse = await showSheet<(String, double?)>(
-    context,
-    (c) => SheetFrame(
-      title: 'Zabezpieczenie dla ${added.length} pomiarów',
-      actions: [
-        OutlinedButton(
-          onPressed: () => Navigator.pop(c),
-          child: const Text('Anuluj'),
-        ),
-      ],
-      child: Column(
-        children: [
-          for (final (type, amps) in [
-            ('B', 10),
-            ('B', 16),
-            ('B', 20),
-            ('B', 25),
-            ('C', 16),
-            ('C', 20),
-          ])
-            Card(
-              child: ListTile(
-                title: Text('$type$amps'),
-                onTap: () => Navigator.pop(c, (type, amps.toDouble())),
-              ),
-            ),
-          Card(
-            child: ListTile(
-              title: const Text('Uzupełnię przy każdym obwodzie'),
-              onTap: () => Navigator.pop(c, ('B', null)),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+  final fuse = added.isEmpty ? null : await pickFuse(context, added.length);
   if (fuse == null || !context.mounted) return;
   for (final c in added) {
     c
@@ -241,10 +232,11 @@ Future<void> addMeterPoints(
       p.extra['meterSerial'] = data.serial;
     }
     p.circuits.addAll(added);
+    addEarth(p, data);
   });
   say(
     'Dodano obwodów: ${added.length}.'
-    '${data.earth.isEmpty ? '' : ' Uziemienie (${data.earth.join(', ')}) wpisz w uwagach.'}'
+    '${data.earth.isEmpty ? '' : ' Uziemienia: ${data.earth.length}, w „Innych pomiarach”; uzupełnij wymaganą wartość.'}'
     '$notes',
   );
 }
@@ -284,7 +276,108 @@ Future<void> importFromPe6(
       ? ''
       : ' Nie wczytano $left wierszy z innych badań '
             '(${data.skipped.keys.join(', ')}).';
-  if (added.isEmpty) return say('Nie ma nowych punktów do dodania.$rest');
-  change(() => p.circuits.addAll(added));
-  say('Dodano punktów: ${added.length}. Sprawdź je przed wydrukiem.$rest');
+  // punkty wczytane starszą wersją: oznacz te bez pętli
+  final bare = {
+    for (final c in data.circuits)
+      if (c.noLoop) c.id,
+  };
+  final fix = [
+    for (final c in p.circuits)
+      if (bare.contains(c.id) && !c.noLoop) c,
+  ];
+  // wpisanych już ocen i uwag nie nadpisujemy
+  final forms = {
+    for (final e in data.forms.entries)
+      if (!p.forms.containsKey(e.key)) e.key: e.value,
+  };
+  if (added.isEmpty && forms.isEmpty && fix.isEmpty) {
+    return say('Nie ma nic nowego do dodania.$rest');
+  }
+  change(() {
+    for (final c in fix) {
+      c.noLoop = true;
+    }
+    p.circuits.addAll(added);
+    p.forms.addAll(forms);
+  });
+  final rated = forms.values.where((v) => v == 'C').length;
+  say(
+    'Dodano punktów: ${added.length}. '
+    '${rated == 0 ? '' : 'Oględziny: $rated pozycji jako zgodne. '}'
+    '${data.unrated == 0 ? '' : 'Oceń ręcznie oględziny: ${data.unrated}. '}'
+    'Sprawdź wszystko przed wydrukiem.$rest',
+  );
+}
+
+/// Zabezpieczenie dla wielu punktów naraz; bez In, gdy każdy ma inne.
+Future<(String, double?)?> pickFuse(BuildContext context, int count) =>
+    showSheet<(String, double?)>(
+      context,
+      (c) => SheetFrame(
+        title: 'Zabezpieczenie dla $count pomiarów',
+        actions: [
+          OutlinedButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Anuluj'),
+          ),
+        ],
+        child: Column(
+          children: [
+            for (final (type, amps) in [
+              for (final a in [6, 10, 16, 20, 25, 32]) ('B', a),
+              for (final a in [10, 16, 20, 25, 32]) ('C', a),
+            ])
+              Card(
+                child: ListTile(
+                  title: Text('$type$amps'),
+                  onTap: () => Navigator.pop(c, (type, amps.toDouble())),
+                ),
+              ),
+            Card(
+              child: ListTile(
+                title: const Text('Uzupełnię przy każdym obwodzie'),
+                onTap: () => Navigator.pop(c, ('B', null)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+/// Pasek nad pomiarami, gdy punktom z pętlą brakuje zabezpieczenia.
+class MissingFuseBar extends StatelessWidget {
+  const MissingFuseBar(this.protocol, {super.key, required this.change});
+
+  final Protocol protocol;
+  final void Function([VoidCallback?]) change;
+
+  @override
+  Widget build(BuildContext context) {
+    final bare = [
+      for (final c in protocol.circuits)
+        if (c.zs != null && c.amps == null && c.ia == null) c,
+    ];
+    if (bare.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: FilledButton.tonalIcon(
+          icon: const Icon(Icons.electric_bolt),
+          label: Text('Ustaw zabezpieczenie dla ${bare.length} punktów bez In'),
+          onPressed: () async {
+            final fuse = await pickFuse(context, bare.length);
+            if (fuse == null || fuse.$2 == null) return;
+            change(() {
+              for (final c in bare) {
+                c
+                  ..type = fuse.$1
+                  ..amps = fuse.$2;
+              }
+            });
+          },
+        ),
+      ),
+    );
+  }
 }

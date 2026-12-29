@@ -1,5 +1,15 @@
 # Zmiany
 
+## 0.64.0
+
+- Import `.pe6` wczytuje oględziny (załączniki 7) do kroku „Oględziny”.
+- Wiersze z samą izolacją, RCD albo ciągłością nie wymagają już pętli zwarcia.
+  Punkty wczytane wcześniej poprawia ponowny import tego samego pliku.
+- Uziemienia z `.val6` trafiają do „Innych pomiarów”.
+- Ocena w arkuszu mówi, czego brakuje, zamiast samego „brak pomiaru”.
+- Zabezpieczenie można ustawić naraz wszystkim punktom, które go nie mają.
+- Podwójne kliknięcie wiersza otwiera edycję punktu.
+
 ## 0.63.1
 
 - Po odczycie z miernika przez USB duże ostrzeżenie: odczyt niesprawdzony,
