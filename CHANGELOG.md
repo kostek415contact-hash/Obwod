@@ -1,5 +1,15 @@
 # Zmiany
 
+## 0.73.0
+
+- „Nowy serwer”: jeden skrypt dla Proxmoxa (kontener, serwer, kopie, aktualizacje) i szukanie serwera w sieci domowej.
+- „Serwer i Proxmox”: rozmiar danych i kopie na serwerze, „Kopia teraz”; start, restart, zatrzymanie, migawki i przydział kontenera przez token ograniczony do tego kontenera.
+- Żeby widzieć stan kopii, uruchom w kontenerze jeszcze raz serwer-kopie.sh.
+- Poprawione: po przywróceniu serwera przy kilku osobach urządzenie nie wysyła już cudzych zmian jako swoich (mogły zniknąć).
+- Poprawione: po cofnięciu migawki urządzenia zauważają to i dosyłają swoje zmiany.
+- Poprawione: próba przywrócenia na komputerze liczy wpisy z właściwej tabeli.
+- Usunięte stare scalanie i przestarzałe testy.
+
 ## 0.72.0
 
 - Synchronizacja po polach: program wysyła i pobiera pojedyncze zmiany (kolekcja „changes”). Dwie osoby mogą poprawiać ten sam dokument i nic nie ginie.

@@ -9,7 +9,8 @@ import 'package:obwod/modules/protocols/data/explain.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/pdf/protocol_pdf.dart';
 import 'package:obwod/modules/sync/data/documents.dart';
-import 'package:obwod/modules/sync/data/merge.dart';
+
+import 'support/two_devices.dart';
 
 void main() {
   test('zdjęcia zapisują się z protokołem i łączą z dwóch urządzeń', () {
@@ -26,7 +27,7 @@ void main() {
     repo.save(p);
     final remote = readDocs(db, 'protocol')[p.id]!;
 
-    final merged = mergeDocs('protocol', base, local, remote)!;
+    final merged = together('protocol', base, local, remote);
     writeDoc(db, 'protocol', p.id, merged);
     expect(repo.all().single.pictures, unorderedEquals(['a', 'b']));
     db.close();

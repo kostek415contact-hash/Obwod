@@ -84,14 +84,22 @@ mixin SyncAuth on SyncBase {
     );
   }
 
-  /// Serwer przywrócono z kopii: pobieramy wszystko od nowa, a zmiany,
-  /// których serwer już nie ma, wysyłamy jeszcze raz. Nic nie ginie.
+  /// Serwer przywrócono z kopii: patrz [resend].
   void _noteRestore(Map<String, dynamic> record) {
     if (!record.containsKey('epoch')) return;
     final epoch = record['epoch'] as String? ?? '';
     if (epoch == settings.get('sync.epoch')) return;
     settings.set('sync.epoch', epoch);
-    db.execute('UPDATE changes SET sent=0');
+    resend();
+  }
+
+  /// Serwer cofnął się w czasie: pobieramy wszystko od nowa i jeszcze raz
+  /// wysyłamy swoje zmiany i zdjęcia. Cudzych serwer nie przyjmie (sprawdza
+  /// autora), więc każdy dosyła tylko własne.
+  void resend() {
+    db.execute('UPDATE changes SET sent=0 WHERE author=?', [
+      settings.get('sync.email'),
+    ]);
     db.execute('DELETE FROM photo_uploads');
     settings.set('sync.cursor', '');
   }

@@ -110,6 +110,18 @@ class ChangeApi {
     return missing.length < group.length && await _batch(missing);
   }
 
+  /// Numer, pod którym serwer ma zmianę [cid], albo null.
+  Future<int?> position(String cid) async {
+    final r = await api.call(
+      'GET',
+      _records,
+      query: {'filter': 'cid=${_quoted(cid)}', 'skipTotal': '1'},
+    );
+    final items = r['items'] as List;
+    if (items.isEmpty) return null;
+    return ((items.first as Map)['seq'] as num).toInt();
+  }
+
   static String _quoted(String s) => "'${s.replaceAll("'", r"\'")}'";
 
   /// Zmiany nowsze niż [after] w kolejności nadanej przez serwer i numer

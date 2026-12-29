@@ -109,7 +109,7 @@ check_archive() { # check_archive PLIK
   if tar -xzf "$1" -C "$t" 2>/dev/null && [ -f "$t/data.db" ] &&
     [ "$(sqlite3 "$t/data.db" 'PRAGMA integrity_check;')" = ok ]; then
     records=$(sqlite3 "$t/data.db" 'SELECT count(*) FROM changes;' 2>/dev/null ||
-    sqlite3 "$t/data.db" 'SELECT count(*) FROM records;' 2>/dev/null || echo "?")
+      sqlite3 "$t/data.db" 'SELECT count(*) FROM records;' 2>/dev/null || echo "?")
     mkdir "$t/data"
     cp "$t/data.db" "$t/data/"
     [ -d "$t/pb_migrations" ] || mkdir "$t/pb_migrations"
@@ -142,6 +142,32 @@ restore_test() {
   fi
 }
 
+# stan dla właściciela w programie; tylko gdy serwer działa (są pliki -wal)
+status() {
+  db=$(data_of glowna)/data.db
+  [ -f "$db-wal" ] || return 0
+  line() { sed -n "s/^$1: //p" "$STATE" 2>/dev/null | tail -n 1 | sed "s/'/''/g"; }
+  size=$(($(du -sk "$(dirname "$db")" | cut -f1) * 1024))
+  files=0
+  if [ -d "$(dirname "$db")/storage" ]; then
+    files=$(($(du -sk "$(dirname "$db")/storage" | cut -f1) * 1024))
+  fi
+  version=$("$DIR/pocketbase" --version 2>/dev/null | awk '{print $NF}' | tr -cd '0-9.')
+  sqlite3 "$db" ".timeout 10000" "UPDATE server_status SET
+    data_bytes=$((size - files)), files_bytes=$files, version='$version',
+    backup='$(line 'Ostatnia kopia')', second='$(line 'Druga kopia')',
+    restore='$(line 'Próba przywrócenia')', updated='$(now)';" 2>/dev/null || true
+}
+
+# „Kopia teraz” z programu: tylko znacznik w bazie, żadnych poleceń
+asked() {
+  db=$(data_of glowna)/data.db
+  [ -f "$db-wal" ] || return 0
+  [ "$(sqlite3 "$db" ".timeout 10000" 'SELECT requested FROM server_status;' 2>/dev/null)" = 1 ] || return 0
+  sqlite3 "$db" ".timeout 10000" 'UPDATE server_status SET requested=0;'
+  run
+}
+
 run() {
   mkdir -p "$DEST"
   chmod 700 "$DEST"
@@ -154,6 +180,7 @@ run() {
   if [ ! -f "$DEST/.test" ] || [ -n "$(find "$DEST/.test" -mtime +6)" ]; then
     restore_test || result=1
   fi
+  status
   return $result
 }
 
@@ -195,6 +222,7 @@ restore() { # restore PLIK [glowna|testowa]
 
 case "${1:-teraz}" in
   teraz) run ;;
+  prosba) asked ;;
   test) restore_test ;;
   stan)
     cat "$STATE" 2>/dev/null || echo "Nie ma jeszcze żadnej kopii."
@@ -253,8 +281,30 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
+cat > "$UNITS/obwod-prosba.service" <<EOF
+[Unit]
+Description=Kopia na prośbę z programu
+
+[Service]
+Type=oneshot
+ExecStart=$BIN/obwod-kopia prosba
+EOF
+cat > "$UNITS/obwod-prosba.timer" <<'EOF'
+[Unit]
+Description=Sprawdza, czy program prosi o kopię
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
+EOF
 if [ -z "${SKIP_SERVICE:-}" ]; then
   systemctl daemon-reload
+  systemctl enable obwod-prosba.timer
+  systemctl restart obwod-prosba.timer
   systemctl enable obwod-kopia.timer
   systemctl restart obwod-kopia.timer
   echo "Włączone: kopia codziennie około 2:30. Robię pierwszą teraz:"

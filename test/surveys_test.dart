@@ -10,7 +10,8 @@ import 'package:obwod/main.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/pdf/protocol_pdf.dart';
 import 'package:obwod/modules/sync/data/documents.dart';
-import 'package:obwod/modules/sync/data/merge.dart';
+
+import 'support/two_devices.dart';
 
 import 'support/nav.dart';
 
@@ -75,7 +76,7 @@ void main() {
     });
     Map<String, dynamic> merged(Doc base, Doc a, Doc b) =>
         jsonDecode(
-              mergeDocs('protocol', base, a, b)!.data['data'] as String,
+              together('protocol', base, a, b).data['data'] as String,
             )['forms']
             as Map<String, dynamic>;
     expect(merged(doc(null), doc({'visual': '1'}), doc({'supply': '1'})), {

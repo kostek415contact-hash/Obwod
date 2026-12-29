@@ -2,6 +2,37 @@
 
 ![Trzy kroki](img/kroki.png)
 
+## Najprościej: jeden skrypt
+
+Na **hoście** Proxmox (kliknij serwer po lewej, potem **Shell**) wklej:
+
+```
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Obwod/main/tools/proxmox-obwod.sh)"
+```
+
+Skrypt zakłada kontener z Debianem (1 rdzeń, 512 MB, 8 GB, adres z DHCP),
+instaluje serwer (zapyta o e-mail i hasło administratora panelu), włącza kopie i
+aktualizacje, a na końcu wypisuje adres i kod dla programu. Potem ustaw w routerze
+stały adres dla kontenera i przejdź do kroku 3. W programie: **Synchronizacja →
+Nowy serwer → Szukaj w sieci domowej**.
+
+Kroki 1 i 2 poniżej to to samo ręcznie.
+
+## Zarządzanie kontenerem z programu
+
+Start, restart, migawki i przydział pamięci: **Synchronizacja → Serwer i
+Proxmox**. Dla kontenera, który już masz, wpisz tam jego numer, skopiuj
+polecenie, wklej je na hoście Proxmox, a wypisany kod wklej w programie.
+
+Kod daje prawa tylko do tego jednego kontenera (rola `ObwodKontener`, użytkownik
+`obwod@pve`). Trzymaj go jak hasło; program zapisuje go w magazynie haseł
+systemu. Ponowne uruchomienie polecenia unieważnia poprzedni kod dla tego
+kontenera. Żeby odebrać dostęp: `pveum user token remove obwod@pve obwodNUMER`.
+Panelu Proxmoxa (port 8006) nie przekierowuj na routerze — poza domem przez VPN.
+
+Migawka to nie kopia zapasowa, a jej cofnięcie usuwa z serwera wszystko, co
+przyszło później (urządzenia dosyłają tylko to, co same zrobiły).
+
 ## Krok 1. Zainstaluj PocketBase
 
 W Proxmoxie kliknij swój serwer po lewej, potem **Shell**:

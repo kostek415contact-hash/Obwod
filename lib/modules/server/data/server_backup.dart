@@ -246,8 +246,12 @@ int _check(String archive) {
     try {
       final ok = db.select('PRAGMA integrity_check').first.values.first;
       if (ok != 'ok') throw const FormatException('Uszkodzona baza.');
-      return db.select('SELECT count(*) FROM records').first.values.first
-          as int;
+      // „records” zostają tylko w kopiach sprzed przejścia na zmiany pól
+      final table = db.select(
+        "SELECT 1 FROM sqlite_master WHERE name='changes'",
+      );
+      final name = table.isEmpty ? 'records' : 'changes';
+      return db.select('SELECT count(*) FROM $name').first.values.first as int;
     } finally {
       db.close();
     }

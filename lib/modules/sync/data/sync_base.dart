@@ -5,7 +5,6 @@ import 'package:obwod/modules/settings/data/settings.dart';
 import 'package:obwod/modules/sync/data/api.dart';
 import 'package:obwod/modules/users/data/access.dart';
 
-const recordsPath = '/api/collections/records/records';
 const usersPath = '/api/collections/users';
 
 /// Wspólne dla części synchronizacji: baza, katalog i zapisane ustawienia.

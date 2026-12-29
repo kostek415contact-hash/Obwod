@@ -5,6 +5,8 @@ import 'package:obwod/core/app.dart';
 import 'package:obwod/modules/settings/ui/backup_panel.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/server/data/local_server.dart';
+import 'package:obwod/modules/server/ui/manage_server_screen.dart';
+import 'package:obwod/modules/server/ui/new_server_screen.dart';
 import 'package:obwod/modules/server/ui/pairing_screen.dart';
 import 'package:obwod/modules/server/ui/server_screen.dart';
 import 'package:obwod/modules/users/data/users.dart';
@@ -170,6 +172,33 @@ class _SyncScreenState extends State<SyncScreen> {
                 ),
               ),
             ),
+          // token Proxmoxa daje władzę nad serwerem: tylko właściciel
+          if (!sync.loggedIn || sync.role == 'owner')
+            ListTile(
+              leading: const Icon(Icons.settings_suggest_outlined),
+              title: const Text('Serwer i Proxmox'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => ManageServerScreen(widget.app),
+                ),
+              ),
+            ),
+          ListTile(
+            leading: const Icon(Icons.add_circle_outline),
+            title: const Text('Nowy serwer'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => NewServerScreen(widget.app),
+                ),
+              );
+              if (mounted) setState(() {});
+            },
+          ),
           if (canRunServer)
             ListTile(
               leading: const Icon(Icons.dns_outlined),

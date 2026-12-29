@@ -77,6 +77,7 @@ class Sync extends SyncBase with SyncAuth, ChangeStore, SyncState {
       final off = skew.abs() > clockTolerance.inMilliseconds;
       settings.set('crdt.skew', off ? '$skew' : '');
       await _report(api);
+      if (await _wentBack(api)) resend();
       final result = SyncResult();
       final sent = <Key>{};
       final refused = <Key>{};
@@ -156,7 +157,19 @@ class Sync extends SyncBase with SyncAuth, ChangeStore, SyncState {
     }
     settings.set('crdt.joined', '1');
     settings.set('sync.cursor', '${got.cursor}');
+    if (got.changes.isNotEmpty) {
+      settings.set('sync.cursorCid', got.changes.last.cid);
+    }
     capture();
+  }
+
+  /// Migawka przywraca serwer bez żadnego znaku. Poznajemy to po tym, że
+  /// ostatniej pobranej zmiany nie ma już pod jej numerem.
+  Future<bool> _wentBack(Api api) async {
+    final cursor = int.tryParse(settings.get('sync.cursor'));
+    final cid = settings.get('sync.cursorCid');
+    if (cursor == null || cid.isEmpty) return false;
+    return await ChangeApi(api).position(cid) != cursor;
   }
 
   Future<void> _send(

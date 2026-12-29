@@ -11,7 +11,7 @@ void main() {
 
   int count() {
     final db = sqlite3.open(p.join(backups.dataDirectory, 'data.db'));
-    final n = db.select('SELECT count(*) FROM records').first.values.first;
+    final n = db.select('SELECT count(*) FROM changes').first.values.first;
     db.close();
     return n as int;
   }
@@ -28,8 +28,8 @@ void main() {
     File(p.join(backups.dataDirectory, 'storage', 'a', 'f.jpg'))
       ..createSync(recursive: true)
       ..writeAsStringSync('zdjęcie');
-    sql('CREATE TABLE records(x)');
-    sql('INSERT INTO records VALUES (1), (2)');
+    sql('CREATE TABLE changes(x)');
+    sql('INSERT INTO changes VALUES (1), (2)');
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
@@ -70,7 +70,7 @@ void main() {
 
   test('przywracanie wraca do kopii i odkłada obecne dane', () async {
     await backups.run(DateTime(2027, 1, 1));
-    sql('DELETE FROM records');
+    sql('DELETE FROM changes');
     File(p.join(backups.dataDirectory, 'storage', 'a', 'f.jpg')).deleteSync();
     await backups.restore(backups.files.first);
     expect(count(), 2);
@@ -90,7 +90,7 @@ void main() {
   test('zepsuta kopia niczego nie zmienia', () async {
     await backups.run(DateTime(2027, 1, 1));
     final file = backups.files.first..writeAsStringSync('śmieci');
-    sql('INSERT INTO records VALUES (3)');
+    sql('INSERT INTO changes VALUES (3)');
     await expectLater(backups.restore(file), throwsA(anything));
     await expectLater(backups.test(), throwsFormatException);
     expect(count(), 3);

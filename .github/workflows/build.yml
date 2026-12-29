@@ -151,6 +151,14 @@ jobs:
           sh "$GITHUB_WORKSPACE/tools/serwer-kopie.sh"
           /tmp/kbin/obwod-kopia teraz
           grep -q 'udana' /tmp/kopie/stan.txt
+          # stan dla właściciela i „Kopia teraz” z programu
+          db=/tmp/pb/pb_data/data.db
+          test -n "$(sqlite3 $db 'select updated from server_status')"
+          sqlite3 $db 'update server_status set requested=1'
+          rm /tmp/kopie/stan.txt
+          /tmp/kbin/obwod-kopia prosba
+          test "$(sqlite3 $db 'select requested from server_status')" = 0
+          grep -q 'Ostatnia kopia' /tmp/kopie/stan.txt
       - name: Stare krótkie hasło działa po zmianie zasad
         run: |
           cd /tmp/pb

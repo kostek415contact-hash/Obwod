@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/data/database.dart';
+import 'package:obwod/modules/server/data/server_status.dart';
 import 'package:obwod/modules/sync/data/api.dart';
 import 'package:obwod/modules/sync/data/change_api.dart';
 import 'package:obwod/modules/sync/data/crdt/change.dart';
@@ -137,6 +138,19 @@ void main() {
           throwsA(isA<ApiException>()),
         );
       }
+
+      // stan serwera widzi i o kopię prosi tylko właściciel
+      final status = (await serverStatus(owner.sync.api))!;
+      expect(status.requested, isFalse);
+      await askForBackup(owner.sync.api);
+      expect((await serverStatus(owner.sync.api))!.requested, isTrue);
+      const row = '/api/collections/server_status/records/obwodserwer0001';
+      await expectLater(
+        owner.sync.api.call('PATCH', row, body: {'backup': 'nigdy'}),
+        throwsA(isA<ApiException>()),
+      );
+      expect(await serverStatus(fitter.api), isNull);
+      await expectLater(askForBackup(fitter.api), throwsA(isA<ApiException>()));
 
       // bez logowania nic nie widać i nic nie wejdzie
       final guest = Api('http://$_address');
