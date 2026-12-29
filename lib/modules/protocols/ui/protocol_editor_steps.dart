@@ -98,6 +98,12 @@ extension _Steps on _ProtocolEditorState {
         'Z rozdzielnicy',
         () => importFromBoard(context, widget.app, p, change),
       ),
+      if (Platform.isLinux)
+        (
+          Icons.usb,
+          'Prosto z miernika (USB)',
+          () => importFromUsb(context, p, change),
+        ),
       (
         Icons.upload_file_outlined,
         'Z MPI-520 (.val6)',

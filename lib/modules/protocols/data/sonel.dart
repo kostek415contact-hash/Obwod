@@ -7,7 +7,16 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 
 class SonelImport {
-  SonelImport(this.circuits, this.measuredAt, this.serial, this.earth);
+  SonelImport(
+    this.circuits,
+    this.measuredAt,
+    this.serial,
+    this.earth, {
+    this.notes = const [],
+  });
+
+  /// Czego nie udało się wczytać.
+  final List<String> notes;
 
   /// Po jednym obwodzie na komórkę pamięci (bank i numer pomiaru).
   final List<Circuit> circuits;
@@ -104,8 +113,11 @@ SonelImport readSonel(String path) {
       c.rcdMa = _plain(r['MIE_RCD_IDN'])?.round();
       c.selective = '${r['MIE_RCD_TYPE']}'.contains('S');
       // czas w ms i prąd w mA zostają w swoich jednostkach
-      c.rcdTime = _plain(r['MIE_RCD_ta1xSINplus']);
-      c.rcdTrip = _plain(r['MIE_RCD_IaSINplus']);
+      // próba prądem sinusoidalnym albo pulsującym
+      c.rcdTime = _plain(
+        r['MIE_RCD_ta1xSINplus'] ?? r['MIE_RCD_ta1xPULSEplus'],
+      );
+      c.rcdTrip = _plain(r['MIE_RCD_IaSINplus'] ?? r['MIE_RCD_IaPULSEplus']);
       c.touch = _number(r['MIE_RCD_UB']);
       final five = _plain(r['MIE_RCD_ta5xSINplus']);
       if (five != null) c.note = 'RCD przy 5×IΔn: ${formatNumber(five, 0)} ms';
@@ -135,11 +147,18 @@ SonelImport readSonel(String path) {
         .firstMatch(meter.isEmpty ? '' : '${meter.first['MIE_TextName']}')?[1];
     final keys = cells.keys.toList()
       ..sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
+    // protokół nie ma miejsca na pętlę L-N: lepiej powiedzieć niż zgubić
+    final phaseNeutral = read('ZLN').length;
     return SonelImport(
       [for (final k in keys) cells[k]!],
       first,
       serial ?? '',
       earth,
+      notes: [
+        if (phaseNeutral > 0)
+          'Nie wczytano pomiarów pętli L-N: $phaseNeutral (protokół nie ma '
+              'na nie miejsca).',
+      ],
     );
   } on SqliteException {
     throw const FormatException('Nie da się odczytać pliku z miernika.');

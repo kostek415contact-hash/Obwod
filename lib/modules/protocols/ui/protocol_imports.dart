@@ -5,7 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:obwod/core/app.dart';
 import 'package:obwod/core/ui/widgets.dart';
+import 'package:obwod/core/ui/progress_dialog.dart';
 import 'package:obwod/modules/boards/data/boards.dart';
+import 'package:obwod/modules/protocols/data/mpi520.dart';
+import 'package:obwod/modules/protocols/data/mpi520_port.dart';
 import 'package:obwod/modules/protocols/data/pe6.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/data/sonel.dart';
@@ -86,9 +89,58 @@ Future<void> importFromMeter(
     await temp.delete(recursive: true);
   }
   if (!context.mounted) return;
+  await addMeterPoints(context, p, change, data);
+}
+
+/// Czyta pamięć miernika podłączonego kablem USB (Linux).
+Future<void> importFromUsb(
+  BuildContext context,
+  Protocol p,
+  void Function(VoidCallback) change,
+) async {
+  void say(String text) => ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(text), duration: const Duration(seconds: 10)),
+  );
+  final port = findMpi520();
+  if (port == null) {
+    return say(
+      'Nie widzę miernika. Ustaw przełącznik na MEM i podłącz kabel USB.',
+    );
+  }
+  String? error;
+  final data = await withProgress(context, 'Czytam miernik…', (report) async {
+    SerialLink? link;
+    try {
+      link = await SerialLink.open(port);
+      return await readMpi520(link, progress: report);
+    } on FormatException catch (e) {
+      error = e.message;
+    } on FileSystemException {
+      error = 'Połączenie z miernikiem zostało przerwane.';
+    } finally {
+      await link?.close();
+    }
+    return null;
+  });
+  if (!context.mounted) return;
+  if (error != null) return say(error!);
+  if (data != null) await addMeterPoints(context, p, change, data);
+}
+
+/// Pyta o zabezpieczenie i dopisuje do protokołu tylko nowe punkty.
+Future<void> addMeterPoints(
+  BuildContext context,
+  Protocol p,
+  void Function(VoidCallback) change,
+  SonelImport data,
+) async {
+  void say(String text) => ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(text), duration: const Duration(seconds: 8)),
+  );
+  final notes = data.notes.map((n) => ' $n').join();
   final known = {for (final c in p.circuits) c.id};
   final added = data.circuits.where((c) => !known.contains(c.id)).toList();
-  if (added.isEmpty) return say('Nie ma nowych pomiarów do dodania.');
+  if (added.isEmpty) return say('Nie ma nowych pomiarów do dodania.$notes');
   // miernik nie wie, jakie jest zabezpieczenie, a od niego zależy ocena Zs
   final fuse = await showSheet<(String, double?)>(
     context,
@@ -145,7 +197,8 @@ Future<void> importFromMeter(
   });
   say(
     'Dodano obwodów: ${added.length}.'
-    '${data.earth.isEmpty ? '' : ' Uziemienie (${data.earth.join(', ')}) wpisz w uwagach.'}',
+    '${data.earth.isEmpty ? '' : ' Uziemienie (${data.earth.join(', ')}) wpisz w uwagach.'}'
+    '$notes',
   );
 }
 

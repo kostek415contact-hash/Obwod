@@ -1,5 +1,16 @@
 # Zmiany
 
+## 0.62.0
+
+- Linux: pomiary można wczytać prosto z miernika Sonel MPI-520 kablem USB
+  („Prosto z miernika” w protokole). Przełącznik miernika na MEM. Na razie:
+  bank 1, pętla L-PE za RCD, RCD prądem pulsującym i izolacja przez
+  UNI-Schuko; o pozostałych pomiarach program informuje.
+- Import `.val6` wczytuje też czas i prąd zadziałania RCD z próby prądem
+  pulsującym (wcześniej te pola zostawały puste).
+- Import `.val6` mówi, ile pomiarów pętli L-N pominął (wcześniej ginęły po
+  cichu).
+
 ## 0.61.1
 
 - Świadectwa i załączniki można dodać jako PDF, nie tylko jako zdjęcie.

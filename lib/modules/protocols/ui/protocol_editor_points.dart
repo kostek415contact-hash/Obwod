@@ -40,6 +40,8 @@ extension _Points on _ProtocolEditorState {
           'Z rozdzielnicy',
           () => importFromBoard(context, widget.app, p, change),
         ),
+        if (Platform.isLinux)
+          ('Miernik USB', () => importFromUsb(context, p, change)),
         ('Z MPI-520', () => importFromMeter(context, widget.app, p, change)),
         ('Z Sonel PE6', () => importFromPe6(context, widget.app, p, change)),
       ],
