@@ -1,7 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <rect width="1024" height="1024" rx="224" fill="#17191C"/>
-  <path d="M 638 244 A 296 296 0 1 1 386 244" fill="none" stroke="#1F5AA6" stroke-width="88" stroke-linecap="round"/>
-  <circle cx="386" cy="244" r="62" fill="#F3F4F2"/>
-  <circle cx="638" cy="244" r="62" fill="#F3F4F2"/>
-  <path d="M 566 318 L 372 548 H 496 L 452 732 L 660 476 H 532 Z" fill="#FFC53D"/>
+  <rect width="1024" height="1024" rx="224" fill="#1F5AA6"/>
+  <rect x="232" y="232" width="560" height="560" rx="150" fill="none" stroke="#F3F4F2" stroke-width="56"/>
+  <path transform="translate(512,512) scale(0.54) translate(-512,-512)" d="M596 150 L268 570 H478 L404 874 L756 434 H540 Z" fill="#FFC53D" stroke="#FFC53D" stroke-width="36" stroke-linejoin="round"/>
+  <circle cx="282" cy="282" r="82" fill="#F3F4F2" stroke="#1F5AA6" stroke-width="36"/>
+  <circle cx="742" cy="282" r="82" fill="#F3F4F2" stroke="#1F5AA6" stroke-width="36"/>
+  <circle cx="282" cy="742" r="82" fill="#F3F4F2" stroke="#1F5AA6" stroke-width="36"/>
+  <circle cx="742" cy="742" r="82" fill="#F3F4F2" stroke="#1F5AA6" stroke-width="36"/>
 </svg>

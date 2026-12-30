@@ -6,6 +6,7 @@ import 'package:obwod/core/version.dart';
 import 'package:obwod/modules/settings/ui/auto_update_switch.dart';
 import 'package:obwod/modules/updates/data/updater.dart';
 import 'package:obwod/modules/updates/ui/update_dialog.dart';
+import 'package:obwod/modules/updates/ui/update_views.dart';
 
 /// Jaka wersja działa, czy jest nowsza i instalacja jednym przyciskiem.
 class UpdateScreen extends StatelessWidget {
@@ -90,49 +91,34 @@ class _UpdateCardState extends State<UpdateCard> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final (icon, title, about) = busy
-        ? (Icons.hourglass_top, 'Sprawdzam…', 'Łączę się z GitHubem.')
+    final found = error == null && !busy ? update : null;
+    final (title, about) = busy
+        ? ('Sprawdzam…', 'Łączę się z GitHubem.')
         : error != null
-        ? (Icons.cloud_off, 'Nie udało się', error!)
-        : update != null
+        ? ('Nie udało się', error!)
+        : found != null
         ? (
-            Icons.new_releases_outlined,
-            'Jest wersja ${update!.version}',
+            'Jest wersja ${found.version}',
             'Przed instalacją program zapisze kopię danych.',
           )
-        : (
-            Icons.check_circle_outline,
-            'Masz najnowszą wersję',
-            'Nie ma nic do pobrania.',
-          );
+        : ('Masz najnowszą wersję', 'Nie ma nic do pobrania.');
     return Card(
-      color: update != null && error == null ? colors.primaryContainer : null,
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            Icon(icon, size: 48),
-            const SizedBox(height: 10),
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 6),
-            Text(about, textAlign: TextAlign.center),
-            const SizedBox(height: 4),
-            const Text('Zainstalowana: $appVersion'),
-            if (update != null && changes.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Co nowego:\n${changes.map((c) => '• $c').join('\n')}',
-                ),
-              ),
-            ],
-            if (busy) ...const [
-              SizedBox(height: 14),
-              LinearProgressIndicator(),
-            ] else ...[
-              const SizedBox(height: 14),
+            UpdateHeader(
+              title,
+              from: appVersion,
+              to: found?.version,
+              about: about,
+              failed: error != null && !busy,
+            ),
+            if (found != null) ChangeList(changes),
+            const SizedBox(height: 14),
+            if (busy)
+              const LinearProgressIndicator()
+            else ...[
               if (update != null)
                 FilledButton.icon(
                   onPressed: install,

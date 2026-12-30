@@ -79,10 +79,21 @@ String? sumFor(String sums, String name) {
 /// Etap aktualizacji do pokazania użytkownikowi. [done] od 0 do 1,
 /// null gdy nie da się go policzyć.
 class Progress {
-  const Progress(this.label, [this.done]);
+  const Progress(this.label, [this.done, this.step = 1]);
   final String label;
   final double? done;
+
+  /// Numer etapu na liście [updateSteps].
+  final int step;
 }
+
+/// Etapy aktualizacji w kolejności, w jakiej pokazuje je okno postępu.
+const updateSteps = [
+  'Kopia danych',
+  'Pobieranie',
+  'Sprawdzanie pliku',
+  'Instalowanie',
+];
 
 typedef OnProgress = void Function(Progress);
 
@@ -169,27 +180,48 @@ Future<List<int>> _get(String url, [OnProgress? onProgress]) {
   return download(uri, onProgress);
 }
 
-/// Punkty z CHANGELOG.md dla jednej wersji.
-List<String> changesFor(String changelog, String version) {
+/// Punkty z CHANGELOG.md z wersji, dla których [wanted] zwraca prawdę.
+/// Punkt zapisany w kilku liniach wraca w całości.
+List<String> _points(String changelog, bool Function(String version) wanted) {
   final found = <String>[];
-  var inside = false;
+  var inside = false, open = false;
   for (final line in changelog.split('\n')) {
     if (line.startsWith('## ')) {
-      inside = line.substring(3).trim() == version;
+      inside = wanted(line.substring(3).trim());
+      open = false;
     } else if (inside && line.startsWith('- ')) {
       found.add(line.substring(2).trim());
+      open = true;
+    } else if (open && line.startsWith('  ') && line.trim().isNotEmpty) {
+      found.last = '${found.last} ${line.trim()}';
+    } else {
+      open = false;
     }
   }
   return found;
 }
 
-/// Co nowego w wydaniu; pusto, gdy nie da się pobrać.
+/// Punkty dla jednej wersji.
+List<String> changesFor(String changelog, String version) =>
+    _points(changelog, (v) => v == version);
+
+/// Wszystko, co doszło po wersji [installed] aż do [version].
+List<String> changesSince(String changelog, String installed, String version) =>
+    _points(
+      changelog,
+      (v) =>
+          RegExp(r'^\d+\.\d+\.\d+$').hasMatch(v) &&
+          compareVersions(v, installed) > 0 &&
+          compareVersions(v, version) <= 0,
+    );
+
+/// Co nowego od zainstalowanej wersji; pusto, gdy nie da się pobrać.
 Future<List<String>> releaseNotes(String version) async {
   try {
     final text = await _get(
       'https://raw.githubusercontent.com/$repository/v$version/CHANGELOG.md',
     );
-    return changesFor(utf8.decode(text), version);
+    return changesSince(utf8.decode(text), appVersion, version);
   } catch (_) {
     return const [];
   }
@@ -216,6 +248,18 @@ Future<void> _keepAwake(bool on) async {
   } catch (_) {}
 }
 
+/// Poprzednie pobrane paczki nie mają po co zajmować miejsca.
+Future<void> _removeOldDownloads() async {
+  try {
+    final temp = await getTemporaryDirectory();
+    await for (final e in temp.list()) {
+      if (e is Directory && p.basename(e.path).startsWith('obwod-update')) {
+        await e.delete(recursive: true);
+      }
+    }
+  } catch (_) {} // sprzątanie nie może zatrzymać aktualizacji
+}
+
 /// Pobiera, sprawdza sumę i uruchamia instalację.
 Future<void> installUpdate(Update u, [OnProgress? onProgress]) async {
   if (Platform.isLinux &&
@@ -235,6 +279,7 @@ Future<void> installUpdate(Update u, [OnProgress? onProgress]) async {
     }
     if (bundle != null) await _installLinux(bundle);
   }
+  await _removeOldDownloads();
   // uśpiony telefon zrywa połączenie
   await _keepAwake(true);
   final List<int> bytes;
@@ -243,7 +288,7 @@ Future<void> installUpdate(Update u, [OnProgress? onProgress]) async {
   } finally {
     await _keepAwake(false);
   }
-  onProgress?.call(const Progress('Sprawdzanie pliku…'));
+  onProgress?.call(const Progress('Sprawdzanie pliku…', null, 2));
   if (sha256.convert(bytes).toString() != u.sha256sum) {
     throw const FileSystemException('Pobrany plik jest uszkodzony.');
   }
@@ -255,6 +300,8 @@ Future<void> installUpdate(Update u, [OnProgress? onProgress]) async {
       Platform.isAndroid
           ? 'Otwieranie instalatora…'
           : 'Instalowanie, program uruchomi się ponownie…',
+      null,
+      3,
     ),
   );
 
@@ -264,7 +311,12 @@ Future<void> installUpdate(Update u, [OnProgress? onProgress]) async {
       type: 'application/vnd.android.package-archive',
     );
     if (result.type != ResultType.done) {
-      throw FileSystemException(result.message);
+      throw FileSystemException(
+        result.type == ResultType.permissionDenied
+            ? 'Zezwól Obwodowi na instalowanie aplikacji w ustawieniach '
+                  'telefonu i spróbuj jeszcze raz.'
+            : result.message,
+      );
     }
     return;
   }

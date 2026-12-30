@@ -1,5 +1,14 @@
 # Zmiany
 
+## 1.0.1
+
+- Nowa ikona programu (piorun w obwodzie z czterema węzłami).
+- Nowe okna aktualizacji: ikona, z której wersji na którą, lista wszystkich
+  zmian od Twojej wersji i etapy instalacji.
+- Lista zmian nie urywa już zdań w połowie.
+- Okno postępu pokazuje się od razu, także podczas kopii danych.
+- Stare pobrane pliki aktualizacji są usuwane.
+
 ## 1.0.0
 
 Pierwsze pełne wydanie.

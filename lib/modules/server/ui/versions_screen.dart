@@ -318,6 +318,12 @@ class _VersionsScreenState extends State<VersionsScreen> {
         NetCard('Historia', [for (final h in history.take(10)) Text(h)]),
       );
     }
+    // bez konta właściciela kopie idą do drugiej kolumny, żeby na komputerze
+    // nic nie było rozciągnięte na całą szerokość
+    if (!owner) {
+      copies.addAll(app.skip(1));
+      app.length = 1;
+    }
     return NetFrame(
       widget.app,
       tab: NetTab.versions,

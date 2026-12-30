@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:obwod/app/app_data.dart';
-import 'package:obwod/core/ui/widgets.dart';
+import 'package:obwod/core/ui/sheets.dart';
+import 'package:obwod/core/version.dart';
 import 'package:obwod/modules/updates/data/updater.dart';
+import 'package:obwod/modules/updates/ui/update_views.dart';
 
 /// Przy starcie błędy (np. brak internetu) są pomijane po cichu.
 Future<void> checkForUpdate(
@@ -24,10 +26,9 @@ Future<void> checkForUpdate(
       if (manual) say('Brak nowszej wersji.');
       return;
     }
-    if (!await confirm(
-      context,
-      'Jest nowa wersja ${update.version}. Pobrać i zainstalować?',
-    )) {
+    final notes = releaseNotes(update.version);
+    if (!await askToUpdate(context, update.version, notes) ||
+        !context.mounted) {
       return;
     }
     accepted = true;
@@ -37,13 +38,69 @@ Future<void> checkForUpdate(
   }
 }
 
+/// Okno przy starcie: co nowego i czy instalować teraz.
+Future<bool> askToUpdate(
+  BuildContext context,
+  String version,
+  Future<List<String>> notes,
+) async =>
+    await showSheet<bool>(
+      context,
+      (c) => SheetFrame(
+        actions: [
+          OutlinedButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Później'),
+          ),
+          mainButton(c, 'Zaktualizuj', () => Navigator.pop(c, true)),
+        ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            UpdateHeader(
+              'Nowa wersja Obwodu',
+              from: appVersion,
+              to: version,
+              about: 'Przed instalacją program zapisze kopię danych.',
+            ),
+            FutureBuilder(
+              future: notes,
+              builder: (_, found) => ChangeList(found.data ?? const []),
+            ),
+          ],
+        ),
+      ),
+    ) ??
+    false;
+
 /// Kopia baz, a potem pobranie i instalacja z oknem postępu.
 Future<void> installWithBackup(
   BuildContext context,
   AppData app,
   Update update,
 ) async {
-  // kopia przed aktualizacją, każdej bazy: nowa wersja zmienia je wszystkie
+  final progress = ValueNotifier(
+    const Progress('Zapisuję kopię danych…', null, 0),
+  );
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final window = DialogRoute<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => ProgressDialog(update.version, progress),
+  );
+  navigator.push(window);
+  try {
+    // okno ma się pokazać, zanim kopia dużej bazy na chwilę zajmie program
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    _backup(app);
+    await installUpdate(update, (p) => progress.value = p);
+  } finally {
+    if (window.isActive) navigator.removeRoute(window);
+  }
+}
+
+/// Kopia przed aktualizacją, każdej bazy: nowa wersja zmienia je wszystkie.
+void _backup(AppData app) {
   final databases = app.databases;
   for (final one in [
     app,
@@ -54,44 +111,4 @@ Future<void> installWithBackup(
     if (backup.existsSync()) backup.deleteSync();
     one.db.execute('VACUUM INTO ?', [backup.path]);
   }
-  if (!context.mounted) return;
-  final progress = ValueNotifier(const Progress('Przygotowanie…'));
-  final navigator = Navigator.of(context, rootNavigator: true);
-  final window = DialogRoute<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => ProgressDialog(update.version, progress),
-  );
-  navigator.push(window);
-  try {
-    await installUpdate(update, (p) => progress.value = p);
-  } finally {
-    if (window.isActive) navigator.removeRoute(window);
-  }
-}
-
-class ProgressDialog extends StatelessWidget {
-  const ProgressDialog(this.version, this.progress, {super.key});
-  final String version;
-  final ValueNotifier<Progress> progress;
-
-  @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: false,
-    child: AlertDialog(
-      title: Text('Aktualizacja do $version'),
-      content: ValueListenableBuilder(
-        valueListenable: progress,
-        builder: (_, p, _) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(p.label),
-            const SizedBox(height: 12),
-            LinearProgressIndicator(value: p.done),
-          ],
-        ),
-      ),
-    ),
-  );
 }

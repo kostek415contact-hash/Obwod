@@ -1,4 +1,4 @@
-# Testy Obwodu 1.0.0
+# Testy Obwodu 1.0.1
 
 Rób po kolei: kolejne testy korzystają z danych z poprzednich. Każdy test ma
 numer, czynność, **oczekiwany wynik** i powód, po co to sprawdzamy. Przy błędzie
@@ -26,15 +26,15 @@ Otwórz jeden protokół i zapamiętaj kilka wyników.
 *Wynik:* wszystkie zadania zielone (Android, Linux, Windows, testy serwera).
 *Po co:* testów serwera i budowania Windows nie da się zrobić poza CI.
 
-**5. Releases.** *Wynik:* wydanie 1.0.0 z plikiem `.apk` (bez `TESTOWY`),
+**5. Releases.** *Wynik:* wydanie 1.0.1 z plikiem `.apk` (bez `TESTOWY`),
 `.tar.gz`, `.exe` i `SHA256SUMS`.
 
 **6. Aktualizacja na telefonie** ze starej wersji (nie instaluj od nowa).
-*Wynik:* program sam proponuje 1.0.0, instaluje się na starym, dane z testu 2 są.
+*Wynik:* program sam proponuje 1.0.1, instaluje się na starym, dane z testu 2 są.
 *Po co:* to droga, którą dostaniesz każdą następną poprawkę.
 
 **7. Aktualizacja na Linuksie** przyciskiem w Ustawieniach.
-*Wynik:* jak w teście 6, po restarcie w Ustawieniach widać 1.0.0.
+*Wynik:* jak w teście 6, po restarcie w Ustawieniach widać 1.0.1.
 
 **8. Windows** (jeśli masz): instalacja i start. *Wynik:* program się otwiera.
 
