@@ -72,3 +72,9 @@
       oraz automaty (wyłączniki) w tych rozmiarach, nie tylko wkładki
       (teraz aparat rozpoznaje głównie wyłączniki B, C, D, różnicówki,
       ograniczniki i rozłączniki)
+      - rozłączniki bezpiecznikowe NH (np. Apator RBK 00, 160 A, 690 V):
+        prąd aparatu to nie prąd wkładki, wkładkę trzeba dopisać
+      - wyłączniki kompaktowe (np. EPL, Schrack, Eaton): wpisywać nastawy
+        z pokręteł, nie sam prąd obudowy
+      - rozłączniki izolacyjne (np. Eaton Dumeco 160 A): nie są
+        zabezpieczeniem, bez charakterystyki i oceny pętli zwarcia
