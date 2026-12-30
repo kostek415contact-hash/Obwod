@@ -60,3 +60,15 @@
 ## Później
 - [x] skanowanie rozdzielnicy aparatem (rozpoznawanie tekstu na telefonie)
 - [x] otwieranie protokołu z kodu QR
+
+## Po 1.0: nowe pomysły
+
+- [ ] pomoc AI na komputerze przy wypełnianiu protokołu (do ustalenia: model
+      lokalny i zakres pomocy; wyniki pomiarów tylko z miernika lub od
+      mierzącego, AI ich nie wymyśla ani nie ocenia za człowieka)
+- [ ] nowy moduł: sieci komputerowe (do ustalenia: co ma obejmować)
+- [ ] skanowanie rozdzielnicy: także bezpieczniki topikowe, nożowe NH (NH00
+      i inne wielkości), D01/D02, charakterystyki gG i aM, „BM” i podobne
+      oraz automaty (wyłączniki) w tych rozmiarach, nie tylko wkładki
+      (teraz aparat rozpoznaje głównie wyłączniki B, C, D, różnicówki,
+      ograniczniki i rozłączniki)
