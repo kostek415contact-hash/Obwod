@@ -78,3 +78,8 @@
         z pokręteł, nie sam prąd obudowy
       - rozłączniki izolacyjne (np. Eaton Dumeco 160 A): nie są
         zabezpieczeniem, bez charakterystyki i oceny pętli zwarcia
+- [ ] skanowanie rozdzielnicy: przekaźniki (bistabilne, czasowe,
+      zmierzchowe, nadzorcze), styczniki i wyłączniki silnikowe
+      - stycznik i przekaźnik: napięcie cewki i prąd styków, bez oceny pętli
+        zwarcia, bo nie są zabezpieczeniem
+      - wyłącznik silnikowy: zakres i nastawa prądu z pokrętła
