@@ -48,6 +48,7 @@ void main() {
     await t.pump();
     expect(find.textContaining('obwod token 105'), findsOneWidget);
     await t.enterText(find.byType(TextField).last, 'zły kod');
+    await t.ensureVisible(find.text('Połącz'));
     await t.tap(find.text('Połącz'));
     await t.pumpAndSettle();
     expect(find.textContaining('To nie jest kod'), findsOneWidget);

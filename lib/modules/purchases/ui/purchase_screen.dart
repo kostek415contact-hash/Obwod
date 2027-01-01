@@ -162,12 +162,14 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
         'Ilość': formatQty(line.qty),
         'Jednostka': line.unit,
         'Cena z dokumentu (zł)': (line.price / 100).toStringAsFixed(2),
+        'Sztuk w opakowaniu': '${line.manualPack ?? packIn(line.name)}',
       },
       choices: const {2: units},
       validate: (v) {
         if (v[0].isEmpty) return 'Podaj nazwę.';
         if ((parseQty(v[1]) ?? 0) <= 0) return 'Podaj ilość.';
         if (parseMoney(v[3]) == null) return 'Błędna cena.';
+        if ((int.tryParse(v[4]) ?? 0) < 1) return 'Podaj liczbę sztuk.';
         return null;
       },
     );
@@ -180,6 +182,10 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
         ..qty = parseQty(v[1])!
         ..unit = v[2].isEmpty ? 'szt.' : v[2]
         ..price = parseMoney(v[3])!;
+      final count = int.parse(v[4]);
+      // bez ręcznej zmiany liczba dalej wynika z nazwy
+      line.manualPack = count == packIn(line.name) ? null : count;
+      if (count > 1) line.split = true;
       if (changed) {
         line
           ..total = null

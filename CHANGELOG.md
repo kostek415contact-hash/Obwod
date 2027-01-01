@@ -1,5 +1,22 @@
 # Zmiany
 
+## 1.1.4
+
+- `tools/serwer.sh`: jeden skrypt na jednej maszynie dla serwera głównego
+  (pliki z gałęzi main) i testowego (pliki z gałęzi test).
+- Dane testowe czyści się prosto z Obwodu TEST, bez bazy głównej.
+
+## 1.1.3
+
+- Główny pomiarowiec i sprawdzający synchronizują się między urządzeniami.
+- Na bazie testowej jest przycisk czyszczenia danych testowych (hasło
+  właściciela bazy głównej).
+- Paragon: opakowanie „100 SZT” widać od razu jako sztuki; liczbę sztuk można
+  wpisać w „Popraw”.
+- PIN na komputerze: okno bez fokusu ponad minutę blokuje program.
+- Kalendarz przy polu „Wydane dnia”.
+- Instrukcja połączenia z Proxmoksem w programie.
+
 ## 1.1.2
 
 Poprawki z pierwszych testów.

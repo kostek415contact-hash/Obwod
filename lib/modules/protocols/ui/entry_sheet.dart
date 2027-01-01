@@ -66,6 +66,7 @@ class _EntrySheetState extends State<_EntrySheet> {
   late final fields = [
     for (final v in widget.values) TextEditingController(text: v),
   ];
+  final issued = TextEditingController();
   Uint8List? scan;
   bool removed = false;
   String? fileName, error;
@@ -75,6 +76,7 @@ class _EntrySheetState extends State<_EntrySheet> {
     for (final c in fields) {
       c.dispose();
     }
+    issued.dispose();
     super.dispose();
   }
 
@@ -97,11 +99,11 @@ class _EntrySheetState extends State<_EntrySheet> {
     });
   }
 
-  Future<void> pickDate() async {
+  Future<void> pickDate(TextEditingController target) async {
     final now = DateTime.now();
     final first = DateTime(now.year - 10);
     final last = DateTime(now.year + 15, 12, 31);
-    final set = parseDay(fields[2].text);
+    final set = parseDay(target.text);
     final d = await showDatePicker(
       context: context,
       initialDate: set == null || set.isBefore(first) || set.isAfter(last)
@@ -112,7 +114,8 @@ class _EntrySheetState extends State<_EntrySheet> {
     );
     if (d == null || !mounted) return;
     String two(int v) => v.toString().padLeft(2, '0');
-    fields[2].text = '${two(d.day)}.${two(d.month)}.${d.year}';
+    target.text = '${two(d.day)}.${two(d.month)}.${d.year}';
+    if (target == issued) from(target.text);
   }
 
   void submit() {
@@ -164,7 +167,7 @@ class _EntrySheetState extends State<_EntrySheet> {
             ? IconButton(
                 icon: const Icon(Icons.calendar_month),
                 tooltip: 'Wybierz datę',
-                onPressed: pickDate,
+                onPressed: () => pickDate(fields[i]),
               )
             : null,
       ),
@@ -191,6 +194,7 @@ class _EntrySheetState extends State<_EntrySheet> {
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: TextField(
+                controller: issued,
                 keyboardType: TextInputType.datetime,
                 onChanged: from,
                 decoration: InputDecoration(
@@ -198,6 +202,11 @@ class _EntrySheetState extends State<_EntrySheet> {
                       'Wydane dnia (wylicza termin: '
                       '${widget.validMonths == 12 ? 'rok' : '5 lat'})',
                   hintText: 'dd.mm.rrrr',
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.calendar_month),
+                    tooltip: 'Wybierz datę wydania',
+                    onPressed: () => pickDate(issued),
+                  ),
                 ),
               ),
             ),

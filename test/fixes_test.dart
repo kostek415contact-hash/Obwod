@@ -73,4 +73,49 @@ void main() {
     await files.removeLogo();
     expect(files.logoNow(), isNull);
   });
+
+  test('zniekształcone „szt” i ręczna liczba sztuk', () {
+    for (final name in ['A 1OO SZT', 'B 100 SZ T', 'C 100SZ1 2 29']) {
+      expect(packIn(name), 100, reason: name);
+    }
+    final line = parseReceipt([
+      'Opaski',
+      '2 szt. * 10,00 = 20,00A',
+    ]).lines.single..manualPack = 50;
+    expect(line.stockQty, 100000);
+    expect(line.stockPrice, 20);
+  });
+
+  test(
+    'główny pomiarowiec przechodzi na drugie urządzenie, a usunięcie też',
+    () {
+      final a = openDatabase('${dir.path}/a.db'),
+          b = openDatabase('${dir.path}/b.db');
+      addTearDown(a.close);
+      addTearDown(b.close);
+      // świeże urządzenie niczego nie wysyła
+      expect(readDocs(b, 'preset'), isNot(contains('inspector-default')));
+      SettingsRepo(a)
+        ..set('proto.inspector', 'Jan Testowy')
+        ..set('proto.inspectorCert', 'E/1/TEST');
+      writeDoc(
+        b,
+        'preset',
+        'inspector-default',
+        readDocs(a, 'preset')['inspector-default']!,
+      );
+      expect(SettingsRepo(b).get('proto.inspector'), 'Jan Testowy');
+      expect(SettingsRepo(b).get('proto.inspectorCert'), 'E/1/TEST');
+      SettingsRepo(a)
+        ..set('proto.inspectorGone', '1')
+        ..set('proto.inspector', '');
+      writeDoc(
+        b,
+        'preset',
+        'inspector-default',
+        readDocs(a, 'preset')['inspector-default']!,
+      );
+      expect(SettingsRepo(b).get('proto.inspector'), '');
+    },
+  );
 }

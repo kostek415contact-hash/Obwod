@@ -141,6 +141,7 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
         );
 
   void setMain(String role, Person? person) {
+    store('${role}Gone', person == null ? '1' : '');
     store(role, person?.name ?? '');
     store('${role}Cert', person?.cert ?? '');
     store('${role}Valid', person?.valid ?? '');

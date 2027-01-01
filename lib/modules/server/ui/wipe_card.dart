@@ -13,8 +13,11 @@ const wipeWord = 'WYCZYŚĆ';
 /// Czyści wszystkie dane: właściciel na serwerze (urządzenia idą za nim), a bez
 /// konta tylko to urządzenie. Zawsze po haśle i przepisaniu słowa.
 class WipeCard extends StatelessWidget {
-  const WipeCard(this.app, {this.sent, super.key});
+  const WipeCard(this.app, {this.sent, this.testBase = false, super.key});
   final AppData app;
+
+  /// Program połączony z bazą testową: czyści tylko ją.
+  final bool testBase;
 
   /// Po wysłaniu prośby do serwera.
   final VoidCallback? sent;
@@ -22,7 +25,10 @@ class WipeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => NetCard('Wyczyść wszystkie dane', [
     Text(
-      app.sync.loggedIn
+      testBase
+          ? 'Usuwa dane testowe z serwera i urządzeń z bazą testową. Dane '
+                'główne i konta zostają. Przed czyszczeniem powstaje kopia.'
+          : app.sync.loggedIn
           ? 'Usuwa klientów, wyceny, zlecenia, protokoły, cennik, magazyn i '
                 'zdjęcia z serwera i ze wszystkich urządzeń. Konta zostają. '
                 'Przed czyszczeniem powstaje kopia.'
@@ -36,7 +42,7 @@ class WipeCard extends StatelessWidget {
       onPressed: () async {
         final done = await showDialog<bool>(
           context: context,
-          builder: (_) => _WipeDialog(app),
+          builder: (_) => _WipeDialog(app, testBase),
         );
         if (done != true || !context.mounted) return;
         final server = app.sync.loggedIn;
@@ -58,8 +64,9 @@ class WipeCard extends StatelessWidget {
 }
 
 class _WipeDialog extends StatefulWidget {
-  const _WipeDialog(this.app);
+  const _WipeDialog(this.app, this.testBase);
   final AppData app;
+  final bool testBase;
   @override
   State<_WipeDialog> createState() => _WipeDialogState();
 }
@@ -101,7 +108,7 @@ class _WipeDialogState extends State<_WipeDialog> {
         );
         await askServer(
           sync.api,
-          what == 'test' ? 'wyczysc-test' : 'wyczysc',
+          widget.testBase || what == 'test' ? 'wyczysc-test' : 'wyczysc',
           what == 'wszystko' ? 'wszystko' : '',
         );
       } else {
@@ -126,7 +133,9 @@ class _WipeDialogState extends State<_WipeDialog> {
   Widget build(BuildContext context) {
     final online = widget.app.sync.loggedIn;
     return AlertDialog(
-      title: const Text('Wyczyścić wszystko?'),
+      title: Text(
+        widget.testBase ? 'Wyczyścić dane testowe?' : 'Wyczyścić wszystko?',
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -153,7 +162,7 @@ class _WipeDialogState extends State<_WipeDialog> {
                 labelText: 'Przepisz: $wipeWord',
               ),
             ),
-            if (online)
+            if (online && !widget.testBase)
               RadioGroup<String>(
                 groupValue: what,
                 onChanged: (v) => setState(() => what = v!),

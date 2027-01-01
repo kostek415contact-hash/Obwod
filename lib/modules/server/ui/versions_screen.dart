@@ -13,6 +13,11 @@ import 'package:obwod/modules/sync/ui/net_frame.dart';
 import 'package:obwod/modules/updates/data/updater.dart';
 import 'package:obwod/modules/updates/ui/update_screen.dart';
 
+/// Stawia serwer testowy obok głównego, z plikami z gałęzi test.
+const testServerCommand =
+    'curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/'
+    'Obwod/test/tools/serwer.sh | sh -s test';
+
 /// Wersje programu i serwera oraz kopie zapasowe.
 class VersionsScreen extends StatefulWidget {
   const VersionsScreen(this.app, {super.key, this.find = findUpdate});
@@ -192,88 +197,98 @@ class _VersionsScreenState extends State<VersionsScreen> {
     void Function()? when(VoidCallback f) => busy ? null : f;
     final server = <Widget>[];
     final copies = <Widget>[];
-    if (owner) {
+    // bazy testowej nie pilnuje skrypt serwisowy, więc prośby by wisiały
+    final testBase = Uri.tryParse(widget.app.sync.server)?.port == 8091;
+    if (owner && testBase) {
+      // bez skryptu prośby z bazy testowej wisiałyby bez końca
+      final ready = s != null && s.diskTotal > 0;
       server.add(
-        NetCard('Serwer', [
-          if (error.isNotEmpty)
-            Text(
-              error,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          if (s == null || !s.actions)
-            const Text(
-              'Serwer nie ma jeszcze tej funkcji. W kontenerze uruchom jeszcze '
-              'raz serwer-kopie.sh (docs/SERWER.md).',
-            )
-          else ...[
-            NetRow(
-              'PocketBase',
-              newerPocketBase(s) ? '${s.version} · jest nowsza' : s.version,
-            ),
-            NetRow(
-              'System Debian',
-              s.systemUpdates == 0
-                  ? 'aktualny'
-                  : 'poprawki: ${s.systemUpdates}',
-            ),
-            NetRow('Stan z', s.updated),
-            if (s.autoFiles case final on?)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Pliki Obwodu same, co 10 minut'),
-                value: on,
-                onChanged: (v) =>
-                    send((api) => setServerSwitch(api, 'auto_files', v)),
-              ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Poprawki systemu w nocy'),
-              value: s.night,
-              onChanged: (v) => send((api) => setServerSwitch(api, 'night', v)),
-            ),
-            if (busy)
-              const Text('Serwer wykonuje prośbę. Zacznie w ciągu minuty.'),
-            if (s.diskTotal == 0)
-              const Text(
-                'Żeby aktualizować z programu, uruchom w kontenerze jeszcze raz '
-                'serwer-kopie.sh (docs/SERWER.md).',
-              )
-            else ...[
-              FilledButton(
-                onPressed: when(() => update(s)),
-                child: const Text('Zaktualizuj serwer'),
-              ),
-              const Text(
-                'Najpierw robi kopię, potem pliki Obwodu, PocketBase i poprawki '
-                'systemu. Gdy PocketBase nie wstanie, wraca do poprzedniego.',
-              ),
-            ],
-            Wrap(
-              children: [
-                TextButton(
-                  onPressed: when(() => ask('', 'stan')),
-                  child: const Text('Sprawdź na serwerze'),
-                ),
-                TextButton(onPressed: load, child: const Text('Odśwież')),
-              ],
-            ),
-          ],
+        NetCard('Serwer testowy', [
+          Text(
+            ready
+                ? 'Pliki serwera z gałęzi test. Aktualizacje systemu i kopie '
+                      'obsługuje się po przełączeniu na bazę główną.'
+                : 'Żeby czyścić dane testowe i sprawdzać nowości serwera, '
+                      'uruchom raz w kontenerze:',
+          ),
+          if (!ready) const CommandBox(testServerCommand),
         ]),
       );
-      if (s != null && s.diskTotal > 0) {
-        app.add(WipeCard(widget.app, sent: load));
-      } else if (Uri.tryParse(widget.app.sync.server)?.port == 8091) {
-        app.add(
-          NetCard('Wyczyść wszystkie dane', const [
-            Text(
-              'To baza testowa. Czyści się ją z programu połączonego z bazą '
-              'główną: Synchronizacja → Wersje i kopie → Wyczyść → „Tylko '
-              'dane testowe”.',
-            ),
+    }
+    if (owner) {
+      if (!testBase)
+        server.add(
+          NetCard('Serwer', [
+            if (error.isNotEmpty)
+              Text(
+                error,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            if (s == null || !s.actions)
+              const Text(
+                'Serwer nie ma jeszcze tej funkcji. W kontenerze uruchom jeszcze '
+                'raz serwer-kopie.sh (docs/SERWER.md).',
+              )
+            else ...[
+              NetRow(
+                'PocketBase',
+                newerPocketBase(s) ? '${s.version} · jest nowsza' : s.version,
+              ),
+              NetRow(
+                'System Debian',
+                s.systemUpdates == 0
+                    ? 'aktualny'
+                    : 'poprawki: ${s.systemUpdates}',
+              ),
+              NetRow('Stan z', s.updated),
+              if (s.autoFiles case final on?)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Pliki Obwodu same, co 10 minut'),
+                  value: on,
+                  onChanged: (v) =>
+                      send((api) => setServerSwitch(api, 'auto_files', v)),
+                ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Poprawki systemu w nocy'),
+                value: s.night,
+                onChanged: (v) =>
+                    send((api) => setServerSwitch(api, 'night', v)),
+              ),
+              if (busy)
+                const Text('Serwer wykonuje prośbę. Zacznie w ciągu minuty.'),
+              if (s.diskTotal == 0)
+                const Text(
+                  'Żeby aktualizować z programu, uruchom w kontenerze jeszcze raz '
+                  'serwer-kopie.sh (docs/SERWER.md).',
+                )
+              else ...[
+                FilledButton(
+                  onPressed: when(() => update(s)),
+                  child: const Text('Zaktualizuj serwer'),
+                ),
+                const Text(
+                  'Najpierw robi kopię, potem pliki Obwodu, PocketBase i poprawki '
+                  'systemu. Gdy PocketBase nie wstanie, wraca do poprzedniego.',
+                ),
+              ],
+              Wrap(
+                children: [
+                  TextButton(
+                    onPressed: when(() => ask('', 'stan')),
+                    child: const Text('Sprawdź na serwerze'),
+                  ),
+                  TextButton(onPressed: load, child: const Text('Odśwież')),
+                ],
+              ),
+            ],
           ]),
         );
+      if (s != null && s.diskTotal > 0) {
+        app.add(WipeCard(widget.app, sent: load, testBase: testBase));
       }
-      if (s != null && s.actions) {
+      if (s != null && s.actions && !testBase) {
         copies.add(
           NetCard('Kopie na serwerze', [
             NetRow(

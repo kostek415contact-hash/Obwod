@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,12 +21,16 @@ class LockGate extends StatefulWidget {
     super.key,
     this.fingerprint = const Fingerprint(),
     this.clock = DateTime.now,
+    this.desktop,
   });
   final AppData app;
   final AppLock lock;
   final Widget child;
   final Fingerprint fingerprint;
   final DateTime Function() clock;
+
+  /// Na komputerze „w tle” to także okno bez fokusu. Null: wg systemu.
+  final bool? desktop;
 
   @override
   State<LockGate> createState() => _LockGateState();
@@ -34,6 +39,7 @@ class LockGate extends StatefulWidget {
 class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   late bool locked = widget.lock.enabled;
   DateTime? _hidden;
+  Timer? _away;
 
   @override
   void initState() {
@@ -43,24 +49,33 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _away?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
+  void _lock() {
+    if (!mounted || locked || !widget.lock.enabled) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => locked = true);
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final desktop = widget.desktop ?? !(Platform.isAndroid || Platform.isIOS);
+    // na telefonie „inactive” to np. pytanie o uprawnienia, nie wyjście
     if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
+        state == AppLifecycleState.hidden ||
+        (desktop && state == AppLifecycleState.inactive)) {
       _hidden ??= widget.clock();
+      if (desktop) _away ??= Timer(lockAfter, _lock);
     } else if (state == AppLifecycleState.resumed) {
       final since = _hidden;
       _hidden = null;
-      if (!locked &&
-          widget.lock.enabled &&
-          since != null &&
-          widget.clock().difference(since) >= lockAfter) {
-        FocusManager.instance.primaryFocus?.unfocus();
-        setState(() => locked = true);
+      _away?.cancel();
+      _away = null;
+      if (since != null && widget.clock().difference(since) >= lockAfter) {
+        _lock();
       }
     }
   }

@@ -173,6 +173,19 @@ class _ProxmoxCardsState extends State<ProxmoxCards> {
         'programu.',
       ),
     const SizedBox(height: 8),
+    const Text(
+      'Jak połączyć:\n'
+      '1. Otwórz panel Proxmox w przeglądarce: https://ADRES_PROXMOXA:8006 '
+      '(adres hosta, nie kontenera).\n'
+      '2. Kliknij po lewej nazwę serwera (nie kontener), potem „Shell”.\n'
+      '3. Po lewej na liście odczytaj numer kontenera z serwerem Obwodu i '
+      'wpisz go niżej.\n'
+      '4. Skopiuj polecenie, które się pokaże, wklej je w Shell i naciśnij '
+      'Enter.\n'
+      '5. Skopiuj całą linię zaczynającą się od „obwod-pve|”, wklej w pole '
+      '„Wklej kod z Proxmoxa” i naciśnij „Połącz”.',
+    ),
+    const SizedBox(height: 8),
     TextField(
       controller: container,
       keyboardType: TextInputType.number,

@@ -47,7 +47,14 @@ class PurchaseRowCard extends StatelessWidget {
             Text(line.name, style: theme.textTheme.titleSmall),
             if (row.read != null && row.read != line.name)
               Text('Odczytano: ${row.read}', style: theme.textTheme.bodySmall),
+            if (line.pack > 1)
+              Text(
+                '${formatQty(line.stockQty)} szt. × '
+                '${formatMoney(line.stockPrice)}',
+                style: theme.textTheme.titleMedium,
+              ),
             Text(
+              '${line.pack > 1 ? 'Na paragonie: ' : ''}'
               '${formatQty(line.qty)} ${line.unit} × '
               '${formatMoney(line.price)}'
               '${line.discount > 0 ? ' − rabat ${formatMoney(line.discount)}' : ''}'
@@ -59,15 +66,15 @@ class PurchaseRowCard extends StatelessWidget {
                 'Sprawdź: ilość × cena to ${formatMoney(line.computed)}',
                 style: TextStyle(color: theme.colorScheme.error),
               ),
-            if (line.unit == 'szt.' && packIn(line.name) > 1)
+            if (line.unit == 'szt.' &&
+                (line.manualPack ?? packIn(line.name)) > 1)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 controlAffinity: ListTileControlAffinity.leading,
                 title: Text(
-                  'Opakowanie po ${packIn(line.name)} szt.'
-                  '${line.split ? ': przyjmę ${formatQty(line.stockQty)} szt. '
-                            'po ${formatMoney(line.stockPrice)}' : ''}',
+                  'Opakowanie po '
+                  '${line.manualPack ?? packIn(line.name)} szt.',
                 ),
                 value: line.split,
                 onChanged: (v) => onSplit(v!),

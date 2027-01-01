@@ -31,7 +31,10 @@ class DocLine {
   bool split = true;
 
   /// Ile sztuk kryje jedna pozycja dokumentu.
-  int get pack => split && unit == 'szt.' ? packIn(name) : 1;
+  int get pack => unit != 'szt.' || !split ? 1 : manualPack ?? packIn(name);
+
+  /// Liczba sztuk w opakowaniu wpisana ręcznie w „Popraw”.
+  int? manualPack;
 
   /// Ilość i cena jednostkowa tak, jak trafią na magazyn.
   int get stockQty => qty * pack;
@@ -40,14 +43,15 @@ class DocLine {
 
 // skaner czyta „SZT” także jako „SZI”, „SZ1” albo „5ZT”
 final _packed = RegExp(
-  r'(?<![\d.,/])(\d{2,4})\s?[s$5]z[ti1l|](?![a-ząćęłńóśźż])',
+  r'(?<![\d.,/])([1-9][0-9oO]{1,3})\s?[s$5]\s?z\s?[ti1l|](?![a-ząćęłńóśźż])',
   caseSensitive: false,
 );
 
 /// Liczba sztuk w opakowaniu zapisana w nazwie, np. „Kołki 100 SZT”; 1, gdy
 /// jej nie ma.
 int packIn(String name) {
-  final found = int.tryParse(_packed.firstMatch(name)?[1] ?? '') ?? 1;
+  final digits = _packed.firstMatch(name)?[1]?.replaceAll(RegExp('[oO]'), '0');
+  final found = int.tryParse(digits ?? '') ?? 1;
   return found > 1 ? found : 1;
 }
 

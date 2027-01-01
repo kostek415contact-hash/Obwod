@@ -155,6 +155,15 @@ void main() {
     await away(const Duration(minutes: 2));
     expect(find.text('dane klientów'), findsNothing);
     expect(find.text('Podaj PIN'), findsOneWidget);
+
+    // komputer: okno zostaje w tle bez fokusu i blokuje się bez powrotu
+    await enter('1234');
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await t.pump(const Duration(seconds: 61));
+    expect(find.text('Podaj PIN'), findsOneWidget);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(find.text('Podaj PIN'), findsOneWidget);
   });
 
   test('Tailscale po http, obce adresy nadal tylko po https', () {

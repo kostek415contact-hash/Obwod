@@ -50,6 +50,10 @@ const kinds = [
   'preset',
 ];
 
+/// Główny pomiarowiec i sprawdzający: po jednym rekordzie na rolę.
+const _people = ['inspector', 'supervisor'];
+const _personKeys = ['', 'Cert', 'Valid'];
+
 /// Domyślny miernik z „Danych do protokołów”, wysyłany jako jeden rekord.
 const _meterId = 'meter-default';
 const _meterKeys = [
@@ -198,6 +202,15 @@ Map<String, Doc> _readDocs(Database db, String kind) {
       : const <String, List<Row>>{};
   final settings = SettingsRepo(db);
   return {
+    if (kind == 'preset')
+      for (final role in _people)
+        // pusta osoba idzie tylko po usunięciu, nie ze świeżego urządzenia
+        if (settings.get('proto.$role').isNotEmpty ||
+            settings.get('proto.${role}Gone') == '1')
+          '$role-default': Doc({
+            'type': 'default',
+            for (final k in _personKeys) k: settings.get('proto.$role$k'),
+          }),
     // bez numeru seryjnego nie ma czego przenosić na inne urządzenia
     if (kind == 'preset' && settings.get('proto.meterSerial').isNotEmpty)
       _meterId: Doc({
@@ -227,6 +240,17 @@ void writeDoc(Database db, String kind, String id, Doc doc) {
   if (kind == 'company') {
     if (!_isCompany(id)) return;
     SettingsRepo(db).set(id, doc.deleted ? '' : d['value'] as String);
+    return;
+  }
+  for (final role in _people) {
+    if (kind != 'preset' || id != '$role-default') continue;
+    if (doc.deleted) return;
+    final values = [for (final k in _personKeys) d[k] as String];
+    final settings = SettingsRepo(db);
+    for (var i = 0; i < values.length; i++) {
+      settings.set('proto.$role${_personKeys[i]}', values[i]);
+    }
+    settings.set('proto.${role}Gone', values.first.isEmpty ? '1' : '');
     return;
   }
   if (kind == 'preset' && id == _meterId) {
