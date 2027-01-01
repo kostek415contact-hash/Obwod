@@ -1,5 +1,14 @@
 # Zmiany
 
+## 1.2.0
+
+- Import z PE6 bierze też dane klienta, numer, nazwę, rodzaj badania, pogodę,
+  daty, pomiarowca i sprawdzającego ze świadectwami, miernik ze świadectwem
+  wzorcowania oraz wykaz aktów. Przed importem zaznacza się, co wziąć.
+- „Połącz punkty…”: pętla, izolacja i RCD z osobnych komórek w jeden punkt;
+  różne wyniki są pokazane przed połączeniem.
+- Zabezpieczenia można uzupełniać po kolei, razem z oznaczeniem i nazwą punktu.
+
 ## 1.1.4
 
 - `tools/serwer.sh`: jeden skrypt na jednej maszynie dla serwera głównego

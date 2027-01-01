@@ -11,12 +11,16 @@ import 'package:obwod/core/util/files.dart';
 import 'package:obwod/modules/boards/data/boards.dart';
 import 'package:obwod/modules/protocols/data/earth.dart';
 import 'package:obwod/modules/protocols/data/gaps.dart';
+import 'package:obwod/modules/protocols/data/merge.dart';
 import 'package:obwod/modules/protocols/data/mpi520.dart';
 import 'package:obwod/modules/protocols/data/mpi520_port.dart';
 import 'package:obwod/modules/protocols/data/pe6.dart';
+import 'package:obwod/modules/protocols/data/pe6_apply.dart';
+import 'package:obwod/modules/protocols/ui/pe6_items_sheet.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/data/rows.dart';
 import 'package:obwod/modules/protocols/data/sonel.dart';
+import 'package:obwod/modules/protocols/ui/fuse_entry.dart';
 import 'package:obwod/modules/protocols/ui/usb_warning.dart';
 
 /// Dodaje obwody z opisanej rozdzielnicy klienta.
@@ -203,7 +207,8 @@ Future<void> addMeterPoints(
     SnackBar(content: Text(text), duration: const Duration(seconds: 8)),
   );
   final notes = data.notes.map((n) => ' $n').join();
-  final known = {for (final c in p.circuits) c.id};
+  // punktów połączonych z innymi nie dodajemy drugi raz
+  final known = {for (final c in p.circuits) c.id, ...mergedIds(p)};
   final added = data.circuits.where((c) => !known.contains(c.id)).toList();
   if (added.isEmpty) {
     var earth = 0;
@@ -239,6 +244,10 @@ Future<void> addMeterPoints(
     '${data.earth.isEmpty ? '' : ' Uziemienia: ${data.earth.length}, w „Innych pomiarach”; uzupełnij wymaganą wartość.'}'
     '$notes',
   );
+  // „przy każdym obwodzie” od razu otwiera wpisywanie po kolei
+  if (fuse.$2 == null && context.mounted) {
+    await enterFuses(context, p, added, change);
+  }
 }
 
 /// Dodaje punkty z protokołu Sonel PE6.
@@ -269,7 +278,8 @@ Future<void> importFromPe6(
     await temp.delete(recursive: true);
   }
   if (!context.mounted) return;
-  final known = {for (final c in p.circuits) c.id};
+  // punktów połączonych z innymi nie dodajemy drugi raz
+  final known = {for (final c in p.circuits) c.id, ...mergedIds(p)};
   final added = data.circuits.where((c) => !known.contains(c.id)).toList();
   final left = data.skipped.values.fold(0, (a, b) => a + b);
   final rest = left == 0
@@ -298,9 +308,27 @@ Future<void> importFromPe6(
       ))
         r,
   ];
-  if (added.isEmpty && forms.isEmpty && fix.isEmpty && rows.isEmpty) {
+  final items = data.header == null
+      ? <Pe6Item>[]
+      : pe6Items(app, p, data.header!);
+  if (added.isEmpty &&
+      forms.isEmpty &&
+      fix.isEmpty &&
+      rows.isEmpty &&
+      items.isEmpty) {
     return say('Nie ma nic nowego do dodania.$rest');
   }
+  var chosen = <Pe6Item>[];
+  if (items.isNotEmpty) {
+    final picked = await pickPe6Items(context, items);
+    if (picked == null || !context.mounted) return;
+    chosen = picked;
+  }
+  // zapisy do bazy i plików przed odświeżeniem ekranu
+  for (final item in chosen) {
+    await item.apply();
+  }
+  if (!context.mounted) return;
   change(() {
     for (final c in fix) {
       c.noLoop = true;
@@ -318,6 +346,7 @@ Future<void> importFromPe6(
   final rated = forms.values.where((v) => v == 'C').length;
   say(
     'Dodano punktów: ${added.length}. '
+    '${chosen.isEmpty ? '' : 'Dane z pliku: ${chosen.length}. '}'
     '${rated == 0 ? '' : 'Oględziny: $rated pozycji jako zgodne. '}'
     '${data.unrated == 0 ? '' : 'Oceń ręcznie oględziny: ${data.unrated}. '}'
     '${rows.isEmpty ? '' : 'Inne pomiary, wierszy: ${rows.length}. '}'
@@ -377,23 +406,31 @@ class MissingFuseBar extends StatelessWidget {
     if (bare.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: FilledButton.tonalIcon(
-          icon: const Icon(Icons.electric_bolt),
-          label: Text('Ustaw zabezpieczenie dla ${bare.length} punktów bez In'),
-          onPressed: () async {
-            final fuse = await pickFuse(context, bare.length);
-            if (fuse == null || fuse.$2 == null) return;
-            change(() {
-              for (final c in bare) {
-                c
-                  ..type = fuse.$1
-                  ..amps = fuse.$2;
-              }
-            });
-          },
-        ),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          FilledButton.tonalIcon(
+            icon: const Icon(Icons.electric_bolt),
+            label: Text('Uzupełnij zabezpieczenia po kolei (${bare.length})'),
+            onPressed: () => enterFuses(context, protocol, bare, change),
+          ),
+          if (bare.length > 1)
+            OutlinedButton(
+              child: const Text('Jedno dla wszystkich'),
+              onPressed: () async {
+                final fuse = await pickFuse(context, bare.length);
+                if (fuse == null || fuse.$2 == null) return;
+                change(() {
+                  for (final c in bare) {
+                    c
+                      ..type = fuse.$1
+                      ..amps = fuse.$2;
+                  }
+                });
+              },
+            ),
+        ],
       ),
     );
   }

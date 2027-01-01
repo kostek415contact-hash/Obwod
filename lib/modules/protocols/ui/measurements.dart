@@ -12,6 +12,7 @@ import 'package:obwod/modules/protocols/ui/circuit_list.dart';
 import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/measurement_tree.dart';
 import 'package:obwod/modules/protocols/ui/pictures.dart';
+import 'package:obwod/modules/protocols/ui/merge_points.dart';
 
 part 'measurements_toolbar.dart';
 part 'measurements_panels.dart';
@@ -139,6 +140,11 @@ class _MeasurementsState extends State<Measurements> {
     onSelected: (action) => action(),
     itemBuilder: (_) => [
       PopupMenuItem(value: setBuilding, child: const Text('Budynek')),
+      if (widget.p.circuits.length > 1)
+        PopupMenuItem(
+          value: () => mergePoints(context, widget.p, widget.change),
+          child: const Text('Połącz punkty…'),
+        ),
       PopupMenuItem(
         value: widget.saveSet,
         child: const Text('Zapisz jako zestaw'),

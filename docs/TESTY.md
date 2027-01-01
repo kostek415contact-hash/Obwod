@@ -241,6 +241,18 @@ usuwa dane z serwera i ze wszystkich urządzeń.
 
 **67. Wróć na bazę główną.** *Wynik:* dane z testu 2 bez zmian.
 
+## M. Import i łączenie punktów (1.2.0)
+
+**68. Nowy protokół, „Wczytaj” → „Z Sonel PE6”.** *Wynik:* okno „Dane z pliku
+PE6” z klientem, osobami i miernikiem; po „Importuj” są w protokole, a na
+wydruku są świadectwa.
+
+**69. „Wczytaj” → „Z MPI-520”, wybierz „Uzupełnię przy każdym obwodzie”.**
+*Wynik:* punkty po kolei; dotknięcie prądu przechodzi do następnego.
+
+**70. „⋯” → „Połącz punkty…”: wybierz pętlę i izolację jednego obwodu.**
+*Wynik:* jeden punkt z oboma wynikami; drugi import pliku go nie dubluje.
+
 ## Jeśli masz mało czasu
 
 Zrób co najmniej: 1, 4–6, 21–23, 40–42, 46, 47, 52–55, 64 i 67.

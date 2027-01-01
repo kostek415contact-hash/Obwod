@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import 'package:obwod/modules/protocols/data/pe6_header.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 
 /// Wiersz tabeli z „Innych pomiarów”: badanie, stały znak i pola.
@@ -57,7 +58,11 @@ class Pe6Import {
     this.forms = const {},
     this.unrated = 0,
     this.rows = const [],
+    this.header,
   });
+
+  /// Dane protokołu, klient, osoby i miernik.
+  final Pe6Header? header;
 
   /// Wiersze „Innych pomiarów”.
   final List<Pe6Row> rows;
@@ -442,6 +447,7 @@ Pe6Import readPe6(String path) {
       forms: forms,
       unrated: unrated,
       rows: other,
+      header: readPe6Header(db, tables),
     );
   } on SqliteException {
     throw const FormatException('Nie da się odczytać pliku PE6.');

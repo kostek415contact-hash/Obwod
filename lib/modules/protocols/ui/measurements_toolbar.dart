@@ -103,6 +103,12 @@ extension _Toolbar on _MeasurementsState {
               item('Uwaga', c == null ? null : () => note(c)),
               item('Dopuszczalne R PE', askLimit),
               item('Budynek', setBuilding),
+              item(
+                'Połącz punkty…',
+                widget.p.circuits.length < 2
+                    ? null
+                    : () => mergePoints(context, widget.p, widget.change),
+              ),
               if (widget.p.circuits.isNotEmpty)
                 item('Zapisz jako zestaw', widget.saveSet),
             ],
