@@ -11,6 +11,22 @@ cennik i wyceny w PDF, zakupy i magazyn, rozdzielnice i protokoły pomiarów.
 
 > Synchronizacja telefonu i komputera działa przez własny serwer: [docs/SERWER.md](docs/SERWER.md).
 
+## Wersja główna i testowa
+
+- **Obwód** powstaje z gałęzi `main`. To na nim pracujesz.
+- **Obwód TEST** powstaje z gałęzi `test`. Instaluje się obok, ma własne dane,
+  pomarańczową ikonę i sam się aktualizuje. Pobierzesz go z wydania
+  [testowa](https://github.com/kostek415contact-hash/Obwod/releases/tag/testowa).
+  Łącz go tylko z testową bazą na serwerze.
+
+Nowość trafia najpierw na `test`, a po sprawdzeniu na `main`. Pracujesz cały
+czas na lokalnej gałęzi `main`:
+
+```sh
+git push origin main:test   # wydanie testowe
+git push                    # po sprawdzeniu: to samo jako wydanie główne
+```
+
 ## Instalacja na telefonie (Android)
 1. Na telefonie otwórz Releases i pobierz plik `.apk` z najnowszego wydania.
 2. Otwórz go. Android poprosi o zgodę na instalowanie aplikacji z tego źródła (przeglądarki).

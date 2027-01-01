@@ -28,44 +28,64 @@ const _releases = 'https://github.com/$repository/releases';
 int compareVersions(String a, String b) {
   final x = a.split('.').map(int.parse).toList();
   final y = b.split('.').map(int.parse).toList();
-  for (var i = 0; i < 3; i++) {
+  // czwarta liczba to numer kompilacji wersji testowej
+  for (var i = 0; i < 4; i++) {
     final d = (i < x.length ? x[i] : 0) - (i < y.length ? y[i] : 0);
     if (d != 0) return d.sign;
   }
   return 0;
 }
 
-/// Na Androidzie pomijamy pliki TESTOWY: nie da się nimi zaktualizować programu.
-RegExp assetPattern(String os) => switch (os) {
-  'android' => RegExp(r'^obwod-\d+\.\d+\.\d+\.apk$'),
-  'windows' => RegExp(r'^obwod-\d+\.\d+\.\d+-windows-setup\.exe$'),
-  _ => RegExp(r'^obwod-\d+\.\d+\.\d+-linux\.tar\.gz$'),
-};
+/// Na Androidzie pomijamy pliki TESTOWY (bez stałego klucza): nie da się nimi
+/// zaktualizować programu. Wersja testowa ma pliki „obwod-test-…”.
+RegExp assetPattern(String os, {bool test = isTestChannel}) {
+  final name = test
+      ? r'^obwod-test-\d+\.\d+\.\d+\.\d+'
+      : r'^obwod-\d+\.\d+\.\d+';
+  return RegExp(switch (os) {
+    'android' => '$name\\.apk\$',
+    'windows' => '$name-windows-setup\\.exe\$',
+    _ => '$name-linux\\.tar\\.gz\$',
+  });
+}
 
-/// Aktualizacja dla tego systemu, jeśli SHA256SUMS ostatniego wydania wymienia
-/// plik nowszy niż [current].
-Update? pickUpdate(String sums, String os, String current) {
+/// Aktualizacja dla tego systemu, jeśli SHA256SUMS wydania wymienia plik
+/// nowszy niż [current].
+Update? pickUpdate(
+  String sums,
+  String os,
+  String current, {
+  bool test = isTestChannel,
+}) {
   for (final line in sums.split('\n')) {
     final name = line.trim().split(RegExp(r'\s+')).last.replaceFirst('*', '');
-    if (!assetPattern(os).hasMatch(name)) continue;
-    final version = RegExp(r'\d+\.\d+\.\d+').firstMatch(name)!.group(0)!;
+    if (!assetPattern(os, test: test).hasMatch(name)) continue;
+    final version = RegExp(r'\d+(\.\d+){2,3}').firstMatch(name)!.group(0)!;
     if (compareVersions(version, current) <= 0) continue;
-    final base = '$_releases/download/v$version';
-    final manifest = 'obwod-$version-linux.manifest';
-    final pack = 'obwod-$version-linux.pack';
-    final sum = sumFor(sums, manifest);
+    // testowe wydanie jest jedno i stale podmieniane
+    final base = '$_releases/download/${test ? testTag : 'v$version'}';
+    final stem = '${test ? 'obwod-test' : 'obwod'}-$version-linux';
+    final sum = sumFor(sums, '$stem.manifest');
     return Update(
       version,
       name,
       '$base/$name',
       sumFor(sums, name)!,
-      delta: os == 'linux' && sum != null && sumFor(sums, pack) != null
-          ? (manifest: '$base/$manifest', sum: sum, pack: '$base/$pack')
+      delta: os == 'linux' && sum != null && sumFor(sums, '$stem.pack') != null
+          ? (
+              manifest: '$base/$stem.manifest',
+              sum: sum,
+              pack: '$base/$stem.pack',
+            )
           : null,
     );
   }
   return null;
 }
+
+/// Znacznik wydania testowego. Inny niż nazwa gałęzi `test`, żeby git ich nie
+/// mylił.
+const testTag = 'testowa';
 
 /// Suma z pliku SHA256SUMS dla podanej nazwy.
 String? sumFor(String sums, String name) {
@@ -219,9 +239,14 @@ List<String> changesSince(String changelog, String installed, String version) =>
 Future<List<String>> releaseNotes(String version) async {
   try {
     final text = await _get(
-      'https://raw.githubusercontent.com/$repository/v$version/CHANGELOG.md',
+      'https://raw.githubusercontent.com/$repository/'
+      '${isTestChannel ? 'test' : 'v$version'}/CHANGELOG.md',
     );
-    return changesSince(utf8.decode(text), appVersion, version);
+    final log = utf8.decode(text);
+    // w wersji testowej kolejne kompilacje mają te same punkty
+    return isTestChannel
+        ? changesFor(log, version.split('.').take(3).join('.'))
+        : changesSince(log, appVersion, version);
   } catch (_) {
     return const [];
   }
@@ -230,7 +255,11 @@ Future<List<String>> releaseNotes(String version) async {
 Future<Update?> findUpdate() async {
   final List<int> sums;
   try {
-    sums = await _get('$_releases/latest/download/SHA256SUMS');
+    sums = await _get(
+      isTestChannel
+          ? '$_releases/download/$testTag/SHA256SUMS'
+          : '$_releases/latest/download/SHA256SUMS',
+    );
   } on HttpException catch (e) {
     if (e.message == 'Błąd 404') return null; // brak wydania
     rethrow;
@@ -238,8 +267,12 @@ Future<Update?> findUpdate() async {
   return pickUpdate(utf8.decode(sums), Platform.operatingSystem, appVersion);
 }
 
-String get _linuxInstallDir =>
-    p.join(Platform.environment['HOME'] ?? '', '.local', 'opt', 'obwod');
+String get _linuxInstallDir => p.join(
+  Platform.environment['HOME'] ?? '',
+  '.local',
+  'opt',
+  isTestChannel ? 'obwod-test' : 'obwod',
+);
 
 /// Gdy się nie uda, pobieranie działa dalej bez tego.
 Future<void> _keepAwake(bool on) async {

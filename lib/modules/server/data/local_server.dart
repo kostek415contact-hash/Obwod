@@ -8,6 +8,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
+import 'package:obwod/core/version.dart';
+
 /// Ta sama wersja co w tools/pocketbase-setup.sh i w testach na GitHubie.
 const pocketbaseVersion = '0.43.3';
 
@@ -37,7 +39,7 @@ String adminPassword(Random random) =>
 class LocalServer {
   LocalServer(
     this.directory, {
-    this.port = 8090,
+    this.port = isTestChannel ? 8091 : 8090,
     this.download = _download,
     this.migrations = bundledMigrations,
   });

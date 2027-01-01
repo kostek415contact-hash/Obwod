@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/version.dart';
+
 import 'package:obwod/app/app_data.dart';
 import 'package:obwod/modules/protocols/data/notify.dart';
 import 'package:obwod/core/ui/motion.dart';
@@ -61,6 +63,18 @@ class _HomeState extends State<Home> {
           'Pracujesz na bazie testowej',
           'Włączona jest baza „${databases.active.name}”. To, co tu wpiszesz, '
               'nie trafi do głównej. Nie wysyłaj klientom dokumentów z tej bazy.',
+        );
+      });
+    }
+    if (isTestChannel && widget.app.settings.get('testWarned').isEmpty) {
+      widget.app.settings.set('testWarned', '1');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showMessage(
+          context,
+          'To jest wersja testowa',
+          'Ma własne dane, osobne od głównego Obwodu. Nie łącz jej z główną '
+              'bazą na serwerze, tylko z testową.',
         );
       });
     }

@@ -6,6 +6,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'package:obwod/core/version.dart';
+
 /// Telefon: okno udostępniania. Komputer: zapis do Dokumenty/Obwod i otwarcie.
 Future<void> deliverFile(
   BuildContext context,
@@ -24,7 +26,7 @@ Future<void> deliverFile(
       return;
     }
     final dir = Directory(
-      p.join((await getApplicationDocumentsDirectory()).path, 'Obwod'),
+      p.join((await getApplicationDocumentsDirectory()).path, appFolder),
     );
     await dir.create(recursive: true);
     final file = File(p.join(dir.path, name));

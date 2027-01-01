@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:obwod/core/version.dart';
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
@@ -224,7 +225,7 @@ void _send(String source, String target, DateTime now) {
   for (final MapEntry(key: kind, value: keep) in _keepSecond.entries) {
     final newest = _list(p.join(source, kind)).lastOrNull;
     if (newest == null) continue;
-    final folder = p.join(target, 'obwod', kind);
+    final folder = p.join(target, appFolder.toLowerCase(), kind);
     Directory(folder).createSync(recursive: true);
     newest.copySync(p.join(folder, p.basename(newest.path)));
     _prune(folder, keep);

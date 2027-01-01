@@ -4,10 +4,12 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/data/secrets.dart';
+import 'package:obwod/core/version.dart';
 import 'package:obwod/modules/lock/data/app_lock.dart';
 import 'package:obwod/modules/lock/ui/lock_gate.dart';
 import 'package:obwod/modules/sync/data/sync.dart';
@@ -22,7 +24,9 @@ import 'package:obwod/shell/home.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    final dir = await getApplicationSupportDirectory();
+    var dir = await getApplicationSupportDirectory();
+    // Linux potrafi podsunąć stary katalog „obwod” także wersji testowej
+    if (isTestChannel) dir = Directory(p.join(dir.path, 'test-dane'));
     await dir.create(recursive: true);
     Sync.deviceName = await _deviceName();
     final secrets = await Secrets.load(const SystemSecretStore());
@@ -122,7 +126,7 @@ class ObwodApp extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: app.look,
     builder: (_, look, _) => MaterialApp(
-      title: 'Obwód',
+      title: appName,
       debugShowCheckedModeBanner: false,
       theme: obwodTheme(look.palette(Brightness.light), look),
       darkTheme: obwodTheme(look.palette(Brightness.dark), look),
@@ -146,7 +150,15 @@ class ObwodApp extends StatelessWidget {
             ? page
             : DatabaseBar(app.databases!, page);
         final lock = appLock;
-        return lock == null ? shown : LockGate(app, lock, shown);
+        final whole = lock == null ? shown : LockGate(app, lock, shown);
+        return isTestChannel
+            ? Banner(
+                message: 'TEST',
+                location: BannerLocation.topEnd,
+                color: const Color(0xFFE8590C),
+                child: whole,
+              )
+            : whole;
       },
       home: _Start(app, checkUpdates: checkUpdates, welcome: welcome),
     ),

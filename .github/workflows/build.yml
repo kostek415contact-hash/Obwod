@@ -1,7 +1,7 @@
 name: build
 on:
   push:
-    branches: [main]
+    branches: [main, test]
   workflow_dispatch:
 
 permissions:
@@ -36,26 +36,39 @@ jobs:
         run: |
           echo "$KEYSTORE_B64" | base64 -d > android/obwod.p12
           printf 'storeFile=obwod.p12\nstorePassword=%s\nkeyAlias=obwod\n' "$KEYSTORE_PASSWORD" > android/key.properties
+      # gałąź test: „Obwód TEST” obok głównego, z numerem kompilacji w wersji
+      - name: Wersja testowa
+        if: github.ref == 'refs/heads/test'
+        shell: bash
+        run: |
+          dart run tools/kanal_testowy.dart
+          echo "KANAL=--dart-define=BUILD=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "NUMER=--build-number=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
       # Maven Central bywa przeciążony (HTTP 429): trzy próby
       - name: Budowanie APK
         run: |
           for n in 1 2 3; do
-            flutter build apk --release && exit 0
+            flutter build apk --release $KANAL $NUMER && exit 0
             [ $n = 3 ] || sleep 120
           done
           exit 1
-      - run: flutter build linux --release
+      - run: flutter build linux --release $KANAL
       - name: Pliki wydania
         run: |
           ver=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)
           suffix=""
           [ -n "$KEYSTORE_B64" ] || suffix="-TESTOWY"
+          name=obwod
+          if [ "$GITHUB_REF" = refs/heads/test ]; then
+            name=obwod-test
+            ver="$ver.$GITHUB_RUN_NUMBER"
+          fi
           mkdir dist
-          cp build/app/outputs/flutter-apk/app-release.apk "dist/obwod-$ver$suffix.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/$name-$ver$suffix.apk"
           cp tools/install.sh assets/icon/obwod.svg build/linux/x64/release/bundle/
-          tar -C build/linux/x64/release -czf "dist/obwod-$ver-linux.tar.gz" bundle
+          tar -C build/linux/x64/release -czf "dist/$name-$ver-linux.tar.gz" bundle
           # aktualizacja różnicowa: spis i pliki spakowane osobno
-          dart run tools/pack.dart build/linux/x64/release/bundle "dist/obwod-$ver-linux"
+          dart run tools/pack.dart build/linux/x64/release/bundle "dist/$name-$ver-linux"
       - uses: actions/upload-artifact@v4
         with:
           name: android-linux
@@ -71,11 +84,21 @@ jobs:
           channel: stable
       - run: flutter pub get --enforce-lockfile
       - run: flutter test
-      - run: flutter build windows --release
+      # gałąź test: „Obwód TEST” obok głównego, z numerem kompilacji w wersji
+      - name: Wersja testowa
+        if: github.ref == 'refs/heads/test'
+        shell: bash
+        run: |
+          dart run tools/kanal_testowy.dart
+          echo "KANAL=--dart-define=BUILD=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "NUMER=--build-number=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+      - run: flutter build windows --release $KANAL
+        shell: bash
       - name: Instalator
         shell: pwsh
         run: |
           $ver = (Select-String -Path pubspec.yaml -Pattern '^version: *([0-9.]+)').Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF -eq 'refs/heads/test') { $ver = "$ver.$env:GITHUB_RUN_NUMBER" }
           foreach ($dll in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') {
             Copy-Item "$env:SystemRoot\System32\$dll" build\windows\x64\runner\Release\
           }
@@ -238,7 +261,7 @@ jobs:
 
   release:
     needs: [android-linux, windows, server]
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/test'
     runs-on: ubuntu-latest
     permissions:
       contents: write

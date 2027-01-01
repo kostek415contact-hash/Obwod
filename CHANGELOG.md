@@ -1,5 +1,10 @@
 # Zmiany
 
+## 1.1.0
+
+- Druga, testowa wersja programu („Obwód TEST”): instaluje się obok głównej,
+  ma własne dane, pomarańczową ikonę i własne aktualizacje.
+
 ## 1.0.1
 
 - Nowa ikona programu (piorun w obwodzie z czterema węzłami).
