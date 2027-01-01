@@ -364,6 +364,7 @@ do_action() { # do_action CZYNNOŚĆ argument
     system) update_system ;;
     aktualizuj) update_all "$2" ;;
     wyczysc) wipe "$2" ;;
+    wyczysc-test) wipe_one testowa ;;
     przywroc) restore_named "$2" ;;
     stan) apt-get update >/dev/null 2>&1 || true ;;
     *) fail "nieznana czynność" ;;
@@ -383,7 +384,7 @@ asked() {
   [ -n "$action" ] || return 0
   # znacznik znika przed wykonaniem: nieudana czynność nie powtarza się co minutę
   clear_action
-  case "$action" in kopia | sprawdz | restart | pliki | pocketbase | system | przywroc | stan | aktualizuj | wyczysc) ;; *) return 0 ;; esac
+  case "$action" in kopia | sprawdz | restart | pliki | pocketbase | system | przywroc | stan | aktualizuj | wyczysc | wyczysc-test) ;; *) return 0 ;; esac
   # w argumencie nie ma prawa być spacji ani nowej linii
   case "$arg" in *[!A-Za-z0-9./_-]*) arg="" ;; esac
   set +e
@@ -397,6 +398,7 @@ asked() {
     przywroc) words="przywrócenie $arg" ;; stan) words="" ;;
     aktualizuj) words="aktualizacja serwera" ;;
     wyczysc) words="czyszczenie danych" ;;
+    wyczysc-test) words="czyszczenie danych testowych" ;;
   esac
   [ -z "$words" ] || history_add "$words: $([ "$code" = 0 ] && echo udane || echo NIEUDANE)"
   # przywrócona baza mogła mieć w sobie starą prośbę

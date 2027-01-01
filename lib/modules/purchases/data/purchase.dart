@@ -103,10 +103,10 @@ bool alreadyReceived(
   final prices = {for (final i in app.prices.all()) i.id: i.buyPrice};
   var found = 0;
   for (final row in rows) {
-    final net = netPrice(row.line.unitPrice, gross: gross);
+    final net = netPrice(row.line.stockPrice, gross: gross);
     final i = earlier.indexWhere(
       (m) =>
-          m.qty == row.line.qty &&
+          m.qty == row.line.stockQty &&
           (m.itemId == row.item?.id || prices[m.itemId] == net),
     );
     if (i < 0) continue;
@@ -132,7 +132,7 @@ void receive(
   final markup = parseMarkup(app.settings.get('markup')) ?? 0;
   for (final row in rows) {
     final line = row.line;
-    final net = netPrice(line.unitPrice, gross: gross);
+    final net = netPrice(line.stockPrice, gross: gross);
     final all = app.prices.all();
     final known = row.create
         ? materialFor(all, line.name, line.unit)
@@ -157,6 +157,6 @@ void receive(
       item.code = addAlias(item.code, line.name);
     }
     app.prices.save(item);
-    app.stock.add(item, MoveKind.receive, line.qty, note: note);
+    app.stock.add(item, MoveKind.receive, line.stockQty, note: note);
   }
 }

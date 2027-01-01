@@ -140,7 +140,40 @@ class _BoardScreenState extends State<BoardScreen> {
     if (mounted) setState(() {});
   }
 
+  /// RCD bez obwodów albo bez prądu różnicowego zniknęłaby z protokołu.
+  Future<bool> checkRcds() async {
+    final marks = board.labels;
+    final behind = board.behindLone;
+    if (behind.isNotEmpty) {
+      final names = {for (final r in behind.values) marks[r.id]}.join(', ');
+      final link = await confirm(
+        context,
+        '$names: brak przypisanych obwodów, więc nie trafi do pomiarów. '
+        'Przypisać wyłączniki stojące za różnicówką (${behind.length})?',
+      );
+      if (!mounted) return false;
+      if (link) {
+        change(() {
+          for (final e in behind.entries) {
+            e.key.rcdId = e.value.id;
+          }
+        });
+      }
+    }
+    final blank = [
+      for (final d in board.ordered)
+        if (d.hasRcd && d.rcdMa == null) marks[d.id],
+    ];
+    if (blank.isEmpty) return true;
+    return confirm(
+      context,
+      '${blank.join(', ')}: brak prądu różnicowego, więc badanie RCD nie '
+      'pojawi się w protokole. Utworzyć protokół mimo to?',
+    );
+  }
+
   Future<void> protocol() async {
+    if (!await checkRcds() || !mounted) return;
     final p = await startProtocol(
       context,
       widget.app,

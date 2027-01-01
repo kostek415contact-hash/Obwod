@@ -67,7 +67,10 @@ class _WipeDialog extends StatefulWidget {
 class _WipeDialogState extends State<_WipeDialog> {
   final secret = TextEditingController(), word = TextEditingController();
   late final lock = AppLock(widget.app.databases?.root ?? widget.app.directory);
-  bool test = false, busy = false;
+
+  /// '' = główne, 'test' = tylko testowe, 'wszystko' = jedne i drugie.
+  String what = '';
+  bool busy = false;
   String error = '';
 
   @override
@@ -96,7 +99,11 @@ class _WipeDialogState extends State<_WipeDialog> {
           '$usersPath/auth-with-password',
           body: {'identity': sync.email, 'password': secret.text},
         );
-        await askServer(sync.api, 'wyczysc', test ? 'wszystko' : '');
+        await askServer(
+          sync.api,
+          what == 'test' ? 'wyczysc-test' : 'wyczysc',
+          what == 'wszystko' ? 'wszystko' : '',
+        );
       } else {
         if (lock.enabled && !await lock.check(secret.text)) {
           throw const FormatException('Zły PIN.');
@@ -147,11 +154,23 @@ class _WipeDialogState extends State<_WipeDialog> {
               ),
             ),
             if (online)
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Także dane testowe'),
-                value: test,
-                onChanged: (v) => setState(() => test = v!),
+              RadioGroup<String>(
+                groupValue: what,
+                onChanged: (v) => setState(() => what = v!),
+                child: Column(
+                  children: [
+                    for (final (value, label) in [
+                      ('', 'Dane główne'),
+                      ('test', 'Tylko dane testowe'),
+                      ('wszystko', 'Główne i testowe'),
+                    ])
+                      RadioListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: value,
+                        title: Text(label),
+                      ),
+                  ],
+                ),
               ),
             if (error.isNotEmpty)
               Text(

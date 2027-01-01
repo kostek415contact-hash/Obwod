@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/ui/live_view.dart';
 import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/ui/data_list.dart';
 import 'package:obwod/modules/server/ui/manage_server_screen.dart';
@@ -59,7 +60,10 @@ class NetFrame extends StatelessWidget {
       // bez animacji i bez odkładania na stos: to zakładki
       onPressed: () => Navigator.pushReplacement(
         context,
-        PageRouteBuilder<void>(pageBuilder: (_, _, _) => _screen(app, t)),
+        PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) =>
+              LiveView(app.revision, () => _screen(app, t)),
+        ),
       ),
       child: text,
     );

@@ -29,7 +29,7 @@ class ProtocolDataScreen extends StatefulWidget {
 }
 
 class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
-  late final files = ProtocolFiles(widget.app.directory);
+  late final files = ProtocolFiles(widget.app.directory, widget.app.settings);
 
   @override
   void initState() {
@@ -173,6 +173,7 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
         'Ważne do',
       ],
       values: [old?.name ?? '', old?.cert ?? '', old?.valid ?? ''],
+      validMonths: 60,
       scanName: 'świadectwo',
       hasScan: old != null && files.scan(letter, oldId).existsSync(),
       validate: (v) => v[0].isEmpty
@@ -301,6 +302,7 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
       title: old == null ? 'Nowy miernik' : 'Miernik',
       labels: ['Producent i model', 'Numer seryjny', 'Wzorcowanie do'],
       values: [old?.name ?? '', old?.serial ?? '', old?.calibration ?? ''],
+      validMonths: 12,
       scanName: 'świadectwo wzorcowania',
       hasScan: old != null && files.scan('W', oldId).existsSync(),
       // dodatkowe mierniki rozróżnia numer seryjny
@@ -419,33 +421,36 @@ class _ProtocolDataScreenState extends State<ProtocolDataScreen> {
     ),
   ]);
 
-  Widget logo() => card('Logo', [
-    const Text('Na PDF protokołu i wyceny.'),
-    const SizedBox(height: 8),
-    if (files.logo.existsSync())
-      SizedBox(
-        height: 120,
-        child: Image.memory(
-          files.logo.readAsBytesSync(),
-          errorBuilder: (_, _, _) => const Center(child: Text('logo')),
+  Widget logo() {
+    final bytes = files.logoNow();
+    return card('Logo', [
+      const Text('Na PDF protokołu i wyceny.'),
+      const SizedBox(height: 8),
+      if (bytes != null)
+        SizedBox(
+          height: 120,
+          child: Image.memory(
+            bytes,
+            errorBuilder: (_, _, _) => const Center(child: Text('logo')),
+          ),
         ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: () => pick(files.setLogo),
+        icon: const Icon(Icons.image_outlined),
+        label: Text(bytes != null ? 'Zmień logo' : 'Dodaj logo'),
       ),
-    const SizedBox(height: 8),
-    OutlinedButton.icon(
-      onPressed: () => pick(files.setLogo),
-      icon: const Icon(Icons.image_outlined),
-      label: Text(files.logo.existsSync() ? 'Zmień logo' : 'Dodaj logo'),
-    ),
-    if (files.logo.existsSync())
-      TextButton(
-        onPressed: () async {
-          if (await confirm(context, 'Usunąć logo?')) {
-            await run(() => files.logo.delete());
-          }
-        },
-        child: const Text('Usuń logo'),
-      ),
-  ]);
+      if (bytes != null)
+        TextButton(
+          onPressed: () async {
+            if (await confirm(context, 'Usunąć logo?')) {
+              await run(files.removeLogo);
+            }
+          },
+          child: const Text('Usuń logo'),
+        ),
+    ]);
+  }
 
   Widget attachments() => card('Załączniki', [
     const Text('Zdjęcia i PDF, dołączane na końcu protokołu.'),

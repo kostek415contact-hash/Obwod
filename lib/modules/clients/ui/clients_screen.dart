@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/ui/live_view.dart';
 import 'package:obwod/modules/scanner/ui/search_field.dart';
 import 'package:obwod/core/ui/motion.dart';
 import 'package:obwod/app/app_data.dart';
@@ -24,7 +25,12 @@ class _ClientsScreenState extends State<ClientsScreen> {
   Future<void> open(Client c) async {
     await Navigator.push(
       context,
-      MaterialPageRoute<void>(builder: (_) => ClientScreen(widget.app, c)),
+      MaterialPageRoute<void>(
+        builder: (_) => LiveView(
+          widget.app.revision,
+          () => ClientScreen(widget.app, widget.app.clients.byId(c.id) ?? c),
+        ),
+      ),
     );
     if (mounted) setState(() {});
   }

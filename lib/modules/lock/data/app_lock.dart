@@ -16,6 +16,12 @@ class AppLock {
   AppLock(String directory, {DateTime Function()? clock})
     : _file = File(p.join(directory, 'blokada.json')),
       _clock = clock ?? DateTime.now {
+    _load();
+  }
+
+  /// PIN ustawiony w Ustawieniach musi od razu widzieć blokada całego
+  /// programu, więc stan czytamy z pliku przy każdym pytaniu.
+  void _load() {
     try {
       _data = jsonDecode(_file.readAsStringSync()) as Map<String, dynamic>;
     } on Exception {
@@ -27,9 +33,18 @@ class AppLock {
   final DateTime Function() _clock;
   late Map<String, dynamic> _data;
 
-  bool get enabled => _data['hash'] is String;
-  bool get fingerprint => _data['odcisk'] == true;
+  bool get enabled {
+    _load();
+    return _data['hash'] is String;
+  }
+
+  bool get fingerprint {
+    _load();
+    return _data['odcisk'] == true;
+  }
+
   set fingerprint(bool value) {
+    _load();
     _data['odcisk'] = value;
     _save();
   }
@@ -56,6 +71,7 @@ class AppLock {
 
   /// Ile trzeba jeszcze czekać po serii pomyłek.
   Duration get wait {
+    _load();
     final until = DateTime.tryParse(_data['czekaj'] as String? ?? '');
     final left = until?.difference(_clock()) ?? Duration.zero;
     return left.isNegative ? Duration.zero : left;
@@ -80,6 +96,7 @@ class AppLock {
   }
 
   void passed() {
+    _load();
     _data
       ..['proby'] = 0
       ..remove('czekaj');

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' show ValueNotifier;
 import 'package:sqlite3/sqlite3.dart';
 
 import 'package:obwod/core/data/secrets.dart';
+import 'package:obwod/modules/protocols/data/protocol_files.dart';
 import 'package:obwod/modules/boards/data/boards.dart';
 import 'package:obwod/modules/clients/data/clients.dart';
 import 'package:obwod/modules/clients/data/visits.dart';
@@ -37,6 +38,10 @@ class AppData {
       stock = StockRepo(db),
       sync = Sync(db, directory, secrets) {
     importPresets(db);
+    // logo ze starszej wersji: zmienia je tylko właściciel
+    if (sync.role.isEmpty || sync.role == 'owner') {
+      ProtocolFiles(directory, settings).shareLogo();
+    }
     clients.scope = quotes.scope = protocols.scope = _mine;
     clients.added = (id) => settings.set(
       'mine.clients',
@@ -104,6 +109,11 @@ class AppData {
     }
     _syncing = true;
     syncStatus.value = 'Synchronizacja…';
+    String rights() => [
+      for (final k in ['role', 'perms', 'canPrices', 'canDelete'])
+        settings.get('sync.$k'),
+    ].join('|');
+    final before = rights();
     try {
       final r = await sync.run(
         canApply: canApply,
@@ -120,7 +130,13 @@ class AppData {
       heldDeletes = r.held;
       syncStatus.value =
           '$r (${d.hour}:${d.minute.toString().padLeft(2, '0')})';
-      if (r.received > 0 || r.conflicts > 0 || r.files > 0) revision.value++;
+      // zmiana uprawnień też zmienia to, co widać
+      if (r.received > 0 ||
+          r.conflicts > 0 ||
+          r.files > 0 ||
+          rights() != before) {
+        revision.value++;
+      }
     } catch (e) {
       syncProblem = true;
       syncStatus.value = e is ApiException || e is FormatException

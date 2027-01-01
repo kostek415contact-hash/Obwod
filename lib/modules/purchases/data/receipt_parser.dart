@@ -26,6 +26,29 @@ class DocLine {
 
   /// Ilość razy cena zgadza się z wartością z dokumentu (grosz na zaokrąglenie).
   bool get consistent => total == null || (computed - total!).abs() <= 1;
+
+  /// Przyjmij opakowanie z nazwy („100 SZT”) jako tyle sztuk.
+  bool split = true;
+
+  /// Ile sztuk kryje jedna pozycja dokumentu.
+  int get pack => split && unit == 'szt.' ? packIn(name) : 1;
+
+  /// Ilość i cena jednostkowa tak, jak trafią na magazyn.
+  int get stockQty => qty * pack;
+  int get stockPrice => (unitPrice / pack).round();
+}
+
+// skaner czyta „SZT” także jako „SZI”, „SZ1” albo „5ZT”
+final _packed = RegExp(
+  r'(?<![\d.,/])(\d{2,4})\s?[s$5]z[ti1l|](?![a-ząćęłńóśźż])',
+  caseSensitive: false,
+);
+
+/// Liczba sztuk w opakowaniu zapisana w nazwie, np. „Kołki 100 SZT”; 1, gdy
+/// jej nie ma.
+int packIn(String name) {
+  final found = int.tryParse(_packed.firstMatch(name)?[1] ?? '') ?? 1;
+  return found > 1 ? found : 1;
 }
 
 class Receipt {

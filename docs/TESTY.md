@@ -233,9 +233,10 @@ Dodaj klienta po kopii, przywróć.
 
 ## L. Na sam koniec
 
-**66. Czyszczenie bazy testowej** (Synchronizacja → Wersje i kopie).
-**Najpierw sprawdź pasek „Pracujesz na bazie testowej”.** Czyszczenie usuwa
-dane z serwera i ze wszystkich urządzeń.
+**66. Czyszczenie bazy testowej** (z programu na bazie głównej:
+Synchronizacja → Wersje i kopie → Wyczyść → „Tylko dane testowe”).
+**Przed potwierdzeniem sprawdź, że wybrane są dane testowe.** Czyszczenie
+usuwa dane z serwera i ze wszystkich urządzeń.
 *Wynik:* po potwierdzeniu i haśle baza jest pusta, konta zostają.
 
 **67. Wróć na bazę główną.** *Wynik:* dane z testu 2 bez zmian.

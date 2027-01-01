@@ -79,7 +79,7 @@ extension _Document on _ProtocolEditorState {
     final short = await askPdfKind(context);
     if (short == null || !mounted) return;
     final bytes = await withProgress(context, 'Tworzę PDF…', (report) async {
-      final files = ProtocolFiles(widget.app.directory);
+      final files = ProtocolFiles(widget.app.directory, widget.app.settings);
       final job = protocolPdfJob(
         protocol: p,
         client: protocolClient(p, widget.app.clients.byId(p.clientId)),

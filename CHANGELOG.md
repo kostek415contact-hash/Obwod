@@ -1,5 +1,26 @@
 # Zmiany
 
+## 1.1.2
+
+Poprawki z pierwszych testów.
+
+- Otwarte ekrany (karta klienta, zdjęcia, synchronizacja, magazyn, moduły z
+  „Więcej”) odświeżają się same, gdy przyjdą zmiany z innego urządzenia.
+- Zdjęcia z telefonu pojawiają się na komputerze bez zamykania ekranu.
+- Logo synchronizuje się między urządzeniami.
+- Lista pracowników odświeża się sama; zmiana uprawnień od razu zmienia to,
+  co widać.
+- „Jest dobrze” i „Przywróć” wysyłają się od razu. Odłożone wersje mają nazwy
+  i można je odrzucić wszystkie naraz.
+- PIN działa od razu po ustawieniu, bez ponownego uruchamiania.
+- Telefon: plik (kopia, PDF) można zapisać w telefonie, nie tylko udostępnić.
+- Czyszczenie: można wyczyścić same dane testowe (z bazy głównej).
+- Paragon: „100 SZT” w nazwie liczy się jako 100 sztuk.
+- Rozdzielnica: RCD bez przypisanych obwodów albo bez prądu różnicowego
+  jest zgłaszana przed utworzeniem protokołu.
+- Pomiarowcy i mierniki: po wpisaniu daty wydania termin ważności wylicza się
+  sam.
+
 ## 1.1.1
 
 - Hasła kont od 8 znaków (było 15).

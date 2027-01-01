@@ -24,6 +24,13 @@ class SettingsRepo {
           .firstOrNull ??
       '';
 
+  /// Logo jako base64. Osobno od [fields], bo to nie pole formularza.
+  /// Pusta wartość: logo usunięte.
+  static const logo = 'company.logo';
+
+  bool has(String key) =>
+      db.select('SELECT 1 FROM settings WHERE key=?', [key]).isNotEmpty;
+
   void set(String key, String value) => db.execute(
     'INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)',
     [key, value],

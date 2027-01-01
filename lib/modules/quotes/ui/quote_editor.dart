@@ -171,7 +171,10 @@ class _QuoteEditorState extends State<QuoteEditor> {
         settings: {
           for (final k in documentSettings) k: widget.app.settings.get(k),
         },
-        logo: await ProtocolFiles(widget.app.directory).logoBytes(),
+        logo: await ProtocolFiles(
+          widget.app.directory,
+          widget.app.settings,
+        ).logoBytes(),
         regular: await rootBundle.load('assets/fonts/DejaVuSans.ttf'),
         bold: await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'),
       );

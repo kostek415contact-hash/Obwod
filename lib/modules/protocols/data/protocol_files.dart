@@ -1,13 +1,22 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
-/// Logo i załączniki (skany uprawnień, świadectwa wzorcowania). Zawierają
-/// dane osobowe, więc zostają na tym urządzeniu: bez synchronizacji.
+import 'package:obwod/modules/settings/data/settings.dart';
+
+/// Logo i załączniki (skany uprawnień, świadectwa wzorcowania). Załączniki
+/// zawierają dane osobowe, więc zostają na tym urządzeniu: bez synchronizacji.
 class ProtocolFiles {
-  ProtocolFiles(this.directory);
+  ProtocolFiles(this.directory, [this.settings]);
   final String directory;
+
+  /// Z ustawieniami logo idzie też na inne urządzenia.
+  final SettingsRepo? settings;
+
+  /// Więcej nie zmieści się w jednej zmianie na serwerze.
+  static const logoLimit = 1400000;
 
   Directory get _attachments => Directory(p.join(directory, 'zalaczniki'));
   File get logo => File(p.join(directory, 'logo'));
@@ -84,11 +93,43 @@ class ProtocolFiles {
   Future<void> setLogo(List<int> bytes) async {
     if (!isImage(bytes))
       throw const FormatException('Wybierz zdjęcie JPG lub PNG.');
+    if (bytes.length > logoLimit) {
+      throw const FormatException(
+        'Logo ma więcej niż 1,4 MB. Wybierz mniejszy obraz.',
+      );
+    }
     await logo.writeAsBytes(bytes);
+    settings?.set(SettingsRepo.logo, base64Encode(bytes));
   }
 
-  Future<Uint8List?> logoBytes() async =>
-      logo.existsSync() ? logo.readAsBytes() : null;
+  Future<void> removeLogo() async {
+    if (logo.existsSync()) await logo.delete();
+    settings?.set(SettingsRepo.logo, '');
+  }
+
+  /// Logo dodane w starszej wersji leży tylko w pliku.
+  void shareLogo() {
+    final s = settings;
+    if (s == null || s.has(SettingsRepo.logo) || !logo.existsSync()) return;
+    if (logo.lengthSync() > logoLimit) return;
+    s.set(SettingsRepo.logo, base64Encode(logo.readAsBytesSync()));
+  }
+
+  /// Logo do pokazania: wspólne z ustawień albo z pliku na tym urządzeniu.
+  Uint8List? logoNow() {
+    final s = settings;
+    if (s != null && s.has(SettingsRepo.logo)) {
+      final stored = s.get(SettingsRepo.logo);
+      try {
+        return stored.isEmpty ? null : base64Decode(stored);
+      } on FormatException {
+        return null;
+      }
+    }
+    return logo.existsSync() ? logo.readAsBytesSync() : null;
+  }
+
+  Future<Uint8List?> logoBytes() async => logoNow();
 
   /// [persons] to dopiski skanów osób (E, D) i miernika (W) z tego protokołu;
   /// bez dopisku bierze skan domyślny.

@@ -4,6 +4,7 @@ import 'package:obwod/core/util/money.dart';
 import 'package:obwod/modules/scanner/ui/scanner.dart';
 import 'package:obwod/modules/stock/data/stock.dart';
 import 'package:obwod/modules/purchases/data/purchase.dart';
+import 'package:obwod/modules/purchases/data/receipt_parser.dart';
 
 /// Jedna pozycja z paragonu i to, z czym w cenniku ją dopasowano.
 class PurchaseRowCard extends StatelessWidget {
@@ -14,11 +15,15 @@ class PurchaseRowCard extends StatelessWidget {
     required this.onEdit,
     required this.onScan,
     required this.onRemove,
+    required this.onSplit,
     super.key,
   });
   final PurchaseRow row;
   final Map<String, Level> levels;
   final VoidCallback onChoose, onEdit, onScan, onRemove;
+
+  /// Czy liczyć opakowanie z nazwy jako sztuki.
+  final ValueChanged<bool> onSplit;
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +58,19 @@ class PurchaseRowCard extends StatelessWidget {
               Text(
                 'Sprawdź: ilość × cena to ${formatMoney(line.computed)}',
                 style: TextStyle(color: theme.colorScheme.error),
+              ),
+            if (line.unit == 'szt.' && packIn(line.name) > 1)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(
+                  'Opakowanie po ${packIn(line.name)} szt.'
+                  '${line.split ? ': przyjmę ${formatQty(line.stockQty)} szt. '
+                            'po ${formatMoney(line.stockPrice)}' : ''}',
+                ),
+                value: line.split,
+                onChanged: (v) => onSplit(v!),
               ),
             Text(
               status,

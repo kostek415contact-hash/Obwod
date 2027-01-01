@@ -2,13 +2,14 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:obwod/core/version.dart';
 
-/// Telefon: okno udostępniania. Komputer: zapis do Dokumenty/Obwod i otwarcie.
+/// Telefon: zapis w wybranym miejscu albo udostępnienie. Komputer: zapis do Dokumenty/Obwod i otwarcie.
 Future<void> deliverFile(
   BuildContext context,
   String name,
@@ -20,9 +21,43 @@ Future<void> deliverFile(
     if (Platform.isAndroid) {
       final file = File(p.join((await getTemporaryDirectory()).path, name));
       await file.writeAsBytes(bytes);
-      await SharePlus.instance.share(
-        ShareParams(files: [XFile(file.path, mimeType: mime)]),
+      if (!context.mounted) return;
+      final save = await showModalBottomSheet<bool>(
+        context: context,
+        builder: (c) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.save_alt),
+                title: const Text('Zapisz w telefonie'),
+                onTap: () => Navigator.pop(c, true),
+              ),
+              ListTile(
+                leading: const Icon(Icons.share_outlined),
+                title: const Text('Wyślij lub udostępnij'),
+                onTap: () => Navigator.pop(c, false),
+              ),
+            ],
+          ),
+        ),
       );
+      if (save == null) return;
+      if (save) {
+        final done = await const MethodChannel('obwod/przypomnienia')
+            .invokeMethod<bool>('save', {
+              'path': file.path,
+              'name': name,
+              'mime': mime,
+            });
+        if (done == true) {
+          messenger.showSnackBar(SnackBar(content: Text('Zapisano: $name')));
+        }
+      } else {
+        await SharePlus.instance.share(
+          ShareParams(files: [XFile(file.path, mimeType: mime)]),
+        );
+      }
       return;
     }
     final dir = Directory(

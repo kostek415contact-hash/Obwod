@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/ui/live_view.dart';
 import 'package:obwod/modules/scanner/ui/search_field.dart';
 import 'package:obwod/core/ui/motion.dart';
 import 'package:obwod/core/util/dates.dart';
@@ -30,7 +31,10 @@ class _StockScreenState extends State<StockScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => StockItemScreen(widget.app, item, pack: pack),
+        builder: (_) => LiveView(
+          widget.app.revision,
+          () => StockItemScreen(widget.app, item, pack: pack),
+        ),
       ),
     );
     if (mounted) setState(() {});

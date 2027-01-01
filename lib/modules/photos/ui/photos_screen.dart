@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/ui/live_view.dart';
 import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/widgets.dart';
@@ -24,7 +25,9 @@ const _rooms = [
 Future<void> openPhotos(BuildContext context, AppData app, Client client) =>
     Navigator.push(
       context,
-      MaterialPageRoute<void>(builder: (_) => PhotosScreen(app, client)),
+      MaterialPageRoute<void>(
+        builder: (_) => LiveView(app.revision, () => PhotosScreen(app, client)),
+      ),
     );
 
 class PhotosScreen extends StatefulWidget {

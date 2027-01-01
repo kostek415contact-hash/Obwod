@@ -262,6 +262,16 @@ class _VersionsScreenState extends State<VersionsScreen> {
       );
       if (s != null && s.diskTotal > 0) {
         app.add(WipeCard(widget.app, sent: load));
+      } else if (Uri.tryParse(widget.app.sync.server)?.port == 8091) {
+        app.add(
+          NetCard('Wyczyść wszystkie dane', const [
+            Text(
+              'To baza testowa. Czyści się ją z programu połączonego z bazą '
+              'główną: Synchronizacja → Wersje i kopie → Wyczyść → „Tylko '
+              'dane testowe”.',
+            ),
+          ]),
+        );
       }
       if (s != null && s.actions) {
         copies.add(

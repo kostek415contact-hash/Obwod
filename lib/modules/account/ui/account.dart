@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/ui/live_view.dart';
 import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/ui/theme.dart';
 import 'package:obwod/core/ui/widgets.dart';
@@ -12,7 +13,9 @@ String accountLabel(AppData app) =>
 
 Future<void> openSync(BuildContext context, AppData app) => Navigator.push(
   context,
-  MaterialPageRoute<void>(builder: (_) => SyncScreen(app)),
+  MaterialPageRoute<void>(
+    builder: (_) => LiveView(app.revision, () => SyncScreen(app)),
+  ),
 );
 
 Future<void> openDatabases(BuildContext context, AppData app) => Navigator.push(

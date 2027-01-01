@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:obwod/core/ui/live_view.dart';
 import 'package:obwod/modules/sync/data/sync_auth.dart';
 import 'package:obwod/core/ui/data_list.dart';
 
@@ -42,6 +45,23 @@ class _UsersScreenState extends State<UsersScreen> {
   void reload() => setState(() {
     data = load();
   });
+
+  /// Konta nie idą zwykłą synchronizacją: lista sama pyta serwer.
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (ready && (ModalRoute.of(context)?.isCurrent ?? false)) reload();
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
 
   Future<void> open(Widget dialog) async {
     final saved = await Navigator.push<bool>(
@@ -93,7 +113,10 @@ class _UsersScreenState extends State<UsersScreen> {
                         await Navigator.push(
                           context,
                           MaterialPageRoute<void>(
-                            builder: (_) => SyncScreen(widget.app),
+                            builder: (_) => LiveView(
+                              widget.app.revision,
+                              () => SyncScreen(widget.app),
+                            ),
                           ),
                         );
                         if (mounted) setState(() {});

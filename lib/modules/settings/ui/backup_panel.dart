@@ -71,7 +71,10 @@ class BackupPanel extends StatelessWidget {
     if (!await confirm(
       context,
       'Zastąpić dane na tym urządzeniu zawartością kopii? Obecny stan '
-      'zostanie zapisany obok bazy jako przed-przywroceniem.db.',
+      'zostanie zapisany obok bazy jako przed-przywroceniem.db.'
+      '${app.sync.loggedIn ? '\n\nJesteś połączony z serwerem: wpisy dodane po '
+                'kopii wrócą z serwera, a różnice z kopii trafią do '
+                '„Odłożonych wersji”.' : ''}',
     )) {
       return;
     }

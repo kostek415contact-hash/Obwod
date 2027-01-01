@@ -93,8 +93,11 @@ class AutoSync {
     _dirty.clear();
     // także bez sieci i przy wyłączonej synchronizacji: liczy się chwila zmiany
     final made = app.sync.capture(changed);
+    // także decyzje „Jest dobrze” i „Przywróć”, zapisane już jako zmiany
     if (enabled &&
-        (made > 0 || (!app.sync.joined && app.sync.hasPending(changed)))) {
+        (made > 0 ||
+            app.sync.waitingCount > 0 ||
+            (!app.sync.joined && app.sync.hasPending(changed)))) {
       now();
     }
   }

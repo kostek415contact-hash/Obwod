@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/ui/live_view.dart';
 import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/ui/motion.dart';
 import 'package:obwod/core/ui/basics.dart';
@@ -28,7 +29,12 @@ class _MoreScreenState extends State<MoreScreen> {
         onTap: () async {
           await Navigator.push(
             context,
-            MaterialPageRoute<void>(builder: (_) => screen(app)),
+            MaterialPageRoute<void>(
+              // ustawienia mają pola tekstowe, których nie wolno podmienić
+              builder: (_) => label == 'Ustawienia'
+                  ? screen(app)
+                  : LiveView(app.revision, () => screen(app)),
+            ),
           );
           if (mounted) setState(() {});
         },

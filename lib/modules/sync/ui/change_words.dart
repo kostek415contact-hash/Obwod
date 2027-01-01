@@ -76,7 +76,18 @@ String recordName(AppData app, String kind, String rid) {
   if (kind == 'company') return '';
   final doc = readDocs(app.db, kind)[rid];
   final d = doc?.data;
-  return '${d?['name'] ?? d?['title'] ?? d?['text'] ?? ''}';
+  return d == null ? '' : docName(app, d);
+}
+
+/// Nazwa wpisu, a gdy jej nie ma, klient i dzień.
+String docName(AppData app, Map<String, dynamic> d) {
+  final name = '${d['name'] ?? d['title'] ?? d['text'] ?? ''}';
+  if (name.isNotEmpty) return name;
+  final at = d['created_at'];
+  return [
+    ?app.clients.byId(d['client_id'] as String?)?.name,
+    if (at is int) formatDay(at),
+  ].join(', ');
 }
 
 /// Czego dotyczy pole, np. „obwód Kuchnia, Zs”.
@@ -128,6 +139,8 @@ String valueWords(String field, String value) {
     return v == 1 || v == true ? 'tak' : 'nie';
   }
   if (key == 'signature') return 'podpis';
+  // logo firmy
+  if (v is String && v.length > 1000 && !v.contains(' ')) return 'obraz';
   final text = '$v';
   return text.length > 60 ? '${text.substring(0, 60)}…' : text;
 }

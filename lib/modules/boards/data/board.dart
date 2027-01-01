@@ -98,6 +98,29 @@ class Board {
     devices[a] = other;
   }
 
+  /// Różnicówki, za które nie przypisano żadnego obwodu: nie trafiłyby do
+  /// pomiarów.
+  List<Device> get loneRcds => [
+    for (final d in ordered)
+      if (d.kind == 'rcd' && !devices.any((x) => x.rcdId == d.id)) d,
+  ];
+
+  /// Wyłączniki bez różnicówki stojące za samotną RCD, do następnego aparatu
+  /// różnicowego.
+  Map<Device, Device> get behindLone {
+    final out = <Device, Device>{};
+    final lone = loneRcds.toSet();
+    Device? rcd;
+    for (final d in ordered) {
+      if (d.kind == 'rcd') {
+        rcd = lone.contains(d) ? d : null;
+      } else if (rcd != null && d.kind == 'mcb' && d.rcdId == null && !d.pen) {
+        out[d] = rcd;
+      }
+    }
+    return out;
+  }
+
   /// Obwody do protokołu, bez tych, które już w nim są.
   List<Circuit> circuits(Set<String> present) {
     final marks = labels;

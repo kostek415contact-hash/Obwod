@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/ui/live_view.dart';
 import 'package:obwod/core/version.dart';
 
 import 'package:obwod/app/app_data.dart';
@@ -29,7 +30,9 @@ class _HomeState extends State<Home> {
 
   /// Otwarta wycena lub okno dialogowe trzymają kopię danych, której nie
   /// wolno podmienić.
-  bool idle() => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
+  bool idle() =>
+      mounted &&
+      ((ModalRoute.of(context)?.isCurrent ?? false) || LiveView.onTop);
 
   @override
   void dispose() {

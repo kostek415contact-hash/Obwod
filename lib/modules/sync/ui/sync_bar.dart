@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/ui/live_view.dart';
 import 'package:obwod/app/app_data.dart';
 import 'package:obwod/modules/sync/ui/sync_screen.dart';
 
@@ -17,7 +18,9 @@ class _SyncBarState extends State<SyncBar> {
   Future<void> open() async {
     await Navigator.push(
       context,
-      MaterialPageRoute<void>(builder: (_) => SyncScreen(app)),
+      MaterialPageRoute<void>(
+        builder: (_) => LiveView(app.revision, () => SyncScreen(app)),
+      ),
     );
     if (mounted) setState(() {});
   }

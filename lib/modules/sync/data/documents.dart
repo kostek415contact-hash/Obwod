@@ -177,11 +177,14 @@ bool _equal(Object? a, Object? b) {
   return a == b;
 }
 
+bool _isCompany(String key) =>
+    SettingsRepo.fields.containsKey(key) || key == SettingsRepo.logo;
+
 Map<String, Doc> _readDocs(Database db, String kind) {
   if (kind == 'company') {
     return {
       for (final r in db.select('SELECT key,value FROM settings'))
-        if (SettingsRepo.fields.containsKey(r['key']))
+        if (_isCompany(r['key'] as String))
           r['key'] as String: Doc({'value': r['value']}),
     };
   }
@@ -222,7 +225,7 @@ Map<String, Doc> _readDocs(Database db, String kind) {
 void writeDoc(Database db, String kind, String id, Doc doc) {
   final d = doc.data;
   if (kind == 'company') {
-    if (!SettingsRepo.fields.containsKey(id)) return;
+    if (!_isCompany(id)) return;
     SettingsRepo(db).set(id, doc.deleted ? '' : d['value'] as String);
     return;
   }

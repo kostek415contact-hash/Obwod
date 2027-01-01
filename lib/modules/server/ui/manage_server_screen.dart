@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/ui/live_view.dart';
 import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/ui/data_list.dart';
 import 'package:obwod/core/ui/widgets.dart';
@@ -165,7 +166,9 @@ class _ManageServerScreenState extends State<ManageServerScreen> {
         NetCard('Konta', [
           for (final u in people) NetRow(u.title, roleNames[u.role] ?? u.role),
           OutlinedButton(
-            onPressed: () => open(UsersScreen(widget.app)),
+            onPressed: () => open(
+              LiveView(widget.app.revision, () => UsersScreen(widget.app)),
+            ),
             child: const Text('Dodaj pracownika'),
           ),
         ]),

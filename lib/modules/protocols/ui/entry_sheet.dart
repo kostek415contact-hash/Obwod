@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/util/dates.dart';
 import 'package:obwod/core/ui/sheets.dart';
 import 'package:obwod/modules/protocols/data/reminders.dart';
 import 'package:obwod/modules/protocols/data/protocol_files.dart';
@@ -27,9 +28,18 @@ Future<Entry?> editEntry(
   required String scanName,
   required bool hasScan,
   required String? Function(List<String>) validate,
+  required int validMonths,
 }) => showSheet<Entry>(
   context,
-  (_) => _EntrySheet(title, labels, values, scanName, hasScan, validate),
+  (_) => _EntrySheet(
+    title,
+    labels,
+    values,
+    scanName,
+    hasScan,
+    validate,
+    validMonths,
+  ),
   width: 520,
 );
 
@@ -41,7 +51,9 @@ class _EntrySheet extends StatefulWidget {
     this.scanName,
     this.hasScan,
     this.validate,
+    this.validMonths,
   );
+  final int validMonths;
   final String title, scanName;
   final List<String> labels, values;
   final bool hasScan;
@@ -121,6 +133,20 @@ class _EntrySheetState extends State<_EntrySheet> {
     }
   }
 
+  /// Data wydania świadectwa: sama nie jest zapisywana, wylicza „ważne do”.
+  void from(String text) {
+    if (!RegExp(r'^\s*\d{1,2}\.\d{1,2}\.\d{4}\s*$').hasMatch(text)) return;
+    final day = parseDay(text.trim());
+    if (day == null) return;
+    fields[2].text = formatDay(
+      DateTime(
+        day.year,
+        day.month + widget.validMonths,
+        day.day,
+      ).millisecondsSinceEpoch,
+    );
+  }
+
   Widget field(int i) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: TextField(
@@ -160,7 +186,23 @@ class _EntrySheetState extends State<_EntrySheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 4),
-        for (var i = 0; i < fields.length; i++) field(i),
+        for (var i = 0; i < fields.length; i++) ...[
+          if (i == 2)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: TextField(
+                keyboardType: TextInputType.datetime,
+                onChanged: from,
+                decoration: InputDecoration(
+                  labelText:
+                      'Wydane dnia (wylicza termin: '
+                      '${widget.validMonths == 12 ? 'rok' : '5 lat'})',
+                  hintText: 'dd.mm.rrrr',
+                ),
+              ),
+            ),
+          field(i),
+        ],
         Row(
           children: [
             Expanded(

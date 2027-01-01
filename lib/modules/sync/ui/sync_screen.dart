@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'package:obwod/core/ui/live_view.dart';
 import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/core/ui/widgets.dart';
@@ -111,7 +112,7 @@ class _SyncScreenState extends State<SyncScreen> {
                     ),
               trailing: const Icon(Icons.chevron_right),
               enabled: sync.managesUsers,
-              onTap: () => open(UsersScreen(app)),
+              onTap: () => open(LiveView(app.revision, () => UsersScreen(app))),
             ),
           if (app.heldDeletes > 0) ...[
             Text(
@@ -174,7 +175,10 @@ class _SyncScreenState extends State<SyncScreen> {
           for (final c in aside)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text('${kindNames[c.kind]}: ${c.title}'),
+              title: Text(
+                '${kindNames[c.kind]}: '
+                '${c.title.isEmpty ? docName(app, c.doc.data) : c.title}',
+              ),
               subtitle: Text(c.reason),
               trailing: Wrap(
                 children: [
@@ -199,6 +203,21 @@ class _SyncScreenState extends State<SyncScreen> {
                   ),
                 ],
               ),
+            ),
+          if (aside.length > 1)
+            TextButton(
+              onPressed: () async {
+                if (!await confirm(
+                  context,
+                  'Odrzucić wszystkie odłożone wersje (${aside.length})? '
+                  'Zostaje to, co jest teraz w programie.',
+                )) {
+                  return;
+                }
+                aside.forEach(sync.dismiss);
+                reload();
+              },
+              child: const Text('Odrzuć wszystkie'),
             ),
         ]),
     ];

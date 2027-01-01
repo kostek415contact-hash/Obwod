@@ -134,6 +134,30 @@ esac''',
     expect(history(), contains('pliki Obwodu same: wyłączone'));
   });
 
+  test('czyszczenie samych testowych nie rusza danych głównych', () {
+    File(p.join(root.path, 'stubs/sqlite3')).deleteSync();
+    if (Process.runSync('which', ['sqlite3']).exitCode != 0) return;
+    final data = p.join(root.path, 'pb/pb_data');
+    File('$data/data.db-wal').deleteSync();
+    final db = sqlite3.open('$data/data.db');
+    addTearDown(db.close);
+    for (final sql in [
+      'PRAGMA journal_mode=WAL',
+      'CREATE TABLE server_status(requested INTEGER, action TEXT, action_arg TEXT)',
+      "INSERT INTO server_status VALUES(1, 'wyczysc-test', '')",
+      'CREATE TABLE changes(id TEXT)',
+      "INSERT INTO changes VALUES('1')",
+    ]) {
+      db.execute(sql);
+    }
+    final r = Process.runSync('${root.path}/bin/obwod-kopia', [
+      'prosba',
+    ], environment: env);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    expect(history(), contains('czyszczenie danych testowych: udane'));
+    expect(db.select('SELECT * FROM changes'), hasLength(1));
+  });
+
   test('czyszczenie: dane znikają, konta i kopia sprzed zostają', () {
     // tu potrzebne jest prawdziwe sqlite3
     File(p.join(root.path, 'stubs/sqlite3')).deleteSync();

@@ -400,6 +400,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
           onEdit: () => edit(row),
           onScan: () => scan(row),
           onRemove: () => setState(() => rows.remove(row)),
+          onSplit: (v) => setState(() => row.line.split = v),
         ),
       if (rows.isNotEmpty)
         Padding(
