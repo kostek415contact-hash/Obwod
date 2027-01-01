@@ -1,5 +1,11 @@
 # Zmiany
 
+## 1.2.2
+
+- RCD i pętla zwarcia to osobne punkty po imporcie `.val6` i `.pe6`.
+- Starsze protokoły: przycisk „Oddziel RCD od pętli”.
+- Okno uzupełniania ma osobne części „Różnicówka (RCD)” i „Wyłącznik”.
+
 ## 1.2.1
 
 - Punkty łączy się na liście pomiarów: „Łącz” i zaznaczenie wierszy (na PC też

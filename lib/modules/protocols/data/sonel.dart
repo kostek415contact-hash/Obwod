@@ -5,6 +5,7 @@ library;
 import 'package:sqlite3/sqlite3.dart';
 
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/data/rcd_split.dart';
 
 class SonelImport {
   SonelImport(
@@ -18,7 +19,8 @@ class SonelImport {
   /// Czego nie udało się wczytać.
   final List<String> notes;
 
-  /// Po jednym obwodzie na komórkę pamięci (bank i numer pomiaru).
+  /// Po jednym obwodzie na komórkę pamięci (bank i numer pomiaru); badanie
+  /// RCD z tej samej komórki co pętla albo izolacja ma osobny punkt.
   final List<Circuit> circuits;
   final DateTime? measuredAt;
   final String serial;
@@ -161,12 +163,20 @@ SonelImport readSonel(String path) {
         .firstMatch(meter.isEmpty ? '' : '${meter.first['MIE_TextName']}')?[1];
     final keys = cells.keys.toList()
       ..sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
-    return SonelImport(
-      [for (final k in keys) cells[k]!],
-      first,
-      serial ?? '',
-      earth,
-    );
+    final circuits = <Circuit>[];
+    for (final k in keys) {
+      final c = cells[k]!;
+      circuits.add(c);
+      if (combinedRcd(c)) {
+        circuits.add(splitRcd(c));
+        c.noLoop = c.zs == null;
+      } else if (c.hasRcd && c.zs == null) {
+        c
+          ..noLoop = true
+          ..isoShared = true;
+      }
+    }
+    return SonelImport(circuits, first, serial ?? '', earth);
   } on SqliteException {
     throw const FormatException('Nie da się odczytać pliku z miernika.');
   } on TypeError {

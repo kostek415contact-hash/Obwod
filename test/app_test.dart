@@ -649,14 +649,17 @@ void main() {
     db.close();
 
     final data = readSonel(path);
-    expect(data.circuits.length, 2);
+    // pętla, RCD z tej samej komórki i izolacja z drugiej
+    expect(data.circuits.length, 3);
     expect(data.measuredAt, DateTime(2025, 3, 3, 11, 1));
     final a = data.circuits.first;
+    expect((a.zs, a.rcdMa, a.rcdShared, a.rcdTime), (0.82, 30, true, null));
+    final r = data.circuits[1];
     expect(
-      (a.zs, a.rcdMa, a.rcdTime, a.rcdTrip, a.rcdType),
-      (0.82, 30, 19.0, 24.4, ''),
+      (r.zs, r.rcdMa, r.rcdTime, r.rcdTrip, r.rcdType),
+      (null, 30, 19.0, 24.4, ''),
     );
-    expect(a.note, 'RCD przy 5×IΔn: 8 ms');
+    expect(r.note, 'RCD przy 5×IΔn: 8 ms');
     final b = data.circuits.last;
     expect(b.iso, {'L-N': '581', 'L-PE': '>2000', 'N-PE': '1660'});
     expect(b.testVoltage, 500);

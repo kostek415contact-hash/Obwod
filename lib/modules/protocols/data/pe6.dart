@@ -344,11 +344,18 @@ Pe6Import readPe6(String path) {
       var ma = _number(r, 'FuseIdn');
       // prąd różnicowy bywa zapisany w amperach
       if (ma != null && ma < 1) ma *= 1000;
-      final c =
-          samePoint(r, (c) => !c.hasRcd) ??
-          (create(_rcd, r)
-            ..isoShared = true
-            ..noLoop = true);
+      // RCD ma własny punkt; ten z pętlą zostaje za tym wyłącznikiem
+      final behind = samePoint(r, (c) => !c.hasRcd);
+      final c = create(_rcd, r)
+        ..isoShared = true
+        ..noLoop = true;
+      if (behind != null) {
+        if (behind.name.isNotEmpty) c.name = '${behind.name} (RCD)';
+        behind
+          ..rcdMa = ma?.round() ?? 30
+          ..rcdType = _text(r, 'FuseType')
+          ..rcdShared = true;
+      }
       c
         ..rcdMa = ma?.round() ?? 30
         ..rcdType = _text(r, 'FuseType')

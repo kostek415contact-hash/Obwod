@@ -43,7 +43,7 @@ class MeasurementTree extends StatelessWidget {
         Test.rcd => points.where((c) => c.testsRcd).toList(),
         Test.continuity => points.where((c) => c.pe != null).toList(),
         Test.insulation => points.where((c) => !c.isoShared).toList(),
-        _ => points.toList(),
+        Test.loop => points.where((c) => !(c.noLoop && c.zs == null)).toList(),
       };
       final failed = of == null
           ? 0

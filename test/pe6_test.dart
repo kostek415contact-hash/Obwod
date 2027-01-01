@@ -62,18 +62,24 @@ void main() {
     db.close();
 
     final data = readPe6(path);
-    expect(data.circuits, hasLength(2));
-    final [a, b] = data.circuits;
+    // trzeci punkt to badanie RCD, osobno od pętli
+    expect(data.circuits, hasLength(3));
+    final [a, b, rcd] = data.circuits;
     expect(
       (a.room, a.floor, a.symbol, a.zs, a.ia),
       ('Kuchnia', 'Dom', 'F1', 0.45, 80),
     );
     expect(a.iso, {'L-N': '>999', 'L-PE': '500'});
     expect((a.isoShared, b.isoShared), (false, true));
-    expect((a.rcdMa, a.rcdType, a.rcdTrip, a.rcdTime), (30, 'A', 22, 18));
+    expect((a.rcdMa, a.rcdShared, a.rcdTime), (30, true, null));
+    expect(
+      (rcd.rcdMa, rcd.rcdType, rcd.rcdTrip, rcd.rcdTime),
+      (30, 'A', 22, 18),
+    );
+    expect((rcd.zs, rcd.testsRcd, rcd.noLoop), (null, true, true));
     expect(b.pe, 0.2);
     expect(data.skipped, {'TableR09': 1});
-    expect(readPe6(path).circuits.map((c) => c.id), [a.id, b.id]);
+    expect(readPe6(path).circuits.map((c) => c.id), [a.id, b.id, rcd.id]);
   });
 
   test('inny plik jest odrzucany', () {

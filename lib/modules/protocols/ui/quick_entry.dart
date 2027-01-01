@@ -39,7 +39,7 @@ class QuickEntry extends StatefulWidget {
   static List<String> waiting(Protocol p, Test test) => [
     for (final c in p.ordered)
       if (switch (test) {
-        Test.loop => c.zs == null,
+        Test.loop => c.zs == null && !c.noLoop,
         Test.rcd => c.testsRcd && c.rcdTime == null,
         Test.insulation => !c.isoShared && c.iso.isEmpty && c.riso == null,
         Test.continuity => c.pe == null,

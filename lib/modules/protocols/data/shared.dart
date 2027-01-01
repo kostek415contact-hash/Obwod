@@ -24,7 +24,11 @@ List<String> missingShared(List<Circuit> all) {
   return [
     for (final name in {
       for (final c in all)
-        if (c.isoShared && !iso.contains(_circuit(c))) _circuit(c),
+        // punkt z samym RCD nie należy do żadnego obwodu
+        if (c.isoShared &&
+            !(c.noLoop && c.testsRcd && c.symbol.isEmpty && c.amps == null) &&
+            !iso.contains(_circuit(c)))
+          _circuit(c),
     })
       'Brak pomiaru izolacji obwodu $name',
     for (final name in {

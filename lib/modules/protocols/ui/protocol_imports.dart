@@ -18,6 +18,7 @@ import 'package:obwod/modules/protocols/data/pe6.dart';
 import 'package:obwod/modules/protocols/data/pe6_apply.dart';
 import 'package:obwod/modules/protocols/ui/pe6_items_sheet.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/data/rcd_split.dart';
 import 'package:obwod/modules/protocols/data/rows.dart';
 import 'package:obwod/modules/protocols/data/sonel.dart';
 import 'package:obwod/modules/protocols/ui/fuse_entry.dart';
@@ -207,8 +208,7 @@ Future<void> addMeterPoints(
     SnackBar(content: Text(text), duration: const Duration(seconds: 8)),
   );
   final notes = data.notes.map((n) => ' $n').join();
-  // punktów połączonych z innymi nie dodajemy drugi raz
-  final known = {for (final c in p.circuits) c.id, ...mergedIds(p)};
+  final known = _known(p);
   final added = data.circuits.where((c) => !known.contains(c.id)).toList();
   if (added.isEmpty) {
     var earth = 0;
@@ -220,9 +220,12 @@ Future<void> addMeterPoints(
     );
   }
   // miernik nie wie, jakie jest zabezpieczenie, a od niego zależy ocena Zs
-  final fuse = added.isEmpty ? null : await pickFuse(context, added.length);
+  final protected = added.where((c) => !rcdOnly(c)).toList();
+  final fuse = protected.isEmpty
+      ? ('B', null)
+      : await pickFuse(context, protected.length);
   if (fuse == null || !context.mounted) return;
-  for (final c in added) {
+  for (final c in protected) {
     c
       ..type = fuse.$1
       ..amps = fuse.$2;
@@ -248,9 +251,22 @@ Future<void> addMeterPoints(
   if (!context.mounted) return;
   // „przy każdym obwodzie” od razu otwiera wpisywanie po kolei
   if (fuse.$2 == null && context.mounted) {
-    await enterFuses(context, p, added, change);
+    // najpierw wyłączniki, potem różnicówki
+    await enterFuses(context, p, [
+      ...protected,
+      ...added.where(rcdOnly),
+    ], change);
   }
 }
+
+/// Punkty, których import nie dodaje drugi raz: obecne, połączone z innymi
+/// oraz RCD siedzące jeszcze w jednym punkcie z pętlą (starszy import).
+Set<String> _known(Protocol p) => {
+  for (final c in p.circuits) c.id,
+  for (final c in p.circuits)
+    if (combinedRcd(c)) rcdIdOf(c.id),
+  ...mergedIds(p),
+};
 
 Future<void> _askRcdType(
   BuildContext context,
@@ -299,8 +315,7 @@ Future<void> importFromPe6(
     await temp.delete(recursive: true);
   }
   if (!context.mounted) return;
-  // punktów połączonych z innymi nie dodajemy drugi raz
-  final known = {for (final c in p.circuits) c.id, ...mergedIds(p)};
+  final known = _known(p);
   final added = data.circuits.where((c) => !known.contains(c.id)).toList();
   final left = data.skipped.values.fold(0, (a, b) => a + b);
   final rest = left == 0
@@ -428,13 +443,34 @@ class MissingFuseBar extends StatelessWidget {
       for (final c in protocol.circuits)
         if (c.hasRcd && c.rcdType.isEmpty) c,
     ];
-    if (bare.isEmpty && untyped.isEmpty) return const SizedBox.shrink();
+    final mixed = [
+      for (final c in protocol.circuits)
+        if ((c.id.startsWith('mpi-') || c.id.startsWith('pe6-')) &&
+            combinedRcd(c))
+          c,
+    ];
+    final unnamed = protocol.circuits
+        .where((c) => rcdOnly(c) && c.rcdMaker.isEmpty)
+        .toList();
+    if (bare.isEmpty && untyped.isEmpty && mixed.isEmpty && unnamed.isEmpty) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
       child: Wrap(
         spacing: 6,
         runSpacing: 6,
         children: [
+          if (mixed.isNotEmpty)
+            OutlinedButton(
+              child: Text('Oddziel RCD od pętli (${mixed.length})'),
+              onPressed: () => change(() => splitProtocolRcd(protocol, mixed)),
+            ),
+          if (unnamed.isNotEmpty)
+            OutlinedButton(
+              child: Text('Uzupełnij dane RCD (${unnamed.length})'),
+              onPressed: () => enterFuses(context, protocol, unnamed, change),
+            ),
           if (untyped.isNotEmpty)
             OutlinedButton(
               child: Text('Ustaw typ RCD (${untyped.length})'),

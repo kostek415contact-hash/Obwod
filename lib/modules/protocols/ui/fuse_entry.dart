@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/modules/protocols/data/products.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/data/rcd_split.dart';
 
 /// Typy wyłączników różnicowoprądowych do wyboru.
 const rcdTypes = ['AC', 'A', 'F', 'B', 'B+'];
@@ -35,6 +36,9 @@ class _FuseEntryState extends State<_FuseEntry> {
 
   Circuit get c => widget.points[at];
 
+  /// Punkt z samym RCD nie ma zabezpieczenia nadprądowego.
+  bool get breakerPart => !rcdOnly(c);
+
   @override
   void initState() {
     super.initState();
@@ -67,28 +71,33 @@ class _FuseEntryState extends State<_FuseEntry> {
     if (c.rcdType.isNotEmpty) rcdType = c.rcdType;
   }
 
-  /// Opisy zapisuje też przy pomijaniu i cofaniu, a resztę tylko razem
-  /// z zabezpieczeniem.
-  void store([(String, double)? fuse]) => widget.change(() {
+  /// Opisy zapisuje też przy pomijaniu i cofaniu, wyłącznik tylko razem
+  /// z prądem, a RCD po zatwierdzeniu punktu ([rcd]).
+  void store({(String, double)? fuse, bool rcd = false}) => widget.change(() {
     c
       ..symbol = symbol.text.trim()
       ..name = name.text.trim();
-    if (fuse == null) return;
-    c
-      ..type = fuse.$1
-      ..amps = fuse.$2
-      ..maker = maker.text.trim()
-      ..breaker = model.text.trim();
-    if (c.hasRcd) {
+    if (fuse != null) {
       c
-        ..rcdType = rcdType
-        ..rcdMaker = rcdMaker.text.trim()
-        ..rcdModel = rcdModel.text.trim();
+        ..type = fuse.$1
+        ..amps = fuse.$2
+        ..maker = maker.text.trim()
+        ..breaker = model.text.trim();
+    }
+    if (rcd && c.testsRcd) {
+      // punkt z pętlą z tej samej komórki stoi za tym samym wyłącznikiem
+      for (final o in widget.protocol.circuits) {
+        if (o != c && rcdIdOf(o.id) != c.id) continue;
+        o
+          ..rcdType = rcdType
+          ..rcdMaker = rcdMaker.text.trim()
+          ..rcdModel = rcdModel.text.trim();
+      }
     }
   });
 
-  void go(int index, [(String, double)? fuse]) {
-    store(fuse);
+  void go(int index, {(String, double)? fuse, bool rcd = false}) {
+    store(fuse: fuse, rcd: rcd || fuse != null);
     if (fuse != null) last = fuse;
     if (index >= widget.points.length) return Navigator.pop(context);
     setState(() => show(index));
@@ -151,73 +160,122 @@ class _FuseEntryState extends State<_FuseEntry> {
     ],
   ];
 
+  /// Wyraźnie oddzielona część okna z własnym nagłówkiem.
+  Widget part(String title, IconData icon, List<Widget> children) => Card(
+    margin: const EdgeInsets.only(top: 12),
+    child: Padding(
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          ...children,
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final readings = [
       if (c.zs != null) 'Zs ${formatNumber(c.zs)} Ω',
-      if (c.hasRcd) 'RCD ${c.rcdMa} mA',
-      if (c.amps != null) 'jest ${label((c.type, c.amps!))}',
+      if (c.testsRcd) ...[
+        '${c.rcdMa} mA',
+        if (c.rcdTime != null) 't ${formatNumber(c.rcdTime)} ms',
+        if (c.rcdTrip != null) 'Ia ${formatNumber(c.rcdTrip)} mA',
+      ],
+      if (breakerPart && c.amps != null) 'jest ${label((c.type, c.amps!))}',
     ].join(' · ');
+    final close = OutlinedButton(
+      onPressed: () {
+        store();
+        Navigator.pop(context);
+      },
+      child: const Text('Zamknij'),
+    );
     return SheetFrame(
-      title: 'Zabezpieczenie ${at + 1} z ${widget.points.length}',
-      footer: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Charakterystyka i prąd (prąd zapisuje i idzie dalej)'),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final t in protectionTypes.entries)
-                if (t.key != 'inne')
-                  ChoiceChip(
-                    label: Text(t.value),
-                    selected: type == t.key,
-                    onSelected: (_) => setState(() => type = t.key),
+      title:
+          '${breakerPart ? 'Wyłącznik' : 'RCD'} ${at + 1} z '
+          '${widget.points.length}',
+      footer: !breakerPart
+          ? Row(
+              children: [
+                Expanded(child: close),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: mainButton(
+                    context,
+                    'Zapisz RCD i dalej',
+                    () => go(at + 1, rcd: true),
                   ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final a in fuseRatings)
-                ActionChip(
-                  label: Text('$a A'),
-                  onPressed: () => go(at + 1, (type, double.parse(a))),
                 ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () {
-                    store();
-                    Navigator.pop(context);
-                  },
-                  child: const Text('Zamknij'),
+              ],
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Wyłącznik: charakterystyka i prąd (prąd idzie dalej)',
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: last == null
-                    ? mainButton(context, 'Pomiń', () => go(at + 1))
-                    : mainButton(
-                        context,
-                        'Jak poprzedni: ${label(last!)}',
-                        () => go(at + 1, last),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final t in protectionTypes.entries)
+                      if (t.key != 'inne')
+                        ChoiceChip(
+                          label: Text(t.value),
+                          selected: type == t.key,
+                          onSelected: (_) => setState(() => type = t.key),
+                        ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final a in fuseRatings)
+                      ActionChip(
+                        label: Text('$a A'),
+                        onPressed: () =>
+                            go(at + 1, fuse: (type, double.parse(a))),
                       ),
-              ),
-            ],
-          ),
-        ],
-      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: close),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: last == null
+                          ? mainButton(context, 'Pomiń', () => go(at + 1))
+                          : mainButton(
+                              context,
+                              'Jak poprzedni: ${label(last!)}',
+                              () => go(at + 1, fuse: last),
+                            ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -228,7 +286,7 @@ class _FuseEntryState extends State<_FuseEntry> {
                 onPressed: at == 0 ? null : () => go(at - 1),
                 child: const Text('Wstecz'),
               ),
-              if (last != null)
+              if (last != null || !breakerPart)
                 TextButton(
                   onPressed: () => go(at + 1),
                   child: const Text('Pomiń'),
@@ -253,12 +311,27 @@ class _FuseEntryState extends State<_FuseEntry> {
               ),
             ],
           ),
-          ...product('', breakerModels, maker, model),
-          if (c.hasRcd) ...[
-            const SizedBox(height: 10),
-            const Text('Typ RCD'),
-            chips(rcdTypes, rcdType, (v) => rcdType = v),
-            ...product(' RCD', rcdModels, rcdMaker, rcdModel),
+          if (c.testsRcd)
+            part('Różnicówka (RCD)', Icons.shield_outlined, [
+              const SizedBox(height: 8),
+              const Text('Typ RCD'),
+              const SizedBox(height: 4),
+              chips(rcdTypes, rcdType, (v) => rcdType = v),
+              ...product(' RCD', rcdModels, rcdMaker, rcdModel),
+            ]),
+          if (breakerPart) ...[
+            part('Wyłącznik (zabezpieczenie)', Icons.electric_bolt, [
+              ...product('', breakerModels, maker, model),
+            ]),
+            if (c.hasRcd && c.rcdShared)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Punkt za RCD ${c.rcdMa} mA. Dane różnicówki uzupełnisz '
+                  'przy jej pomiarze.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
           ],
         ],
       ),

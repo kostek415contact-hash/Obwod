@@ -87,6 +87,7 @@ class _MeasurementsState extends State<Measurements> {
   bool measured(Circuit c) => switch (test) {
     Test.rcd => c.testsRcd,
     Test.insulation => !c.isoShared,
+    Test.loop => !(c.noLoop && c.zs == null),
     _ => true,
   };
 

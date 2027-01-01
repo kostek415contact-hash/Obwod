@@ -253,6 +253,10 @@ wydruku są świadectwa.
 **70. Nad tabelą „Łącz”, zaznacz pętlę i izolację jednego obwodu, „Połącz”.**
 *Wynik:* jeden punkt z oboma wynikami; drugi import pliku go nie dubluje.
 
+**71. Nowy protokół, wczytaj `.val6` z pętlą i RCD.** *Wynik:* RCD to osobne
+punkty „(RCD)” bez Zs; w zakładce „RCD” są tylko one. W oknie uzupełniania
+osobno „Wyłącznik” i „Różnicówka”.
+
 ## Jeśli masz mało czasu
 
 Zrób co najmniej: 1, 4–6, 21–23, 40–42, 46, 47, 52–55, 64 i 67.
