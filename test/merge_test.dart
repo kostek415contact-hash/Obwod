@@ -72,13 +72,31 @@ void main() {
     );
     await tester.tap(find.text('start'));
     await tester.pumpAndSettle();
-    expect(find.text('Zs: zostaje 0,45, przepada 0,61'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Druga'));
+    expect(find.text('Zs:'), findsOneWidget);
+    // zostaje punkt „Pętla”, ale z wynikiem drugiego
+    await tester.tap(find.widgetWithText(ChoiceChip, '0,61'));
     await tester.pump();
-    expect(find.text('Zs: zostaje 0,61, przepada 0,45'), findsOneWidget);
     await tester.tap(find.text('Połącz'));
     await tester.pumpAndSettle();
-    expect([for (final c in p.circuits) (c.id, c.zs)], [('b', 0.61)]);
+    expect([for (final c in p.circuits) (c.id, c.zs)], [('a', 0.61)]);
+  });
+
+  test('izolacja z trzech faz nie nadpisuje się', () {
+    Circuit phase(String l, String value) =>
+        Circuit(id: l, name: 'Obwód (L$l)', iso: {'L-PE': value, 'N-PE': '500'})
+          ..noLoop = true;
+    final a = phase('1', '100'), b = phase('2', '200'), c = phase('3', '300');
+    final p = Protocol(circuits: [a, b, c]);
+
+    expect(mergeConflicts(a, [b, c]), isEmpty);
+    mergeCircuits(p, a, [b, c]);
+    expect((a.name, a.phases), ('Obwód', 3));
+    expect(a.iso, {
+      'L1-PE': '100',
+      'L2-PE': '200',
+      'L3-PE': '300',
+      'N-PE': '500',
+    });
   });
 
   testWidgets('wiersze zaznacza się na liście pomiarów', (tester) async {

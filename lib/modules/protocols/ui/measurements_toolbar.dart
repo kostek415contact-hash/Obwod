@@ -56,72 +56,6 @@ extension _Toolbar on _MeasurementsState {
     });
   }
 
-  /// W arkuszu pasek ma jeden wiersz, a rzadsze działania są w menu.
-  Widget sheetToolbar() {
-    final c = current;
-    PopupMenuItem<VoidCallback> item(String label, VoidCallback? action) =>
-        PopupMenuItem(
-          value: action,
-          enabled: action != null,
-          child: Text(label),
-        );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          sheetSwitch(),
-          FilledButton.icon(
-            onPressed: () => widget.onAdd(floor ?? '', room ?? ''),
-            icon: const Icon(Icons.add),
-            label: const Text('Punkt'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => widget.onSeries(floor ?? '', room ?? ''),
-            icon: const Icon(Icons.playlist_add),
-            label: const Text('Seria'),
-          ),
-          FilledButton.tonalIcon(
-            onPressed: () => widget.onQuick(test),
-            icon: const Icon(Icons.bolt),
-            label: const Text('Szybkie wpisywanie'),
-          ),
-          networkButton(),
-          loadMenu(),
-          if (widget.p.circuits.length > 1) mergeChip(),
-          PopupMenuButton<VoidCallback>(
-            tooltip: 'Więcej działań',
-            icon: const Icon(Icons.more_horiz),
-            onSelected: (action) => action(),
-            itemBuilder: (_) => [
-              item('Powiel', c == null ? null : () => widget.onDuplicate(c)),
-              item(
-                'Wypełnij w dół',
-                c == null || below(c).isEmpty ? null : () => fillDown(c),
-              ),
-              item('Uwaga', c == null ? null : () => note(c)),
-              item('Dopuszczalne R PE', askLimit),
-              item('Budynek', setBuilding),
-              if (widget.p.circuits.isNotEmpty)
-                item('Zapisz jako zestaw', widget.saveSet),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Włącza zaznaczanie punktów na liście.
-  Widget mergeChip() => FilterChip(
-    avatar: const Icon(Icons.merge, size: 18),
-    label: const Text('Łącz'),
-    showCheckmark: false,
-    selected: marked != null,
-    onSelected: (on) => update(() => marked = on ? {} : null),
-  );
-
   Widget markBar() {
     final chosen = marked;
     if (chosen == null) return const SizedBox.shrink();
@@ -223,61 +157,66 @@ extension _Toolbar on _MeasurementsState {
     );
   }
 
-  Widget toolbar({required bool wide}) {
-    final c = wide ? current : null;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (!wide) chips(),
-          if (wide) sheetSwitch(),
-          FilledButton.tonalIcon(
-            onPressed: () => widget.onQuick(test),
-            icon: const Icon(Icons.bolt),
-            label: const Text('Szybkie wpisywanie'),
+  /// Jeden wiersz z tym, czego używa się stale; reszta w menu.
+  Widget toolbar({required bool wide}) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+    child: Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (!wide) chips(),
+        if (wide)
+          FilledButton.icon(
+            onPressed: () => widget.onAdd(floor ?? '', room ?? ''),
+            icon: const Icon(Icons.add),
+            label: const Text('Punkt'),
           ),
-          if (wide)
-            FilledButton.icon(
-              onPressed: () => widget.onAdd(floor ?? '', room ?? ''),
-              icon: const Icon(Icons.add),
-              label: const Text('Punkt'),
-            ),
-          OutlinedButton.icon(
-            onPressed: () => widget.onSeries(floor ?? '', room ?? ''),
-            icon: const Icon(Icons.playlist_add),
-            label: const Text('Seria'),
+        FilledButton.tonalIcon(
+          onPressed: () => widget.onQuick(test),
+          icon: const Icon(Icons.bolt),
+          label: const Text('Szybkie wpisywanie'),
+        ),
+        loadMenu(),
+        networkButton(),
+        if (wide) sheetSwitch(),
+        more(wide: wide),
+      ],
+    ),
+  );
+
+  /// Rzadsze działania; te dla punktu dotyczą wiersza z kursorem.
+  Widget more({required bool wide}) {
+    final c = current;
+    PopupMenuItem<VoidCallback> item(String label, VoidCallback? action) =>
+        PopupMenuItem(
+          value: action,
+          enabled: action != null,
+          child: Text(label),
+        );
+    return PopupMenuButton<VoidCallback>(
+      tooltip: 'Więcej działań',
+      icon: const Icon(Icons.more_horiz),
+      onSelected: (action) => action(),
+      itemBuilder: (_) => [
+        item('Seria', () => widget.onSeries(floor ?? '', room ?? '')),
+        if (widget.p.circuits.length > 1)
+          item('Łącz punkty', () => update(() => marked = {})),
+        if (wide) ...[
+          const PopupMenuDivider(),
+          item('Powiel', c == null ? null : () => widget.onDuplicate(c)),
+          item(
+            'Wypełnij w dół',
+            c == null || below(c).isEmpty ? null : () => fillDown(c),
           ),
-          loadMenu(),
-          networkButton(),
-          if (widget.p.circuits.length > 1) mergeChip(),
-          if (widget.p.circuits.isNotEmpty) more(),
-          if (wide) ...[
-            OutlinedButton.icon(
-              onPressed: c == null ? null : () => widget.onDuplicate(c),
-              icon: const Icon(Icons.copy),
-              label: const Text('Powiel'),
-            ),
-            Tooltip(
-              message: 'Przenosi zabezpieczenie w dół, bez odczytów',
-              child: OutlinedButton.icon(
-                onPressed: c == null || below(c).isEmpty
-                    ? null
-                    : () => fillDown(c),
-                icon: const Icon(Icons.vertical_align_bottom),
-                label: const Text('Wypełnij w dół'),
-              ),
-            ),
-            OutlinedButton.icon(
-              onPressed: c == null ? null : () => note(c),
-              icon: const Icon(Icons.sticky_note_2_outlined),
-              label: const Text('Uwaga'),
-            ),
-          ],
+          item('Uwaga', c == null ? null : () => note(c)),
         ],
-      ),
+        const PopupMenuDivider(),
+        item('Dopuszczalne R PE', askLimit),
+        item('Budynek', setBuilding),
+        if (widget.p.circuits.isNotEmpty)
+          item('Zapisz jako zestaw', widget.saveSet),
+      ],
     );
   }
 }

@@ -27,6 +27,8 @@ void main() {
         ),
       ),
     );
+    await tester.tap(find.textContaining('Do uzupełnienia'));
+    await tester.pumpAndSettle();
     await tester.tap(find.textContaining('po kolei (3)'));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -53,6 +55,6 @@ void main() {
     expect([
       for (final c in p.circuits) c.breakerProduct,
     ], List.filled(3, 'Eaton PL6'));
-    expect(find.textContaining('po kolei'), findsNothing);
+    expect(find.textContaining('Do uzupełnienia'), findsNothing);
   });
 }

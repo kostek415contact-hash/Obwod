@@ -29,11 +29,84 @@ Map<String, String> _values(Circuit c) => {
   if (c.touch != null) 'Ud': formatNumber(c.touch),
   if (c.pe != null) 'R PE': formatNumber(c.pe),
   if (c.symbol.isNotEmpty) 'Oznaczenie': c.symbol,
+  if (c.breakerProduct.isNotEmpty) 'Wyłącznik': c.breakerProduct,
+  if (c.rcdProduct.isNotEmpty) 'Różnicówka': c.rcdProduct,
 };
+
+final _phaseEnd = RegExp(r' \(L([123])\)');
+
+/// Punkty „… (L1)”, „… (L2)” to fazy jednego obwodu: ich izolacja dostaje
+/// osobne pary (L1-PE, L2-PE), zamiast nadpisywać się pod „L-PE”.
+List<Circuit> _byPhase(List<Circuit> points) {
+  final found = [for (final c in points) _phaseEnd.firstMatch(c.name)?[1]];
+  if (found.nonNulls.toSet().length < 2) return points;
+  return [
+    for (final (i, c) in points.indexed)
+      if (found[i] case final l?)
+        Circuit.fromJson({
+          ...c.toJson(),
+          'name': c.name.replaceFirst(_phaseEnd, ''),
+          'phases': 3,
+          'iso': {
+            for (final e in c.iso.entries)
+              e.key.startsWith('L-') ? 'L$l${e.key.substring(1)}' : e.key:
+                  e.value,
+          },
+        })
+      else
+        c,
+  ];
+}
+
+/// Przenosi z [from] do [to] jeden wynik wybrany przy łączeniu.
+void _take(String label, Circuit from, Circuit to) {
+  switch (label) {
+    case 'Zabezpieczenie':
+      to
+        ..type = from.type
+        ..amps = from.amps;
+    case 'Ia':
+      to.ia = from.ia;
+    case 'Zs':
+      to.zs = from.zs;
+    case 'Z L-N':
+      to.zn = from.zn;
+    case 'Riso':
+      to.riso = from.riso;
+    case 'RCD':
+      to
+        ..rcdMa = from.rcdMa
+        ..rcdType = from.rcdType
+        ..selective = from.selective;
+    case 't RCD':
+      to.rcdTime = from.rcdTime;
+    case 'Ia RCD':
+      to.rcdTrip = from.rcdTrip;
+    case 'Ud':
+      to.touch = from.touch;
+    case 'R PE':
+      to.pe = from.pe;
+    case 'Oznaczenie':
+      to.symbol = from.symbol;
+    case 'Wyłącznik':
+      to
+        ..maker = from.maker
+        ..breaker = from.breaker;
+    case 'Różnicówka':
+      to
+        ..rcdMaker = from.rcdMaker
+        ..rcdModel = from.rcdModel;
+    default:
+      if (label.startsWith('Riso ')) {
+        final pair = label.substring(5);
+        to.iso[pair] = from.iso[pair]!;
+      }
+  }
+}
 
 /// Co przepadnie, gdy zostaje [kept], a reszta się do niego dołącza.
 List<MergeConflict> mergeConflicts(Circuit kept, List<Circuit> others) {
-  final values = [kept, ...others].map(_values).toList();
+  final values = _byPhase([kept, ...others]).map(_values).toList();
   return [
     for (final label in {for (final v in values) ...v.keys})
       if ([for (final v in values) ?v[label]] case final all
@@ -47,9 +120,23 @@ List<MergeConflict> mergeConflicts(Circuit kept, List<Circuit> others) {
 }
 
 /// Dołącza [others] do [kept] i usuwa je z protokołu. Wartość już wpisana
-/// w [kept] zostaje; puste miejsca wypełniają kolejne punkty.
-void mergeCircuits(Protocol p, Circuit kept, List<Circuit> others) {
-  for (final c in others) {
+/// w [kept] zostaje, chyba że [choose] wskazuje dla niej inną (nazwa z
+/// [MergeConflict.label]); puste miejsca wypełniają kolejne punkty.
+void mergeCircuits(
+  Protocol p,
+  Circuit kept,
+  List<Circuit> others, {
+  Map<String, String> choose = const {},
+}) {
+  final all = _byPhase([kept, ...others]);
+  final renamed = all.first;
+  kept
+    ..name = renamed.name
+    ..phases = renamed.phases;
+  kept.iso
+    ..clear()
+    ..addAll(renamed.iso);
+  for (final c in all.skip(1)) {
     if (kept.name.isEmpty) kept.name = c.name;
     if (kept.symbol.isEmpty) kept.symbol = c.symbol;
     if (kept.room.isEmpty && kept.floor.isEmpty && kept.building.isEmpty) {
@@ -69,6 +156,7 @@ void mergeCircuits(Protocol p, Circuit kept, List<Circuit> others) {
         ..rcdMaker = c.rcdMaker;
     }
     if (kept.network.isEmpty) kept.network = c.network;
+    if (kept.rcdType.isEmpty && c.hasRcd) kept.rcdType = c.rcdType;
     if (kept.amps == null && c.amps != null) {
       kept
         ..type = c.type
@@ -107,6 +195,10 @@ void mergeCircuits(Protocol p, Circuit kept, List<Circuit> others) {
     if (c.note.isNotEmpty && !kept.note.contains(c.note)) {
       kept.note = kept.note.isEmpty ? c.note : '${kept.note}; ${c.note}';
     }
+  }
+  for (final MapEntry(key: label, value: wanted) in choose.entries) {
+    final from = all.where((c) => _values(c)[label] == wanted).firstOrNull;
+    if (from != null) _take(label, from, kept);
   }
   if (kept.zs != null) kept.noLoop = false;
   if (kept.iso.isNotEmpty || kept.riso != null) kept.isoShared = false;

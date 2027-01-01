@@ -15,6 +15,8 @@ Future<bool> mergePoints(
   List<Circuit> picked,
 ) async {
   var kept = picked.first;
+  // wynik wybrany inaczej niż z zostającego punktu
+  final choose = <String, String>{};
   List<Circuit> rest() => [
     for (final x in picked)
       if (x != kept) x,
@@ -43,21 +45,31 @@ Future<bool> mergePoints(
                     ChoiceChip(
                       label: Text(_title(x).isEmpty ? 'Punkt' : _title(x)),
                       selected: x == kept,
-                      onSelected: (_) => refresh(() => kept = x),
+                      onSelected: (_) => refresh(() {
+                        kept = x;
+                        choose.clear();
+                      }),
                     ),
                 ],
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Te wyniki są różne. Zostanie pierwszy, reszta przepadnie:',
-              ),
+              const Text('Te wyniki się różnią. Wybierz, które zostają:'),
               for (final x in mergeConflicts(kept, rest()))
                 Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '${x.label}: zostaje ${x.kept}, '
-                    'przepada ${x.dropped.join(' i ')}',
-                    style: TextStyle(color: Theme.of(c).colorScheme.error),
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text('${x.label}:'),
+                      for (final v in [x.kept, ...x.dropped])
+                        ChoiceChip(
+                          label: Text(v),
+                          selected: (choose[x.label] ?? x.kept) == v,
+                          onSelected: (_) => refresh(() => choose[x.label] = v),
+                        ),
+                    ],
                   ),
                 ),
             ],
@@ -67,6 +79,6 @@ Future<bool> mergePoints(
     );
     if (go != true) return false;
   }
-  change(() => mergeCircuits(p, kept, rest()));
+  change(() => mergeCircuits(p, kept, rest(), choose: choose));
   return true;
 }

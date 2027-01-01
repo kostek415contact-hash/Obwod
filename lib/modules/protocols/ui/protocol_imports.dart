@@ -455,49 +455,59 @@ class MissingFuseBar extends StatelessWidget {
     if (bare.isEmpty && untyped.isEmpty && mixed.isEmpty && unnamed.isEmpty) {
       return const SizedBox.shrink();
     }
+    final actions = <(String, VoidCallback)>[
+      if (mixed.isNotEmpty)
+        (
+          'Oddziel RCD od pętli (${mixed.length})',
+          () => change(() => splitProtocolRcd(protocol, mixed)),
+        ),
+      if (bare.isNotEmpty)
+        (
+          'Zabezpieczenia po kolei (${bare.length})',
+          () => enterFuses(context, protocol, bare, change),
+        ),
+      if (bare.length > 1)
+        (
+          'Jedno zabezpieczenie dla wszystkich (${bare.length})',
+          () async {
+            final fuse = await pickFuse(context, bare.length);
+            if (fuse == null || fuse.$2 == null) return;
+            change(() {
+              for (final c in bare) {
+                c
+                  ..type = fuse.$1
+                  ..amps = fuse.$2;
+              }
+            });
+          },
+        ),
+      if (unnamed.isNotEmpty)
+        (
+          'Dane RCD (${unnamed.length})',
+          () => enterFuses(context, protocol, unnamed, change),
+        ),
+      if (untyped.isNotEmpty)
+        (
+          'Typ RCD (${untyped.length})',
+          () => _askRcdType(context, untyped, change),
+        ),
+    ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          if (mixed.isNotEmpty)
-            OutlinedButton(
-              child: Text('Oddziel RCD od pętli (${mixed.length})'),
-              onPressed: () => change(() => splitProtocolRcd(protocol, mixed)),
-            ),
-          if (unnamed.isNotEmpty)
-            OutlinedButton(
-              child: Text('Uzupełnij dane RCD (${unnamed.length})'),
-              onPressed: () => enterFuses(context, protocol, unnamed, change),
-            ),
-          if (untyped.isNotEmpty)
-            OutlinedButton(
-              child: Text('Ustaw typ RCD (${untyped.length})'),
-              onPressed: () => _askRcdType(context, untyped, change),
-            ),
-          if (bare.isNotEmpty)
-            FilledButton.tonalIcon(
-              icon: const Icon(Icons.electric_bolt),
-              label: Text('Uzupełnij zabezpieczenia po kolei (${bare.length})'),
-              onPressed: () => enterFuses(context, protocol, bare, change),
-            ),
-          if (bare.length > 1)
-            OutlinedButton(
-              child: const Text('Jedno dla wszystkich'),
-              onPressed: () async {
-                final fuse = await pickFuse(context, bare.length);
-                if (fuse == null || fuse.$2 == null) return;
-                change(() {
-                  for (final c in bare) {
-                    c
-                      ..type = fuse.$1
-                      ..amps = fuse.$2;
-                  }
-                });
-              },
-            ),
-        ],
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: PopupMenuButton<VoidCallback>(
+          tooltip: 'Braki w punktach',
+          onSelected: (action) => action(),
+          itemBuilder: (_) => [
+            for (final (label, action) in actions)
+              PopupMenuItem(value: action, child: Text(label)),
+          ],
+          child: Chip(
+            avatar: const Icon(Icons.rule, size: 18),
+            label: Text('Do uzupełnienia (${actions.length})'),
+          ),
+        ),
       ),
     );
   }

@@ -82,6 +82,26 @@ void main() {
     expect(readPe6(path).circuits.map((c) => c.id), [a.id, b.id, rcd.id]);
   });
 
+  test('nazwa zabezpieczenia inna niż F1 to jego model', () {
+    final dir = Directory.systemTemp.createTempSync('pe6');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/m.pe6';
+    final db = sqlite3.open(path);
+    db.execute(
+      'CREATE TABLE Tree(TREk_1_ID INTEGER, TRE_Parent INTEGER, TRE_Name TEXT)',
+    );
+    db.execute(
+      'CREATE TABLE TableR01(TAB_TreID, TAB_RowTyp, TAB_Index, TAB_Name, '
+      'TAB_FuseName, TAB_FuseType, TAB_FuseIn, TAB_Zs, TAB_TypSieci)',
+    );
+    db.execute(
+      "INSERT INTO TableR01 VALUES(0,1,0,'Gniazdo','G61','B','16','0,4','')",
+    );
+    db.close();
+    final c = readPe6(path).circuits.single;
+    expect((c.breaker, c.symbol, c.type, c.amps), ('G61', '', 'B', 16));
+  });
+
   test('inny plik jest odrzucany', () {
     final dir = Directory.systemTemp.createTempSync('pe6');
     addTearDown(() => dir.deleteSync(recursive: true));

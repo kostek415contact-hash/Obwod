@@ -1,5 +1,12 @@
 # Zmiany
 
+## 1.2.3
+
+- Jeden pasek nad pomiarami; rzadsze działania w menu „⋯”.
+- Braki w jednym przycisku „Do uzupełnienia”.
+- Łączenie: wybór każdego różniącego się wyniku; izolacja L1–L3 się nie nadpisuje.
+- `.pe6`: nazwa zabezpieczenia (np. G61) trafia do modelu, nie do oznaczenia.
+
 ## 1.2.2
 
 - RCD i pętla zwarcia to osobne punkty po imporcie `.val6` i `.pe6`.

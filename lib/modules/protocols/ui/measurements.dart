@@ -142,20 +142,6 @@ class _MeasurementsState extends State<Measurements> {
     ],
   );
 
-  /// Rzadsze działania na liście punktów.
-  Widget more() => PopupMenuButton<VoidCallback>(
-    tooltip: 'Więcej działań',
-    icon: const Icon(Icons.more_horiz),
-    onSelected: (action) => action(),
-    itemBuilder: (_) => [
-      PopupMenuItem(value: setBuilding, child: const Text('Budynek')),
-      PopupMenuItem(
-        value: widget.saveSet,
-        child: const Text('Zapisz jako zestaw'),
-      ),
-    ],
-  );
-
   Widget sheetSwitch() => Tooltip(
     message:
         'Wszystkie pomiary punktu w jednym wierszu. Wyłącz, żeby zobaczyć '
@@ -253,7 +239,7 @@ class _MeasurementsState extends State<Measurements> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (sheet) sheetToolbar() else toolbar(wide: true),
+                  toolbar(wide: true),
                   if (!sheet) path(),
                   markBar(),
                   missing(),

@@ -55,10 +55,14 @@ void main() {
         ),
       ),
     );
+    await tester.tap(find.textContaining('Do uzupełnienia'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Oddziel RCD od pętli (1)'));
     await tester.pumpAndSettle();
     expect(p.circuits, hasLength(2));
 
+    await tester.tap(find.textContaining('Do uzupełnienia'));
+    await tester.pumpAndSettle();
     await tester.tap(find.textContaining('po kolei (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Wyłącznik (zabezpieczenie)'), findsOneWidget);
@@ -66,7 +70,9 @@ void main() {
     await tester.tap(find.text('16 A'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Uzupełnij dane RCD (1)'));
+    await tester.tap(find.textContaining('Do uzupełnienia'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dane RCD (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Różnicówka (RCD)'), findsOneWidget);
     expect(find.text('Wyłącznik (zabezpieczenie)'), findsNothing);

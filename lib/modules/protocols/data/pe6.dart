@@ -232,7 +232,8 @@ Pe6Import readPe6(String path) {
       final c = Circuit(
         id: 'pe6-$id',
         name: _text(r, 'Name'),
-        symbol: _text(r, 'FuseName'),
+        symbol: _isLabel(_text(r, 'FuseName')) ? _text(r, 'FuseName') : '',
+        breaker: _isLabel(_text(r, 'FuseName')) ? '' : _text(r, 'FuseName'),
         room: level(0),
         floor: level(1),
         building: level(2),
@@ -250,7 +251,8 @@ Pe6Import readPe6(String path) {
       final found = [
         for (final c in circuits)
           if (c.name == _text(r, 'Name') &&
-              c.symbol == _text(r, 'FuseName') &&
+              (_isLabel(_text(r, 'FuseName')) ? c.symbol : c.breaker) ==
+                  _text(r, 'FuseName') &&
               c.room == (names.lastOrNull ?? '') &&
               free(c))
             c,
@@ -298,8 +300,9 @@ Pe6Import readPe6(String path) {
         final fuse = _text(r, 'FuseName');
         bool sameFuse(Map<String, Object?> o) =>
             o['TAB_TreID'] == r['TAB_TreID'] && _text(o, 'FuseName') == fuse;
+        // po modelu zabezpieczenia nie da się poznać obwodu
         final only =
-            fuse.isNotEmpty &&
+            _isLabel(fuse) &&
             _insulation.expand(rows).where(sameFuse).length == 1;
         final names = place(r['TAB_TreID'] as int? ?? 0);
         final point = only
@@ -481,3 +484,7 @@ Pe6Import readPe6(String path) {
     db?.close();
   }
 }
+
+/// „F1”, „Q12”: oznaczenie obwodu. Inne nazwy („G61”, „S301”) to model
+/// zabezpieczenia.
+bool _isLabel(String name) => RegExp(r'^[FQ] ?\d{1,3}$').hasMatch(name);

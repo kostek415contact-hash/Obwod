@@ -257,6 +257,10 @@ wydruku są świadectwa.
 punkty „(RCD)” bez Zs; w zakładce „RCD” są tylko one. W oknie uzupełniania
 osobno „Wyłącznik” i „Różnicówka”.
 
+**72. Nad pomiarami jeden pasek i przycisk „Do uzupełnienia”; „⋯” → „Łącz
+punkty” dla trzech faz izolacji.** *Wynik:* jeden punkt 3-fazowy z L1–L3,
+nic nie ginie.
+
 ## Jeśli masz mało czasu
 
 Zrób co najmniej: 1, 4–6, 21–23, 40–42, 46, 47, 52–55, 64 i 67.
