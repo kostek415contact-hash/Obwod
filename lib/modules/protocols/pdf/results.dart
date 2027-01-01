@@ -1,5 +1,6 @@
 import 'package:pdf/widgets.dart' as pw;
 
+import 'package:obwod/modules/protocols/data/rcd_tree.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 
 import 'package:obwod/modules/protocols/pdf/context.dart';
@@ -47,6 +48,7 @@ List<pw.Widget> resultsSection(PdfContext x) {
             net == 'TT' ? 'Rs [Ω]' : 'Zs [Ω]',
             net == 'TT' ? 'Ra [Ω]' : 'Za [Ω]',
             'Ik [A]',
+            'RCD',
             'Ocena',
           ],
           [
@@ -54,7 +56,7 @@ List<pw.Widget> resultsSection(PdfContext x) {
               [
                 r.lp,
                 r.c.symbol,
-                [r.c.name, r.c.note].where((s) => s.isNotEmpty).join('\n'),
+                [x.named(r.c), r.c.note].where((s) => s.isNotEmpty).join('\n'),
                 r.c.breakerProduct,
                 r.c.type,
                 formatNumber(r.c.amps),
@@ -62,6 +64,9 @@ List<pw.Widget> resultsSection(PdfContext x) {
                 formatNumber(r.c.zs),
                 formatNumber(r.a.zsMax),
                 formatNumber(r.c.shortCurrent(protocol.u0), 0),
+                r.c.testsRcd
+                    ? 'RCD${x.rcdNo[r.c.id]}'
+                    : rcdMark(protocol.circuits, r.c),
                 rating(r.a.loop),
               ],
           ],
@@ -123,7 +128,7 @@ List<pw.Widget> resultsSection(PdfContext x) {
         (rows) => grid(
           [
             'Lp.',
-            'Symbol',
+            'Nr',
             'Badany punkt',
             'Aparat',
             'Typ',
@@ -133,14 +138,15 @@ List<pw.Widget> resultsSection(PdfContext x) {
             'ta [ms]',
             't RCD [ms]',
             'UB [V]',
+            'Chroni Lp.',
             'Ocena',
           ],
           [
             for (final r in rows)
               [
                 r.lp,
-                r.c.symbol,
-                r.c.name,
+                'RCD${x.rcdNo[r.c.id]}',
+                x.named(r.c),
                 r.c.rcdProduct,
                 '${r.c.rcdType}${r.c.selective ? ' S' : ''}',
                 r.c.rcdButton ? 'tak' : 'NIE',
@@ -149,6 +155,7 @@ List<pw.Widget> resultsSection(PdfContext x) {
                 r.c.selective ? '130-500' : '300',
                 r.c.rcdTimeText,
                 formatNumber(r.c.touch, 1),
+                x.behind(r.c),
                 rating(r.a.rcd!),
               ],
           ],

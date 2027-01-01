@@ -56,16 +56,13 @@ void handOver(List<Circuit> all, Circuit removed) {
         false;
   }
   if (removed.testsRcd) {
-    final behind = [
-      for (final c in others)
-        if (c.rcdShared && rcdSource(all, c)?.id == removed.id) c,
-    ];
-    if (behind.isEmpty) return;
-    behind.first
-      ..rcdShared = false
-      ..rcdFrom = '';
-    for (final c in behind.skip(1)) {
-      c.rcdFrom = behind.first.id;
+    for (final c in others) {
+      if (c.rcdShared && rcdSource(all, c)?.id == removed.id) {
+        // bez różnicówki nie ma czego przenosić: obwód czeka na przypisanie
+        unlinkRcd(c);
+      } else if (c.testsRcd && c.rcdFrom == removed.id) {
+        c.rcdFrom = removed.rcdFrom;
+      }
     }
   }
 }
@@ -74,6 +71,12 @@ void handOver(List<Circuit> all, Circuit removed) {
 /// bez wskazania najbliższe wyżej o tych samych danych.
 Circuit? rcdSource(List<Circuit> all, Circuit c) {
   if (!c.hasRcd) return null;
+  // różnicówka nadrzędna tylko wskazana wprost
+  if (c.testsRcd) {
+    return all
+        .where((o) => o.id == c.rcdFrom && o.id != c.id && o.testsRcd)
+        .firstOrNull;
+  }
   for (final id in [c.rcdFrom, '${c.id}-rcd']) {
     final linked = all.where((o) => o.id == id && o.testsRcd).firstOrNull;
     if (linked != null && linked.id != c.id) return linked;

@@ -15,6 +15,7 @@ import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/measurement_tree.dart';
 import 'package:obwod/modules/protocols/ui/pictures.dart';
 import 'package:obwod/modules/protocols/ui/merge_points.dart';
+import 'package:obwod/modules/protocols/ui/rcd_tree_view.dart';
 import 'package:obwod/modules/protocols/ui/new_point.dart';
 import 'package:obwod/modules/protocols/ui/point_panel.dart';
 import 'package:obwod/modules/protocols/ui/selection_bar.dart';
@@ -121,6 +122,9 @@ class _MeasurementsState extends State<Measurements> {
   /// tylko punkty z pomiarem.
   bool everyPoint = false;
 
+  /// Drzewo różnicówek i obwodów; bez niego dawne widoki (arkusz i listy).
+  bool tree = true;
+
   /// Na dużym ekranie domyślnie arkusz: wszystkie pomiary w jednym wierszu.
   bool sheet = true;
 
@@ -220,6 +224,31 @@ class _MeasurementsState extends State<Measurements> {
     return LayoutBuilder(
       builder: (context, size) {
         final wide = size.maxWidth >= 900;
+        // drzewo ma własne przyciski dodawania, więc pływający „Punkt” znika
+        final own = (tree && p.circuits.isNotEmpty) || marked != null;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) widget.selecting.value = own;
+        });
+        if (tree && p.circuits.isNotEmpty) {
+          return CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.f1): () =>
+                  InstructionsScreen.show(context, widget.app, test.name),
+            },
+            child: Focus(
+              autofocus: true,
+              child: RcdTreeView(
+                p,
+                change: widget.change,
+                typed: widget.typed,
+                onMore: widget.onEdit,
+                onDuplicate: widget.onDuplicate,
+                onRemove: widget.onRemove,
+                header: (add) => [treeBar(add), suggestion()],
+              ),
+            ),
+          );
+        }
         final visible = wide && sheet
             ? groups.where(shows).toList()
             : narrowed(groups.where(shows).toList());

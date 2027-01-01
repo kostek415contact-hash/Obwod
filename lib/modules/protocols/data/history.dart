@@ -191,6 +191,7 @@ List<Circuit> copyPoints(Protocol from, Protocol to, Set<String> places) {
     final copy = c.blankCopy(name: c.name, symbol: symbol)
       ..network = from.networkOf(c)
       ..rcdShared = c.rcdShared
+      ..noLoop = c.noLoop
       ..isoShared = c.isoShared;
     added.add(copy);
     copied[c.id] = copy;

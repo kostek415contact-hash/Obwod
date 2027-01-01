@@ -8,6 +8,8 @@ import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/data/quick_add.dart';
 import 'package:obwod/modules/protocols/ui/protocol_editor.dart';
 
+import 'support/table_view.dart';
+
 void main() {
   test('punkt dopisany w tabeli bierze ustawienia poprzedniego', () {
     final all = [
@@ -40,6 +42,7 @@ void main() {
         );
     await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
     await t.pumpAndSettle();
+    await showTable(t);
     return p;
   }
 
@@ -165,11 +168,10 @@ void main() {
     expect(Circuit.fromJson(b.toJson()).rcdFrom, 't2');
     unlinkRcd(a);
     expect(rcdCell(p, a), 'brak');
-    // usunięte badanie przejmuje pierwszy obwód za nim
+    // po usunięciu różnicówki obwody czekają na przypisanie
     linkRcd(a, t2);
     removePoints(p, [t2]);
-    expect(a.testsRcd, isTrue);
-    expect(rcdSource(p.circuits, b)?.id, 'a');
+    expect([a.hasRcd, b.hasRcd], [false, false]);
   });
 
   test('badanie RCD nie przejmuje izolacji usuniętych punktów', () {

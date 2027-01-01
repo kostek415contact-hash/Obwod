@@ -295,6 +295,40 @@ inną różnicówkę, potem „Zapisz”.** *Wynik:* w arkuszu „za RCD…” s
 **82. Usuń kilka punktów nad wierszem z badaniem RCD.** *Wynik:* wiersz badania
 nie dostaje „brak: izolacji”.
 
+## N. Pomiary od nowa (1.5.0)
+
+Uwaga: w testach 74–82 najpierw wyłącz przycisk „Drzewo”.
+
+**83. Otwórz stary protokół z pomiarami (niepodpisany).** *Wynik:* widać drzewo;
+punkty, które miały RCD i pętlę razem, są rozdzielone na różnicówkę i obwód, a
+żaden odczyt nie zniknął.
+
+**84. Kliknij niebieski pasek RCD, potem obwód.** *Wynik:* przy RCD tylko pola
+różnicówki, przy obwodzie tylko wyłącznika.
+
+**85. „+ Różnicówka”, potem „+ obwód tutaj”.** *Wynik:* obwód stoi pod nią.
+
+**86. Zmień „Stoi za” i przeciągnij inny obwód na pasek RCD (telefon:
+przytrzymaj).** *Wynik:* obwody zmieniają miejsce.
+
+**87. Wczytaj plik z miernika, zaznacz kilka obwodów „Bez różnicówki” i użyj
+„→ RCD1”.** *Wynik:* trafiają pod RCD1.
+
+**88. Różnicówkę selektywną ustaw jako nadrzędną dla drugiej.** *Wynik:* druga
+jest wcięta pod pierwszą.
+
+**89. Przy obwodzie zaznacz „Z członem różnicowym (RCBO)” i wpisz czas.**
+*Wynik:* jeden wiersz z wyłącznikiem i RCD.
+
+**90. Dodaj rozdzielnicę RP1 i przenieś do niej różnicówkę.** *Wynik:* idzie
+razem z obwodami.
+
+**91. Utwórz PDF.** *Wynik:* przy obwodach „RCD1” (w skróconym „za RCD1”), te
+same numery co w drzewie.
+
+**92. Na drugim urządzeniu otwórz ten protokół po synchronizacji.** *Wynik:* to
+samo drzewo.
+
 ## Jeśli masz mało czasu
 
 Zrób co najmniej: 1, 4–6, 21–23, 40–42, 46, 47, 52–55, 64 i 67.

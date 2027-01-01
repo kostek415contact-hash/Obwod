@@ -1,5 +1,22 @@
 # Zmiany
 
+## 1.5.0
+
+Pomiary od nowa: układ rozdzielnica → różnicówka → obwody.
+
+- Drzewo zamiast arkusza jako widok pomiarów, na komputerze i telefonie. Dawne
+  widoki (arkusz, listy) włącza wyłączenie przycisku „Drzewo”.
+- Różnicówka to osobna pozycja ze swoim panelem; wyłącznik ma tylko swoje pola.
+  RCBO to jeden wiersz z jednymi i drugimi.
+- Różnicówka może stać za drugą (np. selektywna główna).
+- „Stoi za”, przeciąganie na różnicówkę albo zaznaczenie kilku obwodów i
+  przypisanie ich naraz (po imporcie z miernika).
+- Kilka rozdzielnic w jednym protokole.
+- Starsze protokoły przenoszą się przy otwarciu; odczyty nie giną. Podpisanych
+  i zatwierdzonych program nie zmienia.
+- PDF: numery RCD1, RCD2…, „za RCD1” przy obwodach i lista chronionych punktów.
+- Usunięcie różnicówki zostawia obwody bez przypisania.
+
 ## 1.4.1
 
 - „Wszystkie pola”: różnicówka ma osobną kartę obok wyłącznika, z wyborem

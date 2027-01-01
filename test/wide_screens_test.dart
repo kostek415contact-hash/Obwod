@@ -9,6 +9,7 @@ import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/ui/protocol_editor.dart';
 
 import 'support/nav.dart';
+import 'support/table_view.dart';
 
 void main() {
   testWidgets('klienci na komputerze są tabelą', (t) async {
@@ -35,6 +36,7 @@ void main() {
     app.protocols.save(p);
     await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
     await t.pumpAndSettle();
+    await showTable(t);
     await t.tap(find.text('Struktura obiektu'));
     await t.pumpAndSettle();
     await t.tap(find.text('Salon'));
@@ -46,8 +48,9 @@ void main() {
     await t.ensureVisible(find.text('Dodaj punkty: 3'));
     await t.tap(find.text('Dodaj punkty: 3'));
     await t.pumpAndSettle();
-    expect(p.circuits.length, 4);
-    expect(p.circuits.where((c) => c.room == 'Salon').length, 4);
+    // trzy nowe punkty i różnicówka jako osobna pozycja
+    expect(p.circuits.length, 5);
+    expect(p.circuits.where((c) => c.room == 'Salon').length, 5);
     // odczyty nowych punktów zostają puste
     expect(p.circuits.where((c) => c.zs != null), isEmpty);
 

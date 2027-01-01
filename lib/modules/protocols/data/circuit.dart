@@ -60,6 +60,8 @@ class Circuit {
     this.selv = false,
     this.rcdShared = false,
     this.rcdFrom = '',
+    this.rcbo = false,
+    this.board = '',
     this.isoShared = false,
     this.type = 'B',
     this.amps,
@@ -163,6 +165,13 @@ class Circuit {
   /// Punkt z badaniem tej różnicówki; pusty: dobierany po jej danych.
   String rcdFrom;
 
+  /// Wyłącznik i różnicówka w jednym aparacie (RCBO): jeden wiersz z wynikami
+  /// obu. Bez tego znaku badanie RCD dostaje własną pozycję.
+  bool rcbo;
+
+  /// Rozdzielnica; pusta: główna (RG).
+  String board;
+
   /// Izolację mierzy się raz na obwód, nie w każdym jego gnieździe.
   bool isoShared;
 
@@ -201,9 +210,12 @@ class Circuit {
     testVoltage: testVoltage,
     rcdMa: rcdMa,
     selective: selective,
-    // nowy punkt za tym samym wyłącznikiem nie dostaje drugiego badania
-    rcdShared: hasRcd,
-    rcdFrom: testsRcd ? id : rcdFrom,
+    // nowy punkt za tym samym wyłącznikiem nie dostaje drugiego badania;
+    // RCBO to osobny aparat, więc jego kopia ma własne
+    rcdShared: hasRcd && !rcbo,
+    rcdFrom: rcbo ? rcdFrom : (testsRcd ? id : rcdFrom),
+    rcbo: rcbo,
+    board: board,
     isoShared: true,
   );
 
@@ -242,6 +254,8 @@ class Circuit {
     if (selv) 'selv': true,
     if (rcdShared) 'rcdShared': true,
     if (rcdFrom.isNotEmpty) 'rcdFrom': rcdFrom,
+    if (rcbo) 'rcbo': true,
+    if (board.isNotEmpty) 'board': board,
     if (isoShared) 'isoShared': true,
   };
 
@@ -262,6 +276,8 @@ class Circuit {
       selv: j['selv'] as bool? ?? false,
       rcdShared: j['rcdShared'] as bool? ?? false,
       rcdFrom: s('rcdFrom'),
+      rcbo: j['rcbo'] as bool? ?? false,
+      board: s('board'),
       isoShared: j['isoShared'] as bool? ?? false,
       type: s('type', 'B'),
       amps: n('amps'),

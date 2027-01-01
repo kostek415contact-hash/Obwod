@@ -1,6 +1,7 @@
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'package:obwod/modules/protocols/data/rcd_tree.dart';
 import 'package:obwod/modules/protocols/data/rcd_split.dart';
 import 'package:obwod/core/util/legal.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
@@ -171,7 +172,10 @@ List<pw.Widget> _results(PdfContext x) {
           for (final r in rows)
             [
               r.lp,
-              [r.c.name, r.c.note].where((s) => s.isNotEmpty).join('\n'),
+              [
+                if (r.c.testsRcd) 'RCD${x.rcdNo[r.c.id]}',
+                [x.named(r.c), r.c.note].where((s) => s.isNotEmpty).join('\n'),
+              ].where((s) => s.isNotEmpty).join(' '),
               p.networkOf(r.c),
               rcdOnly(r.c)
                   ? ''
@@ -181,7 +185,10 @@ List<pw.Widget> _results(PdfContext x) {
               r.c.testsRcd
                   ? r.c.rcdTimeText
                   : r.c.hasRcd
-                  ? 'wspólny'
+                  ? switch (rcdMark(p.circuits, r.c)) {
+                      '' => 'wspólny',
+                      final mark => 'za $mark',
+                    }
                   : '',
               r.c.testsRcd ? n(r.c.rcdTrip) : '',
               n(r.c.pe),

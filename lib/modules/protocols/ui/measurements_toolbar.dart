@@ -141,8 +141,46 @@ extension _Toolbar on _MeasurementsState {
         ),
         loadMenu(),
         networkButton(),
+        if (widget.p.circuits.isNotEmpty) treeSwitch(),
         if (wide) sheetSwitch(),
         more(wide: wide),
+      ],
+    ),
+  );
+
+  Widget treeSwitch() => FilterChip(
+    label: const Text('Drzewo'),
+    selected: tree,
+    onSelected: (v) => update(() {
+      tree = v;
+      select(null);
+    }),
+  );
+
+  /// Pasek nad drzewem: dodawanie, wczytywanie i przejście do dawnych widoków.
+  Widget treeBar(List<Widget> add) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 4),
+    child: Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        ...add,
+        if (MediaQuery.sizeOf(context).width < 600)
+          IconButton.filledTonal(
+            tooltip: 'Szybkie wpisywanie',
+            onPressed: () => widget.onQuick(test),
+            icon: const Icon(Icons.bolt),
+          )
+        else
+          FilledButton.tonalIcon(
+            onPressed: () => widget.onQuick(test),
+            icon: const Icon(Icons.bolt),
+            label: const Text('Szybkie wpisywanie'),
+          ),
+        loadMenu(),
+        treeSwitch(),
+        more(wide: false),
       ],
     ),
   );

@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import 'package:obwod/modules/clients/data/clients.dart';
+import 'package:obwod/modules/protocols/data/rcd_tree.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 
 String rating(Verdict v) => switch (v) {
@@ -74,6 +75,22 @@ class PdfContext {
       (lp: '${i + 1}', c: c, a: protocol.assessCircuit(c)),
   ];
   late final rcds = all.where((r) => r.c.testsRcd).toList();
+
+  /// Numery różnicówek, te same co na ekranie.
+  late final rcdNo = rcdNumbers(protocol.circuits);
+  late final manyBoards = boardsOf(protocol.circuits).length > 1;
+
+  /// Nazwa punktu, przy kilku rozdzielnicach z jej nazwą.
+  String named(Circuit c) =>
+      manyBoards ? '${c.name} [${boardName(c.board)}]'.trim() : c.name;
+
+  /// Lp. punktów stojących za różnicówką [device].
+  String behind(Circuit device) => [
+    for (final r in all)
+      if (r.c.id != device.id &&
+          rcdSource(protocol.circuits, r.c)?.id == device.id)
+        r.lp,
+  ].join(', ');
   late final insulated = all.where((r) => !r.c.isoShared).toList();
   late final continuity = all.where((r) => r.c.pe != null).toList();
   late final phaseNeutral = all.where((r) => r.c.zn != null).toList();

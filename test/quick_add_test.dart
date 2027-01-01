@@ -10,6 +10,8 @@ import 'package:obwod/modules/protocols/data/shared.dart';
 import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/protocol_editor.dart';
 
+import 'support/table_view.dart';
+
 void main() {
   test('nowa różnicówka dostaje własny punkt, obwód jeden pomiar izolacji', () {
     final points = buildBatch(
@@ -73,6 +75,7 @@ void main() {
       final p = Protocol(circuits: [Circuit(name: 'Gniazdo 1', amps: 16)]);
       await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
       await t.pumpAndSettle();
+      await showTable(t);
       await t.tap(find.text('Punkt'));
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('Więcej'));
@@ -120,6 +123,7 @@ void main() {
     );
     await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
     await t.pumpAndSettle();
+    await showTable(t);
     final drag = await t.startGesture(t.getCenter(find.text('2').last));
     await t.pump(const Duration(milliseconds: 50));
     await drag.moveTo(t.getCenter(find.text('1').last) + const Offset(200, 0));

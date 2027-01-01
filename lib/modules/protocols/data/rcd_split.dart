@@ -31,6 +31,9 @@ Circuit splitRcd(Circuit c) {
     building: c.building,
     room: c.room,
     network: c.network,
+    board: c.board,
+    // różnicówka nadrzędna, jeśli była
+    rcdFrom: c.rcdFrom,
     pen: c.pen,
     phases: c.phases,
     rcdMa: c.rcdMa,

@@ -58,9 +58,33 @@ List<Circuit> buildBatch(
   };
   final kindOfRcd = source?.rcdType ?? rcdType;
   final symbol = newCircuit ? nextSymbol(all) : previous?.symbol ?? '';
+  final board = previous?.board ?? '';
+  final device = rcd == RcdChoice.fresh
+      ? Circuit(
+          name: 'RCD $rcdMa mA',
+          room: room,
+          board: board,
+          network: previous?.network ?? '',
+          pen: previous?.pen ?? false,
+          phases: phases,
+          rcdMa: rcdMa,
+          rcdType: rcdType,
+          noLoop: true,
+          isoShared: true,
+        )
+      : null;
+  device?.level = level;
+  final behind =
+      device?.id ??
+      (source == null
+          ? ''
+          : source.testsRcd
+          ? source.id
+          : source.rcdFrom);
   Circuit make(String name) => Circuit(
     name: name,
     room: room,
+    board: board,
     network: previous?.network ?? '',
     pen: previous?.pen ?? false,
     phases: phases,
@@ -71,10 +95,7 @@ List<Circuit> buildBatch(
     selective: source?.selective ?? false,
   )..level = level;
   return [
-    if (rcd == RcdChoice.fresh)
-      make('RCD $rcdMa mA')
-        ..noLoop = true
-        ..isoShared = true,
+    ?device,
     for (final (i, name) in batchNames(all, kind, count).indexed)
       make(name)
         ..symbol = symbol
@@ -82,6 +103,7 @@ List<Circuit> buildBatch(
         ..amps = amps
         ..ia = ia
         ..rcdShared = ma != null
+        ..rcdFrom = behind
         ..isoShared = !newCircuit || i > 0,
   ];
 }
@@ -104,6 +126,13 @@ Circuit nextPoint(
     called = batchNames(all, called, 1).single;
   }
   final c = last?.blankCopy(name: called) ?? Circuit(name: called);
+  // nowy obwód jest zwykłym wyłącznikiem, nawet po RCBO
+  if (c.rcbo) {
+    c
+      ..rcbo = false
+      ..rcdMa = null
+      ..rcdFrom = '';
+  }
   c.amps ??= c.ia == null ? 16 : null;
   // w nowym miejscu to zwykle inny obwód
   if (here.isEmpty) {

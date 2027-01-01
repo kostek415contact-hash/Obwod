@@ -29,6 +29,7 @@ import 'package:obwod/modules/protocols/ui/costing_screen.dart';
 import 'package:obwod/modules/protocols/data/protocol_files.dart';
 import 'package:obwod/modules/protocols/pdf/protocol_pdf.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/data/rcd_tree.dart';
 import 'package:obwod/modules/protocols/ui/signature.dart';
 import 'package:obwod/modules/protocols/ui/protocol_imports.dart';
 import 'package:obwod/modules/protocols/ui/signature_tile.dart';
@@ -101,6 +102,8 @@ class _ProtocolEditorState extends State<ProtocolEditor>
   @override
   void initState() {
     super.initState();
+    // starsze protokoły dostają osobne różnicówki; podpisanych nie ruszamy
+    if (!isLocked(widget.app, p) && p.signed == null) prepareRcd(p.circuits);
     last = snapshot();
     presence.start();
   }
@@ -121,7 +124,12 @@ class _ProtocolEditorState extends State<ProtocolEditor>
 
   void change([VoidCallback? update]) {
     _refresh?.cancel();
-    setState(() => update?.call());
+    final before = p.circuits.length;
+    setState(() {
+      update?.call();
+      // wczytane punkty przychodzą czasem z RCD i pętlą w jednym
+      if (p.circuits.length > before) prepareRcd(p.circuits);
+    });
     _record();
   }
 
@@ -220,6 +228,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
           followRcd(p.circuits, p.circuits[i], saved);
           p.circuits[i] = saved;
         }
+        prepareRcd(p.circuits);
         // nowy bezpiecznik to nowy pomiar izolacji
         if (saved.symbol != circuit.symbol || i < 0) {
           balanceInsulation(p.circuits);

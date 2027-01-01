@@ -12,6 +12,7 @@ import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/pdf/protocol_pdf.dart';
 
 import 'support/nav.dart';
+import 'support/table_view.dart';
 
 void main() {
   Circuit point(String name, {String network = ''}) =>
@@ -95,11 +96,13 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.textContaining('Dodaj punkty'));
     await t.pumpAndSettle();
+    await showTable(t);
     await t.tap(find.text('RCD').first);
     await t.pumpAndSettle();
-    expect(find.text('Gniazdo 1'), findsOneWidget);
+    // badanie RCD ma własną pozycję, obwody są za nią
+    expect(find.text('Gniazdo 1 (RCD)'), findsOneWidget);
     expect(find.text('Gniazdo 2'), findsNothing);
-    await t.tap(find.text('Pokaż też punkty bez pomiaru (2)'));
+    await t.tap(find.text('Pokaż też punkty bez pomiaru (3)'));
     await t.pumpAndSettle();
     expect(find.text('Gniazdo 2'), findsOneWidget);
   });
