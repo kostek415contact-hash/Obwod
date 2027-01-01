@@ -1,5 +1,9 @@
 # Zmiany
 
+## 1.1.1
+
+- Hasła kont od 8 znaków (było 15).
+
 ## 1.1.0
 
 - Druga, testowa wersja programu („Obwód TEST”): instaluje się obok głównej,

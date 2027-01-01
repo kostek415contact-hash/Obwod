@@ -3,7 +3,7 @@ import 'package:obwod/modules/sync/data/api.dart';
 import 'package:obwod/modules/sync/data/sync_base.dart';
 
 /// Najkrótsze nowe hasło; serwer pilnuje tego samego.
-const minPassword = 15;
+const minPassword = 8;
 
 /// Konto na serwerze: zakładanie, logowanie i wylogowanie.
 mixin SyncAuth on SyncBase {

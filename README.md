@@ -182,7 +182,7 @@ migawki i przydział kontenera ([docs/SERWER.md](docs/SERWER.md)).
   hasłem do serwera.
 - **Klucz logowania** leży w magazynie kluczy systemu (na Linuksie portfel
   KWallet lub GNOME Keyring; bez niego zostaje w bazie).
-- **Hasła** od 15 znaków, serwer przyjmuje 10 prób logowania na minutę.
+- **Hasła** od 8 znaków, serwer przyjmuje 10 prób logowania na minutę.
 - **Zgubiony telefon:** Synchronizacja → Urządzenia i hasło. Nowe hasło
   wylogowuje wszystkie urządzenia tej osoby; dane już pobrane zostają na
   telefonie, więc ustaw PIN.

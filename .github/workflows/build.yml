@@ -198,7 +198,7 @@ jobs:
       - name: Stare krótkie hasło działa po zmianie zasad
         run: |
           cd /tmp/pb
-          mkdir stare && cp pb_migrations/*.js stare/ && rm stare/1799900000_security.js
+          mkdir stare && cp pb_migrations/*.js stare/ && rm stare/1799900000_security.js stare/1800500000_password8.js
           serve() { ./pocketbase serve --http=127.0.0.1:8094 --dir=/tmp/pb/pb_data_stare --migrationsDir="$1" > serve3.log 2>&1 & pid=$!
             curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8094/api/health; }
           api=http://127.0.0.1:8094/api/collections
@@ -216,8 +216,8 @@ jobs:
           id=$(curl -fsS $api/users/records -H "authorization: $token" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
           # zmiana innych danych konta nie wymaga nowego hasła
           test "$(code -X PATCH $api/users/records/$id -H "authorization: $token" -d '{"name":"Jan"}')" = 200
-          # nowe hasło musi mieć 15 znaków
-          test "$(code -X PATCH $api/users/records/$id -H "authorization: $token" -d '{"password":"krotkie9","passwordConfirm":"krotkie9"}')" = 400
+          # nowe hasło musi mieć 8 znaków
+          test "$(code -X PATCH $api/users/records/$id -H "authorization: $token" -d '{"password":"krotki7","passwordConfirm":"krotki7"}')" = 400
           test "$(login stary@test.pl krotkie8)" = 200
           kill $pid
       - name: Limit prób logowania działa, a potem nie przeszkadza testom

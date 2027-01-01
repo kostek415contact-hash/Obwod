@@ -212,7 +212,7 @@ potem włącz sieć.
 
 ## K. Pracownicy, zabezpieczenia, kopie
 
-**60. Grupa i pracownik** (Więcej → Pracownicy), hasło od 15 znaków.
+**60. Grupa i pracownik** (Więcej → Pracownicy), hasło od 8 znaków.
 *Wynik:* krótsze jest odrzucane.
 
 **61. Zaloguj się jako pracownik** na drugim urządzeniu.
