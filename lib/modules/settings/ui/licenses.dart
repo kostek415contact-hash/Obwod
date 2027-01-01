@@ -22,6 +22,6 @@ void showLicenses(BuildContext context) {
     applicationName: 'Obwód',
     applicationVersion: appVersion,
     applicationLegalese:
-        '© 2026 kostek415contact-hash. Wszelkie prawa zastrzeżone.',
+        '© 2026–2027 kostek415contact-hash. Wszelkie prawa zastrzeżone.',
   );
 }

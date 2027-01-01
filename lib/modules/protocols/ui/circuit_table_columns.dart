@@ -21,9 +21,10 @@ extension _Columns on CircuitTable {
       const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
           _move(TraversalDirection.up),
     },
-    child: TextFormField(
+    child: TableInput(
       key: ValueKey('${identityHashCode(c)} $column'),
-      initialValue: value,
+      value: value,
+      asStored: (v) => number ? formatNumber(parseNumber(v), 3) : v.trim(),
       keyboardType: number
           ? const TextInputType.numberWithOptions(decimal: true)
           : keyboard,
@@ -32,7 +33,6 @@ extension _Columns on CircuitTable {
           : insulation
           ? insulationInput
           : null,
-      textInputAction: TextInputAction.next,
       style: TextStyle(
         fontSize: 14,
         color: bad ? verdictColor(Verdict.fail) : null,

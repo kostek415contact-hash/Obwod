@@ -93,7 +93,7 @@ BEGIN
             VALUE "FileDescription", "obwod" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "obwod" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 pl.obwod. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026-2027 pl.obwod. All rights reserved." "\0"
             VALUE "OriginalFilename", "obwod.exe" "\0"
             VALUE "ProductName", "obwod" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'package:obwod/modules/protocols/data/gaps.dart';
 import 'package:obwod/modules/protocols/data/shared.dart';
+import 'package:obwod/modules/protocols/ui/table_input.dart';
 import 'package:obwod/core/util/input.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/ui/protocols_screen.dart';

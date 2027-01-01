@@ -1,5 +1,10 @@
 # Zmiany
 
+## 1.3.1
+
+- Po połączeniu punktów pola w tabeli od razu pokazują przeniesione wyniki.
+- Licencja: lata 2026–2027.
+
 ## 1.3.0
 
 - Zaznaczanie punktów w tabeli (na telefonie: przytrzymanie) i jedna zmiana dla

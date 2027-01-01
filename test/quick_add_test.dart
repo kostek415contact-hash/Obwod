@@ -7,6 +7,7 @@ import 'package:obwod/modules/protocols/data/merge.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/data/quick_add.dart';
 import 'package:obwod/modules/protocols/data/shared.dart';
+import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/protocol_editor.dart';
 
 void main() {
@@ -127,5 +128,44 @@ void main() {
     await t.pumpAndSettle();
     expect((p.circuits.single.zs, p.circuits.single.pe), (0.5, 0.2));
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('po połączeniu wynik widać w polu', (t) async {
+    t.view
+      ..physicalSize = const Size(1400, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final a = Circuit(id: 'a', name: 'Pomiar 1/1', rcdMa: 30, rcdTrip: 24.4);
+    final b = Circuit(id: 'b', name: 'Pomiar 1/2', rcdMa: 30, rcdTime: 19);
+    final p = Protocol(circuits: [a, b]);
+    late StateSetter refresh;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (_, set) {
+              refresh = set;
+              return CircuitTable(
+                p,
+                groupCircuits(p.circuits),
+                Test.rcd,
+                numbers: const {'a': 1, 'b': 2},
+                selected: null,
+                onSelect: (_) {},
+                change: (f) => set(f),
+                onEdit: (_) {},
+                onDuplicate: (_) {},
+                onRemove: (_) {},
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    expect(find.widgetWithText(TextField, '19'), findsOneWidget);
+    refresh(() => mergeCircuits(p, a, [b]));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '19'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '24,4'), findsOneWidget);
   });
 }
