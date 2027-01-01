@@ -63,9 +63,8 @@
 
 ## Po 1.0: nowe pomysły
 
-- [ ] pomoc AI na komputerze przy wypełnianiu protokołu (do ustalenia: model
-      lokalny i zakres pomocy; wyniki pomiarów tylko z miernika lub od
-      mierzącego, AI ich nie wymyśla ani nie ocenia za człowieka)
+- [ ] lokalne AI w protokołach: plan i zasady w [docs/AI.md](docs/AI.md),
+      etap 0 (próba modeli) przed kodem
 - [ ] nowy moduł: sieci komputerowe (do ustalenia: co ma obejmować)
 - [ ] skanowanie rozdzielnicy: także bezpieczniki topikowe, nożowe NH (NH00
       i inne wielkości), D01/D02, charakterystyki gG i aM, „BM” i podobne
