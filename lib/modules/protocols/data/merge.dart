@@ -206,3 +206,29 @@ void mergeCircuits(
   p.circuits.removeWhere((c) => gone.contains(c.id));
   p.forms[_mergedKey] = {...mergedIds(p), ...gone}.join(',');
 }
+
+/// Punkty „… (L1)”, „(L2)”, „(L3)” z jednego miejsca, które można połączyć
+/// bez wybierania między różnymi wynikami. Punkt bez fazy o tej samej nazwie
+/// zostaje, więc stoi pierwszy.
+List<List<Circuit>> phaseGroups(List<Circuit> all) {
+  final found = <String, List<Circuit>>{};
+  String key(Circuit c, String name) =>
+      [c.building, c.floor, c.room, c.symbol, name].join('\u001e');
+  for (final c in all) {
+    if (_phaseEnd.hasMatch(c.name)) {
+      found
+          .putIfAbsent(key(c, c.name.replaceFirst(_phaseEnd, '')), () => [])
+          .add(c);
+    }
+  }
+  return [
+    for (final MapEntry(key: k, value: phases) in found.entries)
+      if ({for (final c in phases) _phaseEnd.firstMatch(c.name)![1]}
+          case final letters
+          when letters.length > 1 && letters.length == phases.length)
+        if ([...all.where((c) => key(c, c.name) == k), ...phases]
+            case final group
+            when mergeConflicts(group.first, group.sublist(1)).isEmpty)
+          group,
+  ];
+}

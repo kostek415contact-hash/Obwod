@@ -257,9 +257,19 @@ wydruku są świadectwa.
 punkty „(RCD)” bez Zs; w zakładce „RCD” są tylko one. W oknie uzupełniania
 osobno „Wyłącznik” i „Różnicówka”.
 
-**72. Nad pomiarami jeden pasek i przycisk „Do uzupełnienia”; „⋯” → „Łącz
-punkty” dla trzech faz izolacji.** *Wynik:* jeden punkt 3-fazowy z L1–L3,
+**72. Nad pomiarami jeden pasek i przycisk „Do uzupełnienia”; „⋯” →
+„Zaznacz punkty” dla trzech faz izolacji.** *Wynik:* jeden punkt 3-fazowy z L1–L3,
 nic nie ginie.
+
+**73. „+ Punkt” → Gniazdo, 3 sztuki, B16, RCD „Nowa” → „Dodaj”.** *Wynik:*
+okno zostaje; na liście są 3 gniazda i osobny punkt RCD.
+
+**74. Zaznacz 2–3 punkty (telefon: przytrzymaj) i zmień zabezpieczenie, RCD,
+pomieszczenie; potem „Usuń” i „Cofnij”.** *Wynik:* zmiana we wszystkich,
+wpisane pomiary zostają, „Cofnij” przywraca.
+
+**75. Na komputerze przeciągnij numer wiersza na inny wiersz.** *Wynik:* punkty
+łączą się; przy różnych wynikach program pyta, który zostaje.
 
 ## Jeśli masz mało czasu
 

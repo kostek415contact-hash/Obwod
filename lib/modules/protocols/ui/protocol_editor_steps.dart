@@ -91,6 +91,7 @@ extension _Steps on _ProtocolEditorState {
     onQuick: quick,
     onDescribe: fromText,
     saveSet: saveSet,
+    selecting: selecting,
     onPictures: () => tabs.animateTo(4),
     onData: () => tabs.animateTo(0),
     change: change,

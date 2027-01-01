@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -13,9 +15,13 @@ import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/measurement_tree.dart';
 import 'package:obwod/modules/protocols/ui/pictures.dart';
 import 'package:obwod/modules/protocols/ui/merge_points.dart';
+import 'package:obwod/modules/protocols/ui/selection_bar.dart';
+import 'package:obwod/modules/protocols/data/bulk.dart';
+import 'package:obwod/modules/protocols/data/merge.dart';
 
 part 'measurements_toolbar.dart';
 part 'measurements_panels.dart';
+part 'measurements_selection.dart';
 
 /// Zakładka pomiarów: na dużym ekranie drzewo i tabela, na telefonie lista
 /// punktów pogrupowana tak jak drzewo.
@@ -36,6 +42,7 @@ class Measurements extends StatefulWidget {
     required this.onRemove,
     required this.imports,
     required this.saveSet,
+    required this.selecting,
     super.key,
   });
   final AppData app;
@@ -43,6 +50,9 @@ class Measurements extends StatefulWidget {
   final VoidCallback onPictures, onData, onDescribe;
   final void Function(Test) onQuick;
   final VoidCallback saveSet;
+
+  /// Czy trwa zaznaczanie: przycisk „Punkt” nie zasłania wtedy paska.
+  final ValueNotifier<bool> selecting;
   final void Function(VoidCallback) change, typed;
   final void Function(Circuit) onEdit, onDuplicate, onRemove;
   final void Function(String floor, String room) onSeries, onAdd;
@@ -66,10 +76,28 @@ class _MeasurementsState extends State<Measurements> {
   /// Punkty zaznaczone do połączenia; null, gdy się nie zaznacza.
   Set<String>? marked;
 
-  void mark(Circuit c) => setState(() {
-    final set = marked ??= {};
+  void mark(Circuit c) {
+    final set = {...?marked};
     set.contains(c.id) ? set.remove(c.id) : set.add(c.id);
-  });
+    select(set.isEmpty ? null : set);
+  }
+
+  void select(Set<String>? points) {
+    widget.selecting.value = points != null;
+    setState(() => marked = points);
+  }
+
+  /// Podpowiedzi łączenia faz, z których użytkownik zrezygnował.
+  final dismissed = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    // po powrocie na zakładkę nic nie jest zaznaczone
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => widget.selecting.value = false,
+    );
+  }
 
   /// Punkt, w którym stoi kursor w tabeli.
   String? selected;
@@ -181,14 +209,14 @@ class _MeasurementsState extends State<Measurements> {
             ? groups.where(shows).toList()
             : narrowed(groups.where(shows).toList());
         if (!wide) {
-          return CircuitList(
+          final list = CircuitList(
             p,
             narrowed(groups),
             test,
             numbers: numbers,
             header: [
               toolbar(wide: false),
-              markBar(),
+              suggestion(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
                 child: Text(
@@ -206,6 +234,12 @@ class _MeasurementsState extends State<Measurements> {
             onRemove: widget.onRemove,
             marked: marked,
             onMark: mark,
+          );
+          return Column(
+            children: [
+              Expanded(child: list),
+              if (marked != null) selectionBar(wide: false),
+            ],
           );
         }
         final why = problem(visible, numbers);
@@ -241,7 +275,7 @@ class _MeasurementsState extends State<Measurements> {
                 children: [
                   toolbar(wide: true),
                   if (!sheet) path(),
-                  markBar(),
+                  suggestion(),
                   missing(),
                   if (!sheet) hidden(),
                   if (!sheet && test == Test.continuity) limit(),
@@ -264,12 +298,15 @@ class _MeasurementsState extends State<Measurements> {
                       onRemove: widget.onRemove,
                       marked: marked,
                       onMark: mark,
+                      onDropped: (from, to) => merge([to, from]),
                     ),
                   ),
                   ?why,
                   ?unusual,
                   // na niskim oknie miejsce zostaje dla tabeli
-                  if (sheet)
+                  if (marked != null)
+                    selectionBar(wide: true)
+                  else if (sheet)
                     footer(visible)
                   else if (size.maxHeight > 520)
                     pictures(),
@@ -291,6 +328,9 @@ class _MeasurementsState extends State<Measurements> {
             const SingleActivator(LogicalKeyboardKey.keyD, control: true): () {
               if (current case final c?) widget.onDuplicate(c);
             },
+            if (marked != null)
+              const SingleActivator(LogicalKeyboardKey.escape): () =>
+                  select(null),
             const SingleActivator(LogicalKeyboardKey.f1): () =>
                 InstructionsScreen.show(context, widget.app, test.name),
           },

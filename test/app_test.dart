@@ -1044,6 +1044,10 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Punkt'));
       await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Jeden punkt: wszystkie pola'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Jeden punkt: wszystkie pola'));
+      await t.pumpAndSettle();
       for (final (key, value) in [
         ('Pętla zwarcia Zs [Ω]', '1,2'),
         ('L-N 0', '500'),

@@ -56,44 +56,6 @@ extension _Toolbar on _MeasurementsState {
     });
   }
 
-  Widget markBar() {
-    final chosen = marked;
-    if (chosen == null) return const SizedBox.shrink();
-    final picked = [
-      for (final c in widget.p.ordered)
-        if (chosen.contains(c.id)) c,
-    ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      child: Wrap(
-        spacing: 10,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text('Zaznacz punkty, które są jednym (${picked.length})'),
-          FilledButton.icon(
-            onPressed: picked.length < 2
-                ? null
-                : () async {
-                    final done = await mergePoints(
-                      context,
-                      widget.p,
-                      widget.change,
-                      picked,
-                    );
-                    if (done && mounted) update(() => marked = null);
-                  },
-            icon: const Icon(Icons.merge),
-            label: const Text('Połącz'),
-          ),
-          TextButton(
-            onPressed: () => update(() => marked = null),
-            child: const Text('Anuluj'),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// Wszystkie sposoby wczytania punktów w jednym menu.
   Widget loadMenu() => PopupMenuButton<VoidCallback>(
     tooltip: 'Wczytaj punkty',
@@ -201,7 +163,7 @@ extension _Toolbar on _MeasurementsState {
       itemBuilder: (_) => [
         item('Seria', () => widget.onSeries(floor ?? '', room ?? '')),
         if (widget.p.circuits.length > 1)
-          item('Łącz punkty', () => update(() => marked = {})),
+          item('Zaznacz punkty', () => select({})),
         if (wide) ...[
           const PopupMenuDivider(),
           item('Powiel', c == null ? null : () => widget.onDuplicate(c)),

@@ -49,6 +49,7 @@ import 'package:obwod/modules/protocols/ui/approval.dart';
 import 'package:obwod/modules/protocols/ui/instructions_screen.dart';
 import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/series_dialog.dart';
+import 'package:obwod/modules/protocols/ui/quick_add.dart';
 import 'package:obwod/modules/protocols/ui/surveys.dart';
 import 'package:obwod/modules/protocols/ui/files_section.dart';
 import 'package:obwod/modules/protocols/data/defaults.dart';
@@ -84,6 +85,8 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         : 2,
   )..addListener(() => setState(() {}));
 
+  final selecting = ValueNotifier(false);
+
   late final presence = EditPresence(widget.app, 'protocol', p.id);
 
   /// Stan punktów i oględzin przed kolejnymi zmianami, do cofania.
@@ -106,6 +109,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
   void dispose() {
     _refresh?.cancel();
     tabs.dispose();
+    selecting.dispose();
     presence.stop();
     super.dispose();
   }
@@ -319,10 +323,15 @@ class _ProtocolEditorState extends State<ProtocolEditor>
       floatingActionButton:
           tabs.index != 2 || MediaQuery.sizeOf(context).width >= 900
           ? null
-          : FloatingActionButton.extended(
-              onPressed: add,
-              icon: const Icon(Icons.add),
-              label: const Text('Punkt'),
+          : ValueListenableBuilder(
+              valueListenable: selecting,
+              builder: (_, on, button) =>
+                  on ? const SizedBox.shrink() : button!,
+              child: FloatingActionButton.extended(
+                onPressed: add,
+                icon: const Icon(Icons.add),
+                label: const Text('Punkt'),
+              ),
             ),
       bottomNavigationBar: rail ? null : StepFooter(tabs),
       body: EditArea(

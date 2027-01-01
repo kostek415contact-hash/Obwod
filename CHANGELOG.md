@@ -1,5 +1,14 @@
 # Zmiany
 
+## 1.3.0
+
+- Zaznaczanie punktów w tabeli (na telefonie: przytrzymanie) i jedna zmiana dla
+  wszystkich: zabezpieczenie, RCD, pomieszczenie, połączenie, usunięcie.
+- „Cofnij” po zmianie, usunięciu i połączeniu.
+- Przeciągnięcie numeru wiersza na inny łączy punkty.
+- Podpowiedź połączenia faz L1–L3 w jeden punkt.
+- „+ Punkt”: szybkie dodawanie kilku punktów, RCD jako osobny punkt.
+
 ## 1.2.3
 
 - Jeden pasek nad pomiarami; rzadsze działania w menu „⋯”.

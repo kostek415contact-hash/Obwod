@@ -53,6 +53,7 @@ class CircuitTable extends StatelessWidget {
     this.sheet = false,
     this.marked,
     this.onMark,
+    this.onDropped,
     super.key,
   });
 
@@ -81,6 +82,9 @@ class CircuitTable extends StatelessWidget {
   /// Punkty zaznaczone do połączenia; null, gdy się nie zaznacza.
   final Set<String>? marked;
   final void Function(Circuit)? onMark;
+
+  /// Wiersz przeciągnięty za numer na inny: (przeciągnięty, cel).
+  final void Function(Circuit from, Circuit to)? onDropped;
 
   /// Ostatnie naciśnięcie wiersza, do rozpoznania podwójnego kliknięcia.
   static (String, Duration, Offset)? _pressed;
@@ -142,7 +146,7 @@ class CircuitTable extends StatelessWidget {
   List<_Column> _sheetColumns(Set<String> pairs) => [
     (
       title: 'Badany punkt',
-      width: 190,
+      width: 164,
       cell: (c) => _input(c, 'name', c.name, (v) => c.name = v),
     ),
     (
@@ -248,6 +252,34 @@ class CircuitTable extends StatelessWidget {
     _ => ('Izolacja', const Color(0xFF1B7F3A)),
   };
 
+  /// Kratka zaznaczania i numer punktu.
+  static const _lead = 60.0;
+
+  Widget _position(BuildContext context, Circuit c) {
+    final number = Center(child: Text('${numbers[c.id]}'));
+    if (onDropped == null) return number;
+    return Tooltip(
+      message: 'Przeciągnij na inny wiersz, aby połączyć',
+      waitDuration: const Duration(milliseconds: 600),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.grab,
+        child: Draggable<Circuit>(
+          data: c,
+          dragAnchorStrategy: pointerDragAnchorStrategy,
+          feedback: Material(
+            elevation: 6,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Text(c.name.isEmpty ? 'Punkt ${numbers[c.id]}' : c.name),
+            ),
+          ),
+          child: SizedBox(width: 28, height: 36, child: number),
+        ),
+      ),
+    );
+  }
+
   Widget _bands(List<_Column> columns) {
     final spans = <((String, Color)?, double)>[];
     for (final c in columns) {
@@ -260,7 +292,7 @@ class CircuitTable extends StatelessWidget {
     }
     return Row(
       children: [
-        const SizedBox(width: 36),
+        const SizedBox(width: _lead),
         for (final (band, width) in spans)
           Container(
             width: width,
@@ -330,7 +362,7 @@ class CircuitTable extends StatelessWidget {
     final theme = Theme.of(context);
     var width =
         columns.fold(0.0, (s, c) => s + c.width + 6) +
-        36 +
+        _lead +
         (sheet ? 40 : 30 + 132);
     // ocena w arkuszu bierze całe wolne miejsce
     if (sheet && available > width + 16) {
@@ -367,7 +399,10 @@ class CircuitTable extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               child: Row(
                 children: [
-                  SizedBox(width: 36, child: const Text('Lp.')),
+                  SizedBox(
+                    width: _lead,
+                    child: const Text('Lp.', textAlign: TextAlign.right),
+                  ),
                   for (final c in columns)
                     cell(
                       c.width,
@@ -404,7 +439,7 @@ class CircuitTable extends StatelessWidget {
                   }
                   final c = row as Circuit;
                   final verdict = sheet ? null : test.verdict(p, c);
-                  return Focus(
+                  final line = Focus(
                     key: ValueKey(c.id),
                     canRequestFocus: false,
                     skipTraversal: true,
@@ -434,14 +469,19 @@ class CircuitTable extends StatelessWidget {
                         child: Row(
                           children: [
                             SizedBox(
-                              width: 36,
+                              width: 32,
                               height: 36,
-                              child: marked == null
-                                  ? Center(child: Text('${numbers[c.id]}'))
+                              child: onMark == null
+                                  ? null
                                   : Checkbox(
-                                      value: marked!.contains(c.id),
-                                      onChanged: (_) => onMark?.call(c),
+                                      value: marked?.contains(c.id) ?? false,
+                                      onChanged: (_) => onMark!(c),
                                     ),
+                            ),
+                            SizedBox(
+                              width: 28,
+                              height: 36,
+                              child: _position(context, c),
                             ),
                             for (final col in columns)
                               Listener(
@@ -467,6 +507,24 @@ class CircuitTable extends StatelessWidget {
                           ],
                         ),
                       ),
+                    ),
+                  );
+                  return DragTarget<Circuit>(
+                    key: ValueKey('cel-${c.id}'),
+                    onWillAcceptWithDetails: (d) =>
+                        onDropped != null && d.data.id != c.id,
+                    onAcceptWithDetails: (d) => onDropped!(d.data, c),
+                    builder: (context, over, _) => DecoratedBox(
+                      position: DecorationPosition.foreground,
+                      decoration: BoxDecoration(
+                        border: over.isEmpty
+                            ? null
+                            : Border.all(
+                                color: theme.colorScheme.primary,
+                                width: 2,
+                              ),
+                      ),
+                      child: line,
                     ),
                   );
                 },

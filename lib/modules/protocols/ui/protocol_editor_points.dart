@@ -1,8 +1,19 @@
 part of 'protocol_editor.dart';
 
 extension _Points on _ProtocolEditorState {
+  Future<void> add([String? floor, String? room]) async {
+    final one = await quickAdd(
+      context,
+      p,
+      change,
+      level: floor ?? p.circuits.lastOrNull?.level ?? '',
+      room: room ?? '',
+    );
+    if (one && mounted) addOne(floor, room);
+  }
+
   /// Nowy punkt dziedziczy zabezpieczenia ostatniego w tym miejscu.
-  void add([String? floor, String? room]) {
+  void addOne([String? floor, String? room]) {
     final here = p.circuits.where(
       (c) => floor == null || (c.level == floor && c.room == room),
     );
