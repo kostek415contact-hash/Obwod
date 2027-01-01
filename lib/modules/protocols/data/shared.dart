@@ -50,12 +50,67 @@ void handOver(List<Circuit> all, Circuit removed) {
         false;
   }
   if (removed.testsRcd) {
-    others
-            .where((c) => c.hasRcd && c.rcdShared && _rcd(c) == _rcd(removed))
-            .firstOrNull
-            ?.rcdShared =
-        false;
+    final behind = [
+      for (final c in others)
+        if (c.rcdShared && rcdSource(all, c)?.id == removed.id) c,
+    ];
+    if (behind.isEmpty) return;
+    behind.first
+      ..rcdShared = false
+      ..rcdFrom = '';
+    for (final c in behind.skip(1)) {
+      c.rcdFrom = behind.first.id;
+    }
   }
+}
+
+/// Badanie różnicówki, za którą stoi [c]: wskazane ręcznie albo z importu, a
+/// bez wskazania najbliższe wyżej o tych samych danych.
+Circuit? rcdSource(List<Circuit> all, Circuit c) {
+  if (!c.hasRcd) return null;
+  for (final id in [c.rcdFrom, '${c.id}-rcd']) {
+    final linked = all.where((o) => o.id == id && o.testsRcd).firstOrNull;
+    if (linked != null && linked.id != c.id) return linked;
+  }
+  bool same(Circuit o) => o.id != c.id && o.testsRcd && _rcd(o) == _rcd(c);
+  return all.takeWhile((o) => o.id != c.id).where(same).lastOrNull ??
+      all.where(same).firstOrNull;
+}
+
+/// Badania RCD po kolei: RCD1, RCD2…
+Map<String, int> rcdNumbers(List<Circuit> all) {
+  var n = 0;
+  return {
+    for (final c in all)
+      if (c.testsRcd) c.id: ++n,
+  };
+}
+
+/// Czy punkt ma własne wyniki RCD; wtedy nie można go podpiąć pod inne.
+bool hasRcdReading(Circuit c) =>
+    c.rcdTime != null ||
+    c.rcdTrip != null ||
+    c.touch != null ||
+    c.rcdTime5 != null;
+
+/// Wyłącznik [c] stoi za różnicówką badaną w [source].
+void linkRcd(Circuit c, Circuit source) {
+  c
+    ..rcdMa = source.rcdMa
+    ..rcdType = source.rcdType
+    ..selective = source.selective
+    ..rcdMaker = source.rcdMaker
+    ..rcdModel = source.rcdModel
+    ..rcdShared = true
+    ..rcdFrom = source.id;
+}
+
+/// Wyłącznik bez różnicówki.
+void unlinkRcd(Circuit c) {
+  c
+    ..rcdMa = null
+    ..rcdShared = false
+    ..rcdFrom = '';
 }
 
 /// Jeden pomiar izolacji na każdy bezpiecznik (oznaczenie F1, F2…). Punkt z

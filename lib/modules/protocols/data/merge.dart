@@ -182,7 +182,8 @@ void mergeCircuits(
         ..rcdType = c.rcdType
         ..selective = c.selective
         ..rcdButton = c.rcdButton
-        ..rcdShared = c.rcdShared;
+        ..rcdShared = c.rcdShared
+        ..rcdFrom = c.rcdFrom;
     } else if (c.testsRcd) {
       kept.rcdShared = false;
     }
@@ -204,6 +205,12 @@ void mergeCircuits(
   if (kept.iso.isNotEmpty || kept.riso != null) kept.isoShared = false;
   final gone = {for (final c in others) c.id};
   p.circuits.removeWhere((c) => gone.contains(c.id));
+  // obwody za połączonym badaniem RCD wskazują teraz na [kept]
+  for (final c in p.circuits) {
+    if (gone.contains(c.rcdFrom)) {
+      c.rcdFrom = c.id == kept.id ? '' : kept.id;
+    }
+  }
   p.forms[_mergedKey] = {...mergedIds(p), ...gone}.join(',');
 }
 

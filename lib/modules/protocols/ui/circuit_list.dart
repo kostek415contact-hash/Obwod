@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/modules/protocols/data/rcd_split.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/protocols_screen.dart';
+import 'package:obwod/modules/protocols/ui/point_panel.dart';
 
 /// Punkty na telefonie, pod nagłówkami pięter i pomieszczeń.
 class CircuitList extends StatelessWidget {
@@ -18,6 +20,8 @@ class CircuitList extends StatelessWidget {
     required this.onRemove,
     this.marked,
     this.onMark,
+    this.onProtection,
+    this.footer = const [],
     super.key,
   });
   final Protocol p;
@@ -29,6 +33,10 @@ class CircuitList extends StatelessWidget {
   final void Function(String floor, String room) onAdd;
   final Set<String>? marked;
   final void Function(Circuit)? onMark;
+
+  /// Okienko wyłącznika i RCD.
+  final void Function(Circuit, bool rcd)? onProtection;
+  final List<Widget> footer;
 
   String _reading(Circuit c, Assessment a) => switch (test) {
     Test.loop =>
@@ -42,7 +50,7 @@ class CircuitList extends StatelessWidget {
           : c.rcdShared
           ? 'RCD ${c.rcdMa} mA ${c.rcdType}, badany w innym punkcie'
           : 'RCD ${c.rcdMa} mA ${c.rcdType}, '
-                '${c.rcdTime == null ? 'brak czasu' : '${formatNumber(c.rcdTime, 0)} ms'}',
+                '${c.rcdTimeText.isEmpty ? 'brak czasu' : '${c.rcdTimeText} ms'}',
     Test.insulation =>
       c.isoShared
           ? 'izolacja mierzona w innym punkcie'
@@ -67,7 +75,27 @@ class CircuitList extends StatelessWidget {
             ? const Icon(Icons.remove)
             : Icon(verdictIcon(verdict), color: verdictColor(verdict)),
         title: Text('${numbers[c.id]}. ${c.name.isEmpty ? 'Punkt' : c.name}'),
-        subtitle: Text([_reading(c, a), ...a.problems].join(', ')),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text([_reading(c, a), ...a.problems].join(', ')),
+            if (marked == null && onProtection != null)
+              Wrap(
+                spacing: 6,
+                children: [
+                  if (!rcdOnly(c))
+                    OutlinedButton(
+                      onPressed: () => onProtection!(c, false),
+                      child: Text(breakerLabel(c)),
+                    ),
+                  OutlinedButton(
+                    onPressed: () => onProtection!(c, true),
+                    child: Text('RCD: ${rcdCell(p, c)}'),
+                  ),
+                ],
+              ),
+          ],
+        ),
         onTap: () => marked == null ? onEdit(c) : onMark?.call(c),
         onLongPress: () => onMark?.call(c),
         trailing: PopupMenuButton<void Function(Circuit)>(
@@ -91,9 +119,12 @@ class CircuitList extends StatelessWidget {
     ];
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 88),
-      itemCount: header.length + rows.length,
+      itemCount: header.length + rows.length + footer.length,
       itemBuilder: (context, i) {
         if (i < header.length) return header[i];
+        if (i >= header.length + rows.length) {
+          return footer[i - header.length - rows.length];
+        }
         final row = rows[i - header.length];
         if (row is Circuit) return _card(row);
         final g = row as CircuitGroup;

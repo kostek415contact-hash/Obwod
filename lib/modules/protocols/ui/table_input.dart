@@ -52,6 +52,8 @@ class _TableInputState extends State<TableInput> {
     keyboardType: widget.keyboardType,
     inputFormatters: widget.inputFormatters,
     textInputAction: TextInputAction.next,
+    // prawy przycisk należy do wiersza; kopiowanie działa skrótami
+    contextMenuBuilder: null,
     style: widget.style,
     decoration: widget.decoration,
     onChanged: widget.onChanged,

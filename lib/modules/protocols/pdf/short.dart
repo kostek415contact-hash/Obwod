@@ -1,6 +1,7 @@
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'package:obwod/modules/protocols/data/rcd_split.dart';
 import 'package:obwod/core/util/legal.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 
@@ -172,11 +173,13 @@ List<pw.Widget> _results(PdfContext x) {
               r.lp,
               [r.c.name, r.c.note].where((s) => s.isNotEmpty).join('\n'),
               p.networkOf(r.c),
-              protectionLabel(r.c.type, formatNumber(r.c.amps ?? r.c.ia)),
+              rcdOnly(r.c)
+                  ? ''
+                  : protectionLabel(r.c.type, formatNumber(r.c.amps ?? r.c.ia)),
               n(r.c.zs),
               n(r.a.zsMax),
               r.c.testsRcd
-                  ? n(r.c.rcdTime)
+                  ? r.c.rcdTimeText
                   : r.c.hasRcd
                   ? 'wspólny'
                   : '',

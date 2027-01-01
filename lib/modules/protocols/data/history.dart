@@ -176,6 +176,8 @@ List<Circuit> copyPoints(Protocol from, Protocol to, Set<String> places) {
   final taken = {for (final c in to.circuits) c.symbol};
   final renamed = <String, String>{};
   final added = <Circuit>[];
+  // stary znak punktu -> nowy, dla połączeń z różnicówką
+  final copied = <String, Circuit>{};
   for (final c in from.ordered) {
     if (!places.contains(placeName(c.level, c.room))) continue;
     if (have.contains(key(c))) continue;
@@ -186,12 +188,19 @@ List<Circuit> copyPoints(Protocol from, Protocol to, Set<String> places) {
         () => nextSymbol([...to.circuits, ...from.circuits, ...added]),
       );
     }
-    added.add(
-      c.blankCopy(name: c.name, symbol: symbol)
-        ..network = from.networkOf(c)
-        ..rcdShared = c.rcdShared
-        ..isoShared = c.isoShared,
-    );
+    final copy = c.blankCopy(name: c.name, symbol: symbol)
+      ..network = from.networkOf(c)
+      ..rcdShared = c.rcdShared
+      ..isoShared = c.isoShared;
+    added.add(copy);
+    copied[c.id] = copy;
+  }
+  for (final e in copied.entries) {
+    final source = from.circuits
+        .where((o) => o.id == e.key)
+        .firstOrNull
+        ?.rcdFrom;
+    e.value.rcdFrom = copied[source]?.id ?? '';
   }
   return added;
 }

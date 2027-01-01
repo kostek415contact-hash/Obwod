@@ -2,9 +2,11 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:obwod/modules/protocols/data/rcd_split.dart';
 import 'package:obwod/modules/protocols/data/gaps.dart';
 import 'package:obwod/modules/protocols/data/shared.dart';
 import 'package:obwod/modules/protocols/ui/table_input.dart';
+import 'package:obwod/modules/protocols/ui/point_panel.dart';
 import 'package:obwod/core/util/input.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/ui/protocols_screen.dart';
@@ -55,6 +57,10 @@ class CircuitTable extends StatelessWidget {
     this.marked,
     this.onMark,
     this.onDropped,
+    this.menu,
+    this.addRow,
+    this.onHere,
+    this.onRename,
     super.key,
   });
 
@@ -86,6 +92,73 @@ class CircuitTable extends StatelessWidget {
 
   /// Wiersz przeciągnięty za numer na inny: (przeciągnięty, cel).
   final void Function(Circuit from, Circuit to)? onDropped;
+
+  /// Działania spod prawego przycisku i ⋮; bez tego trzy podstawowe.
+  final List<(String, VoidCallback?)> Function(Circuit)? menu;
+
+  /// Pole nowego punktu pod grupą; null, gdy ta grupa go nie ma.
+  final Widget? Function(CircuitGroup)? addRow;
+
+  /// Przyciski przy nagłówku pomieszczenia.
+  final void Function(CircuitGroup)? onHere, onRename;
+
+  List<(String, VoidCallback?)> _menuOf(Circuit c) =>
+      menu?.call(c) ??
+      [
+        ('Wszystkie pola', () => onEdit(c)),
+        ('Powiel bez wyników', () => onDuplicate(c)),
+        ('Usuń punkt', () => onRemove(c)),
+      ];
+
+  Future<void> _showMenu(BuildContext context, Circuit c, Offset at) async {
+    final screen = MediaQuery.sizeOf(context);
+    onSelect(c);
+    final picked = await showMenu<VoidCallback>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        at.dx,
+        at.dy,
+        screen.width - at.dx,
+        screen.height - at.dy,
+      ),
+      items: [
+        for (final (label, action) in _menuOf(c))
+          PopupMenuItem(
+            value: action,
+            enabled: action != null,
+            child: Text(label),
+          ),
+      ],
+    );
+    picked?.call();
+  }
+
+  /// Przycisk w wierszu, który otwiera okienko wyłącznika i RCD.
+  Widget _pick(Circuit c, String label, {bool rcd = false}) => Builder(
+    builder: (context) => OutlinedButton(
+      onPressed: () {
+        onSelect(c);
+        showPointPanel(
+          context,
+          p,
+          c,
+          change,
+          onMore: () => onEdit(c),
+          rcd: rcd,
+          at: boxOf(context),
+        );
+      },
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 32),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        textStyle: Theme.of(context).textTheme.bodyMedium,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    ),
+  );
 
   /// Ostatnie naciśnięcie wiersza, do rozpoznania podwójnego kliknięcia.
   static (String, Duration, Offset)? _pressed;
@@ -135,15 +208,14 @@ class CircuitTable extends StatelessWidget {
       .where((o) => !o.isoShared && c.symbol.isNotEmpty && o.symbol == c.symbol)
       .firstOrNull;
 
-  Circuit? _rcdSource(Circuit c) => !c.hasRcd
-      ? null
-      : p.circuits
-            .where(
-              (o) => o.testsRcd && o.rcdMa == c.rcdMa && o.rcdType == c.rcdType,
-            )
-            .firstOrNull;
+  /// „z RCD2”: czas i prąd są w wierszu tego badania.
+  Widget _fromRcd(Circuit? source) => Center(
+    child: Text(
+      source == null ? '—' : 'z RCD${rcdNumbers(p.circuits)[source.id]}',
+    ),
+  );
 
-  /// Kolumny arkusza. Zabezpieczenie i RCD ustawia się w „Wszystkich polach”.
+  /// Kolumny arkusza.
   List<_Column> _sheetColumns(Set<String> pairs) => [
     (
       title: 'Badany punkt',
@@ -152,9 +224,11 @@ class CircuitTable extends StatelessWidget {
     ),
     (
       title: 'Zab.',
-      width: 58,
-      cell: (c) => Text(protectionLabel(c.type, formatNumber(c.amps ?? c.ia))),
+      width: 76,
+      // wiersz z samym badaniem RCD nie ma wyłącznika
+      cell: (c) => rcdOnly(c) ? const SizedBox() : _pick(c, breakerLabel(c)),
     ),
+    (title: 'RCD', width: 132, cell: (c) => _pick(c, rcdCell(p, c), rcd: true)),
     (
       title: 'Zs [Ω]',
       width: 76,
@@ -175,8 +249,14 @@ class CircuitTable extends StatelessWidget {
       title: 't [ms]',
       width: 68,
       cell: (c) => c.testsRcd
-          ? _number(c, 'time', c.rcdTime, (v) => c.rcdTime = v)
-          : _elsewhere(_rcdSource(c)),
+          ? _number(
+              c,
+              'time',
+              c.rcdTime,
+              (v) => c.rcdTime = v,
+              hint: _Columns._fiveTimes(c),
+            )
+          : _fromRcd(rcdSource(p.circuits, c)),
     ),
     (
       title: 'IΔ [mA]',
@@ -249,7 +329,7 @@ class CircuitTable extends StatelessWidget {
     'Zs [Ω]' || 'Ik [A]' => ('Pętla zwarcia', const Color(0xFFFFC43D)),
     't [ms]' || 'IΔ [mA]' => ('RCD', const Color(0xFF14559E)),
     'R PE [Ω]' => ('PE', const Color(0xFF55595F)),
-    'Badany punkt' || 'Zab.' || 'Ocena' => null,
+    'Badany punkt' || 'Zab.' || 'RCD' || 'Ocena' => null,
     _ => ('Izolacja', const Color(0xFF1B7F3A)),
   };
 
@@ -319,31 +399,28 @@ class CircuitTable extends StatelessWidget {
 
   /// Działania na wierszu: w arkuszu w jednym menu, żeby zmieścić kolumny.
   Widget _actions(Circuit c) {
-    final actions = [
-      (Icons.open_in_full, 'Wszystkie pola', onEdit),
-      (Icons.copy, 'Powiel bez wyników', onDuplicate),
-      (Icons.delete_outline, 'Usuń punkt', onRemove),
-    ];
     if (sheet) {
       return SizedBox(
         width: 40,
         height: 36,
-        child: PopupMenuButton<void Function(Circuit)>(
-          tooltip: 'Wszystkie pola, powielanie, usuwanie',
-          padding: EdgeInsets.zero,
-          icon: const Icon(Icons.more_vert, size: 18),
-          onSelected: (action) => action(c),
-          itemBuilder: (_) => [
-            for (final (_, label, action) in actions)
-              PopupMenuItem(value: action, child: Text(label)),
-          ],
+        child: Builder(
+          builder: (context) => IconButton(
+            tooltip: 'Więcej o punkcie',
+            padding: EdgeInsets.zero,
+            icon: const Icon(Icons.more_vert, size: 18),
+            onPressed: () => _showMenu(context, c, boxOf(context)!.center),
+          ),
         ),
       );
     }
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final (icon, tip, action) in actions)
+        for (final (icon, tip, action) in [
+          (Icons.open_in_full, 'Wszystkie pola', onEdit),
+          (Icons.copy, 'Powiel bez wyników', onDuplicate),
+          (Icons.delete_outline, 'Usuń punkt', onRemove),
+        ])
           IconButton(
             icon: Icon(icon, size: 18),
             tooltip: tip,
@@ -353,6 +430,14 @@ class CircuitTable extends StatelessWidget {
       ],
     );
   }
+
+  /// Prawy przycisk w dowolnym miejscu wiersza.
+  Widget _withMenu(BuildContext context, Circuit c, Widget row) => Listener(
+    onPointerDown: (e) {
+      if (e.buttons == kSecondaryButton) _showMenu(context, c, e.position);
+    },
+    child: row,
+  );
 
   @override
   Widget build(BuildContext context) =>
@@ -379,7 +464,7 @@ class CircuitTable extends StatelessWidget {
       width = available - 16;
     }
     final rows = <Object>[
-      for (final g in groups) ...[g, ...g.circuits],
+      for (final g in groups) ...[g, ...g.circuits, ?addRow?.call(g)],
     ];
     Widget cell(double w, Widget child) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -419,15 +504,33 @@ class CircuitTable extends StatelessWidget {
                 itemCount: rows.length,
                 itemBuilder: (context, i) {
                   final row = rows[i];
+                  if (row is Widget) return row;
                   if (row is CircuitGroup) {
                     final name = placeName(row.floor, row.room);
-                    final title = Text(
-                      name.isEmpty ? 'Obiekt' : name,
-                      style: theme.textTheme.titleSmall,
+                    final title = Row(
+                      children: [
+                        Text(
+                          name.isEmpty ? 'Obiekt' : name,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        if (onRename != null)
+                          IconButton(
+                            icon: const Icon(Icons.edit_outlined, size: 16),
+                            tooltip: 'Zmień nazwę pomieszczenia',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => onRename!(row),
+                          ),
+                        if (onHere != null)
+                          TextButton.icon(
+                            icon: const Icon(Icons.add, size: 16),
+                            label: const Text('punkt tutaj'),
+                            onPressed: () => onHere!(row),
+                          ),
+                      ],
                     );
                     return sheet
                         ? Container(
-                            height: 30,
+                            height: 40,
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             alignment: Alignment.centerLeft,
                             color: theme.colorScheme.surfaceContainerHighest,
@@ -467,45 +570,49 @@ class CircuitTable extends StatelessWidget {
                               : null,
                           borderRadius: sheet ? null : BorderRadius.circular(8),
                         ),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 32,
-                              height: 36,
-                              child: onMark == null
-                                  ? null
-                                  : Checkbox(
-                                      value: marked?.contains(c.id) ?? false,
-                                      onChanged: (_) => onMark!(c),
-                                    ),
-                            ),
-                            SizedBox(
-                              width: 28,
-                              height: 36,
-                              child: _position(context, c),
-                            ),
-                            for (final col in columns)
-                              Listener(
-                                onPointerDown: (e) => _press(c, e),
-                                behavior: HitTestBehavior.opaque,
-                                child: cell(col.width, col.cell(c)),
-                              ),
-                            if (!sheet)
+                        child: _withMenu(
+                          context,
+                          c,
+                          Row(
+                            children: [
                               SizedBox(
-                                width: 30,
-                                child: verdict == null
-                                    ? const Icon(Icons.remove, size: 20)
-                                    : Tooltip(
-                                        message: verdict.label,
-                                        child: Icon(
-                                          verdictIcon(verdict),
-                                          color: verdictColor(verdict),
-                                          size: 20,
-                                        ),
+                                width: 32,
+                                height: 36,
+                                child: onMark == null
+                                    ? null
+                                    : Checkbox(
+                                        value: marked?.contains(c.id) ?? false,
+                                        onChanged: (_) => onMark!(c),
                                       ),
                               ),
-                            _actions(c),
-                          ],
+                              SizedBox(
+                                width: 28,
+                                height: 36,
+                                child: _position(context, c),
+                              ),
+                              for (final col in columns)
+                                Listener(
+                                  onPointerDown: (e) => _press(c, e),
+                                  behavior: HitTestBehavior.opaque,
+                                  child: cell(col.width, col.cell(c)),
+                                ),
+                              if (!sheet)
+                                SizedBox(
+                                  width: 30,
+                                  child: verdict == null
+                                      ? const Icon(Icons.remove, size: 20)
+                                      : Tooltip(
+                                          message: verdict.label,
+                                          child: Icon(
+                                            verdictIcon(verdict),
+                                            color: verdictColor(verdict),
+                                            size: 20,
+                                          ),
+                                        ),
+                                ),
+                              _actions(c),
+                            ],
+                          ),
                         ),
                       ),
                     ),

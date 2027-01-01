@@ -271,6 +271,24 @@ wpisane pomiary zostają, „Cofnij” przywraca.
 **75. Na komputerze przeciągnij numer wiersza na inny wiersz.** *Wynik:* punkty
 łączą się; przy różnych wynikach program pyta, który zostaje.
 
+**76. W arkuszu wpisz nazwę w polu „+ nowy punkt” i naciśnij Enter, kilka razy
+pod rząd.** *Wynik:* punkty pojawiają się z zabezpieczeniem i RCD poprzedniego,
+kursor zostaje w polu.
+
+**77. Kliknij „Zab.” i ustaw B25, potem „RCD” i ustaw 30 mA A.** *Wynik:* dwa
+osobne okienka; wiersz z badaniem ma numer „RCD1” i nie ma zabezpieczenia,
+obwody za nim mają „za RCD1”. W okienku RCD
+przy badaniu zaznacz kilka wyłączników, odznacz jeden; przy obwodzie przełącz
+go na inną różnicówkę.
+
+**78. Prawy przycisk na wierszu, potem ołówek i „punkt tutaj” przy
+pomieszczeniu.** *Wynik:* działania dotyczą tego wiersza i tego pomieszczenia.
+
+**79. Nowy, pusty protokół → „Pomiary”.** *Wynik:* trzy duże przyciski.
+
+**80. Na telefonie ustaw zabezpieczenie z karty punktu i dodaj punkt polem pod
+listą.** *Wynik:* jak na komputerze.
+
 ## Jeśli masz mało czasu
 
 Zrób co najmniej: 1, 4–6, 21–23, 40–42, 46, 47, 52–55, 64 i 67.

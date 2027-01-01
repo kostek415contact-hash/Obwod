@@ -147,7 +147,7 @@ List<pw.Widget> resultsSection(PdfContext x) {
                 '${r.c.rcdMa}',
                 formatNumber(r.c.rcdTrip, 1),
                 r.c.selective ? '130-500' : '300',
-                formatNumber(r.c.rcdTime, 0),
+                r.c.rcdTimeText,
                 formatNumber(r.c.touch, 1),
                 rating(r.a.rcd!),
               ],

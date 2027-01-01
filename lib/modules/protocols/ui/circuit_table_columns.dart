@@ -10,6 +10,7 @@ extension _Columns on CircuitTable {
     bool number = false,
     bool insulation = false,
     bool bad = false,
+    String? hint,
   }) => CallbackShortcuts(
     bindings: {
       for (final key in [
@@ -38,7 +39,10 @@ extension _Columns on CircuitTable {
         color: bad ? verdictColor(Verdict.fail) : null,
         fontWeight: bad ? FontWeight.bold : null,
       ),
-      decoration: sheet ? CircuitTable._flat : CircuitTable._dense,
+      decoration: (sheet ? CircuitTable._flat : CircuitTable._dense).copyWith(
+        hintText: hint,
+        hintStyle: const TextStyle(fontSize: 11),
+      ),
       onChanged: (v) => (typed ?? change)(() => set(v.trim())),
     ),
   );
@@ -50,12 +54,17 @@ extension _Columns on CircuitTable {
   Widget _elsewhere(Circuit? source) =>
       Center(child: Text(source == null ? '—' : 'z p. ${numbers[source.id]}'));
 
+  /// Sam pomiar przy 5×IΔn, gdy nie ma czasu przy IΔn.
+  static String? _fiveTimes(Circuit c) =>
+      c.rcdTime5 == null ? null : '5×: ${formatNumber(c.rcdTime5, 0)}';
+
   Widget _number(
     Circuit c,
     String column,
     double? value,
     void Function(double?) set, {
     bool bad = false,
+    String? hint,
   }) => _input(
     c,
     column,
@@ -63,6 +72,7 @@ extension _Columns on CircuitTable {
     (v) => set(parseNumber(v)),
     number: true,
     bad: bad,
+    hint: hint,
   );
 
   Widget _list<T>(T value, Map<T, String> options, void Function(T) set) =>
@@ -218,7 +228,13 @@ extension _Columns on CircuitTable {
             width: 76,
             cell: (c) => _tested(
               c,
-              () => _number(c, 'time', c.rcdTime, (v) => c.rcdTime = v),
+              () => _number(
+                c,
+                'time',
+                c.rcdTime,
+                (v) => c.rcdTime = v,
+                hint: _fiveTimes(c),
+              ),
             ),
           ),
           (

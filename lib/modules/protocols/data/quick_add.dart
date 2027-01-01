@@ -2,6 +2,7 @@
 library;
 
 import 'package:obwod/modules/protocols/data/circuit.dart';
+import 'package:obwod/modules/protocols/data/rcd_split.dart';
 import 'package:obwod/modules/protocols/data/shared.dart';
 import 'package:obwod/modules/protocols/data/tree.dart';
 
@@ -83,4 +84,34 @@ List<Circuit> buildBatch(
         ..rcdShared = ma != null
         ..isoShared = !newCircuit || i > 0,
   ];
+}
+
+/// Punkt dopisany w tabeli: ustawienia ostatniego zwykłego punktu w tym
+/// miejscu. Pusta [name] daje kolejny numer po poprzednim.
+Circuit nextPoint(
+  List<Circuit> all, {
+  String level = '',
+  String room = '',
+  String name = '',
+}) {
+  final usual = all.where((c) => !rcdOnly(c));
+  final here = usual.where((c) => c.level == level && c.room == room);
+  final last = here.lastOrNull ?? usual.lastOrNull ?? all.lastOrNull;
+  var called = name.trim();
+  if (called.isEmpty) {
+    called = last == null ? '' : followingName(all, last.name);
+  } else if (!RegExp(r'\d$').hasMatch(called)) {
+    called = batchNames(all, called, 1).single;
+  }
+  final c = last?.blankCopy(name: called) ?? Circuit(name: called);
+  c.amps ??= c.ia == null ? 16 : null;
+  // w nowym miejscu to zwykle inny obwód
+  if (here.isEmpty) {
+    c
+      ..isoShared = false
+      ..symbol = nextSymbol(all);
+  }
+  return c
+    ..level = level
+    ..room = room;
 }

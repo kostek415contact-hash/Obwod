@@ -59,6 +59,7 @@ class Circuit {
     this.building = '',
     this.selv = false,
     this.rcdShared = false,
+    this.rcdFrom = '',
     this.isoShared = false,
     this.type = 'B',
     this.amps,
@@ -127,6 +128,20 @@ class Circuit {
   double? shortCurrentN(double u0) => zn == null || zn == 0 ? null : u0 / zn!;
 
   double? amps, ia, zs, riso, rcdTime, rcdTrip, touch, pe;
+
+  /// Czas zadziałania RCD przy 5×IΔn. Import z miernika zapisuje go w uwadze;
+  /// bywa jedynym pomiarem czasu, więc pokazujemy go w miejscu t.
+  double? get rcdTime5 {
+    final m = RegExp(r'RCD przy 5×IΔn: (\d+) ms').firstMatch(note);
+    return m == null ? null : double.parse(m[1]!);
+  }
+
+  /// Czas RCD do wydruku i list; sam pomiar przy 5×IΔn jest tak oznaczony.
+  String get rcdTimeText => rcdTime != null
+      ? formatNumber(rcdTime, 0)
+      : rcdTime5 != null
+      ? '${formatNumber(rcdTime5, 0)} (5×)'
+      : '';
   int phases, testVoltage;
   final Map<String, String> iso;
   int? rcdMa;
@@ -144,6 +159,9 @@ class Circuit {
   /// Za wyłącznikiem, który bada się w innym punkcie: jedno RCD chroni zwykle
   /// kilka punktów, a mierzy się je raz.
   bool rcdShared;
+
+  /// Punkt z badaniem tej różnicówki; pusty: dobierany po jej danych.
+  String rcdFrom;
 
   /// Izolację mierzy się raz na obwód, nie w każdym jego gnieździe.
   bool isoShared;
@@ -185,6 +203,7 @@ class Circuit {
     selective: selective,
     // nowy punkt za tym samym wyłącznikiem nie dostaje drugiego badania
     rcdShared: hasRcd,
+    rcdFrom: testsRcd ? id : rcdFrom,
     isoShared: true,
   );
 
@@ -222,6 +241,7 @@ class Circuit {
     if (network.isNotEmpty) 'network': network,
     if (selv) 'selv': true,
     if (rcdShared) 'rcdShared': true,
+    if (rcdFrom.isNotEmpty) 'rcdFrom': rcdFrom,
     if (isoShared) 'isoShared': true,
   };
 
@@ -241,6 +261,7 @@ class Circuit {
       building: s('building'),
       selv: j['selv'] as bool? ?? false,
       rcdShared: j['rcdShared'] as bool? ?? false,
+      rcdFrom: s('rcdFrom'),
       isoShared: j['isoShared'] as bool? ?? false,
       type: s('type', 'B'),
       amps: n('amps'),

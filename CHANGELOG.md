@@ -1,5 +1,22 @@
 # Zmiany
 
+## 1.4.0
+
+- W arkuszu pole nowego punktu: nazwa i Enter, punkt dostaje zabezpieczenie
+  i RCD poprzedniego.
+- Nowa kolumna „RCD”; „Zab.” i „RCD” mają osobne okienka. Badania RCD są
+  numerowane (RCD1, RCD2), obwody pokazują „za RCD1”, a wiersz badania nie ma
+  już zabezpieczenia (także w PDF).
+- Edycja połączeń: w okienku RCD przy badaniu zaznacza się wszystkie
+  wyłączniki za tą różnicówką, a przy wyłączniku wybiera, za którą stoi.
+- Prawy przycisk (i ⋮) na wierszu: przeniesienie, połączenie z wyższym,
+  wypełnienie w dół, uwaga.
+- Przy pomieszczeniu zmiana nazwy i „punkt tutaj”.
+- Pusty protokół pokazuje, od czego zacząć.
+- Telefon: zabezpieczenie i RCD na karcie punktu, pole nowego punktu pod listą.
+- Import z miernika: gdy RCD ma tylko czas przy 5×IΔn, widać go w kolumnie
+  czasu jako „5×: 16” (także na wydruku), a nie tylko w uwadze.
+
 ## 1.3.1
 
 - Po połączeniu punktów pola w tabeli od razu pokazują przeniesione wyniki.

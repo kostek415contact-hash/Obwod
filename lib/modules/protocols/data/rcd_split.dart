@@ -48,6 +48,7 @@ Circuit splitRcd(Circuit c) {
   );
   c
     ..rcdShared = true
+    ..rcdFrom = r.id
     ..rcdTime = null
     ..rcdTrip = null
     ..touch = null;

@@ -15,6 +15,8 @@ import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/measurement_tree.dart';
 import 'package:obwod/modules/protocols/ui/pictures.dart';
 import 'package:obwod/modules/protocols/ui/merge_points.dart';
+import 'package:obwod/modules/protocols/ui/new_point.dart';
+import 'package:obwod/modules/protocols/ui/point_panel.dart';
 import 'package:obwod/modules/protocols/ui/selection_bar.dart';
 import 'package:obwod/modules/protocols/data/bulk.dart';
 import 'package:obwod/modules/protocols/data/merge.dart';
@@ -22,6 +24,7 @@ import 'package:obwod/modules/protocols/data/merge.dart';
 part 'measurements_toolbar.dart';
 part 'measurements_panels.dart';
 part 'measurements_selection.dart';
+part 'measurements_inline.dart';
 
 /// Zakładka pomiarów: na dużym ekranie drzewo i tabela, na telefonie lista
 /// punktów pogrupowana tak jak drzewo.
@@ -85,6 +88,18 @@ class _MeasurementsState extends State<Measurements> {
   void select(Set<String>? points) {
     widget.selecting.value = points != null;
     setState(() => marked = points);
+  }
+
+  /// Pole nowego punktu i pomieszczenie wybrane przyciskiem „punkt tutaj”.
+  final newName = TextEditingController();
+  final newFocus = FocusNode();
+  (String, String)? addAt;
+
+  @override
+  void dispose() {
+    newName.dispose();
+    newFocus.dispose();
+    super.dispose();
   }
 
   /// Podpowiedzi łączenia faz, z których użytkownik zrezygnował.
@@ -234,6 +249,21 @@ class _MeasurementsState extends State<Measurements> {
             onRemove: widget.onRemove,
             marked: marked,
             onMark: mark,
+            onProtection: (c, rcd) => showPointPanel(
+              context,
+              p,
+              c,
+              widget.change,
+              rcd: rcd,
+              onMore: () => widget.onEdit(c),
+            ),
+            footer: [
+              if (marked == null && p.circuits.isNotEmpty)
+                newPoint(
+                  narrowed(groups).lastOrNull ?? groups.last,
+                  wide: false,
+                ),
+            ],
           );
           return Column(
             children: [
@@ -280,26 +310,39 @@ class _MeasurementsState extends State<Measurements> {
                   if (!sheet) hidden(),
                   if (!sheet && test == Test.continuity) limit(),
                   Expanded(
-                    child: CircuitTable(
-                      p,
-                      own: ownProtections([...widget.app.protocols.peek(), p]),
-                      visible,
-                      test,
-                      sheet: sheet,
-                      numbers: numbers,
-                      selected: selected,
-                      onSelect: (c) {
-                        if (selected != c.id) setState(() => selected = c.id);
-                      },
-                      change: widget.change,
-                      typed: widget.typed,
-                      onEdit: widget.onEdit,
-                      onDuplicate: widget.onDuplicate,
-                      onRemove: widget.onRemove,
-                      marked: marked,
-                      onMark: mark,
-                      onDropped: (from, to) => merge([to, from]),
-                    ),
+                    child: p.circuits.isEmpty
+                        ? emptyState()
+                        : CircuitTable(
+                            p,
+                            own: ownProtections([
+                              ...widget.app.protocols.peek(),
+                              p,
+                            ]),
+                            visible,
+                            test,
+                            sheet: sheet,
+                            numbers: numbers,
+                            selected: selected,
+                            onSelect: (c) {
+                              if (selected != c.id)
+                                setState(() => selected = c.id);
+                            },
+                            change: widget.change,
+                            typed: widget.typed,
+                            onEdit: widget.onEdit,
+                            onDuplicate: widget.onDuplicate,
+                            onRemove: widget.onRemove,
+                            marked: marked,
+                            onMark: mark,
+                            onDropped: (from, to) => merge([to, from]),
+                            menu: rowMenu,
+                            addRow: (g) =>
+                                marked == null && isTarget(g, visible)
+                                ? newPoint(g)
+                                : null,
+                            onHere: addHere,
+                            onRename: renamePlace,
+                          ),
                   ),
                   ?why,
                   ?unusual,
