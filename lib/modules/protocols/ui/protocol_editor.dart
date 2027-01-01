@@ -217,6 +217,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         if (i < 0) {
           p.circuits.add(saved);
         } else {
+          followRcd(p.circuits, p.circuits[i], saved);
           p.circuits[i] = saved;
         }
         // nowy bezpiecznik to nowy pomiar izolacji

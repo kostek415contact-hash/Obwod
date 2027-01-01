@@ -1,3 +1,4 @@
+import 'package:obwod/modules/protocols/data/rcd_split.dart';
 import 'package:obwod/modules/protocols/data/circuit.dart';
 
 class Assessment {
@@ -90,7 +91,8 @@ Assessment assess(
   final values = [for (final p in pairs) parseInsulation(c.iso[p] ?? '')];
   final entered = [...values.nonNulls, if (c.iso.isEmpty) ?c.riso];
   Verdict? insulation = Verdict.ok;
-  if (c.isoShared) {
+  // wiersz z samym badaniem RCD nie jest obwodem do pomiaru izolacji
+  if (c.isoShared || (rcdOnly(c) && c.iso.isEmpty && c.riso == null)) {
     insulation = null;
   } else if (entered.any((v) => v < minInsulation(c))) {
     insulation = Verdict.fail;

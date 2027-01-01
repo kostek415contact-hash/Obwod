@@ -1,5 +1,6 @@
 import 'package:obwod/modules/protocols/data/protocol.dart';
 import 'package:obwod/modules/protocols/data/circuit.dart';
+import 'package:obwod/modules/protocols/data/rcd_split.dart';
 
 /// Pomiary wspólne dla kilku punktów: izolacja obwodu i wyłącznik RCD.
 /// Oznaczenie obwodu (F1, F2…), a gdy go brak, samo zabezpieczenie.
@@ -44,7 +45,12 @@ void handOver(List<Circuit> all, Circuit removed) {
   final others = all.where((c) => c.id != removed.id);
   if (!removed.isoShared) {
     others
-            .where((c) => c.isoShared && _circuit(c) == _circuit(removed))
+            .where(
+              (c) =>
+                  c.isoShared &&
+                  !rcdOnly(c) &&
+                  _circuit(c) == _circuit(removed),
+            )
             .firstOrNull
             ?.isoShared =
         false;
@@ -103,6 +109,23 @@ void linkRcd(Circuit c, Circuit source) {
     ..rcdModel = source.rcdModel
     ..rcdShared = true
     ..rcdFrom = source.id;
+}
+
+/// Po zmianie badania [before] na [after] obwody za nim dostają te same dane.
+void followRcd(List<Circuit> all, Circuit before, Circuit after) {
+  if (!before.testsRcd) return;
+  if (before.rcdMa == after.rcdMa &&
+      before.rcdType == after.rcdType &&
+      before.selective == after.selective) {
+    return;
+  }
+  final behind = [
+    for (final o in all)
+      if (o.rcdShared && rcdSource(all, o)?.id == before.id) o,
+  ];
+  for (final o in behind) {
+    after.testsRcd ? linkRcd(o, after) : unlinkRcd(o);
+  }
 }
 
 /// Wyłącznik bez różnicówki.

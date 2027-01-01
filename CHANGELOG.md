@@ -1,5 +1,13 @@
 # Zmiany
 
+## 1.4.1
+
+- „Wszystkie pola”: różnicówka ma osobną kartę obok wyłącznika, z wyborem
+  „ten wyłącznik stoi za” (RCD1, RCD2…).
+- Wiersz z samym badaniem RCD nie żąda pomiaru izolacji i po usunięciu innych
+  punktów nie przejmuje ich izolacji.
+- Szersza kolumna „RCD”: typ różnicówki się nie ucina.
+
 ## 1.4.0
 
 - W arkuszu pole nowego punktu: nazwa i Enter, punkt dostaje zabezpieczenie

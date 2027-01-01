@@ -8,6 +8,7 @@ import 'package:obwod/modules/boards/data/device.dart' show makers;
 import 'package:obwod/modules/sync/data/presence.dart';
 import 'package:obwod/modules/protocols/data/products.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/data/rcd_split.dart';
 import 'package:obwod/modules/protocols/ui/protocols_screen.dart';
 import 'package:obwod/modules/protocols/ui/data_step.dart';
 
@@ -184,6 +185,16 @@ class _CircuitEditorState extends State<CircuitEditor> {
   ];
 
   List<Widget> protection() => [
+    if (!rcdOnly(c)) ...breaker(),
+    chips(
+      'Układ sieci',
+      {for (final n in networks) n: n},
+      network,
+      (v) => c.network = v,
+    ),
+  ];
+
+  List<Widget> breaker() => [
     chips(
       'Obwód',
       {1: '1-fazowy', 3: '3-fazowy'},
@@ -243,12 +254,6 @@ class _CircuitEditorState extends State<CircuitEditor> {
       (v) => c.maker = v,
       (v) => c.breaker = v,
     ),
-    chips(
-      'Układ sieci',
-      {for (final n in networks) n: n},
-      network,
-      (v) => c.network = v,
-    ),
   ];
 
   /// To, co wpisuje się z miernika przy każdym punkcie.
@@ -293,56 +298,104 @@ class _CircuitEditorState extends State<CircuitEditor> {
       value: c.isoShared,
       onChanged: (v) => setState(() => c.isoShared = v),
     ),
-    chips<int?>(
-      'RCD',
-      {null: 'brak', 10: '10 mA', 30: '30 mA', 100: '100 mA', 300: '300 mA'},
-      c.rcdMa,
-      (v) => c.rcdMa = v,
-    ),
-    if (c.hasRcd) ...[
-      chips(
-        'Typ',
-        {'AC': 'AC', 'A': 'A', 'F': 'F', 'B': 'B', 'B+': 'B+'},
-        c.rcdType,
-        (v) => c.rcdType = v,
-      ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Ten RCD badany w innym punkcie'),
-        subtitle: const Text('Jeden wyłącznik bada się raz'),
-        value: c.rcdShared,
-        onChanged: (v) => setState(() => c.rcdShared = v),
-      ),
-    ],
-    if (c.testsRcd) ...[
-      ...product(
-        'Producent RCD',
-        'Model RCD',
-        rcdModels,
-        c.rcdMaker,
-        c.rcdModel,
-        (o) => (o.rcdMaker, o.rcdModel),
-        (v) => c.rcdMaker = v,
-        (v) => c.rcdModel = v,
-      ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Przycisk TEST działa'),
-        value: c.rcdButton,
-        onChanged: (v) => setState(() => c.rcdButton = v),
-      ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Selektywny (S)'),
-        value: c.selective,
-        onChanged: (v) => setState(() => c.selective = v),
-      ),
-      number('Czas zadziałania przy IΔn [ms]', c.rcdTime, (v) => c.rcdTime = v),
-      number('Prąd zadziałania [mA]', c.rcdTrip, (v) => c.rcdTrip = v),
-      number('Napięcie dotykowe [V]', c.touch, (v) => c.touch = v),
-    ],
     text('Uwagi do obwodu', c.note, (v) => c.note = v),
   ];
+
+  /// Różnicówka osobno od wyłącznika: dane, połączenie i badanie.
+  List<Widget> rcd() {
+    final all = widget.protocol.circuits;
+    final numbers = rcdNumbers(all);
+    final source = c.rcdShared ? rcdSource(all, c) : null;
+    final sources = [
+      for (final o in all)
+        if (o.testsRcd && o.id != c.id) o,
+    ];
+    return [
+      chips<int?>(
+        'IΔn',
+        {null: 'brak', 10: '10 mA', 30: '30 mA', 100: '100 mA', 300: '300 mA'},
+        c.rcdMa,
+        (v) {
+          c
+            ..rcdMa = v
+            ..rcdFrom = '';
+          if (v == null) c.rcdShared = false;
+        },
+      ),
+      if (c.hasRcd)
+        chips(
+          'Typ',
+          {'AC': 'AC', 'A': 'A', 'F': 'F', 'B': 'B', 'B+': 'B+'},
+          c.rcdType,
+          (v) {
+            c
+              ..rcdType = v
+              ..rcdFrom = '';
+          },
+        ),
+      if (!rcdOnly(c) && !hasRcdReading(c)) ...[
+        const Padding(
+          padding: EdgeInsets.only(top: 12, bottom: 4),
+          child: Text('Ten wyłącznik stoi za'),
+        ),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final o in sources)
+              ChoiceChip(
+                label: Text(
+                  'RCD${numbers[o.id]}: ${o.rcdMa} mA ${o.rcdType} · ${o.name}',
+                ),
+                selected: source?.id == o.id,
+                onSelected: (_) => setState(() => linkRcd(c, o)),
+              ),
+            if (c.hasRcd)
+              ChoiceChip(
+                label: const Text('własną, badaną w tym punkcie'),
+                selected: !c.rcdShared,
+                onSelected: (_) => setState(() {
+                  c
+                    ..rcdShared = false
+                    ..rcdFrom = '';
+                }),
+              ),
+          ],
+        ),
+      ],
+      if (c.testsRcd) ...[
+        ...product(
+          'Producent RCD',
+          'Model RCD',
+          rcdModels,
+          c.rcdMaker,
+          c.rcdModel,
+          (o) => (o.rcdMaker, o.rcdModel),
+          (v) => c.rcdMaker = v,
+          (v) => c.rcdModel = v,
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Przycisk TEST działa'),
+          value: c.rcdButton,
+          onChanged: (v) => setState(() => c.rcdButton = v),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Selektywny (S)'),
+          value: c.selective,
+          onChanged: (v) => setState(() => c.selective = v),
+        ),
+        number(
+          'Czas zadziałania przy IΔn [ms]',
+          c.rcdTime,
+          (v) => c.rcdTime = v,
+        ),
+        number('Prąd zadziałania [mA]', c.rcdTrip, (v) => c.rcdTrip = v),
+        number('Napięcie dotykowe [V]', c.touch, (v) => c.touch = v),
+      ],
+    ];
+  }
 
   /// Na szerokim ekranie trzy kolumny: miejsce, zabezpieczenie i pomiary.
   Widget form() => LayoutBuilder(
@@ -354,8 +407,12 @@ class _CircuitEditorState extends State<CircuitEditor> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               nameField(),
-              ...results(),
+              if (!rcdOnly(c)) ...results(),
+              const SectionLabel('Zabezpieczenie'),
               ...protection(),
+              const SectionLabel('Różnicówka (RCD)'),
+              ...rcd(),
+              const SectionLabel('Ustawienia'),
               ...options(),
               const SizedBox(height: 8),
               ExpansionTile(
@@ -379,12 +436,15 @@ class _CircuitEditorState extends State<CircuitEditor> {
           ),
         );
       }
-      Widget column(String title, List<Widget> children) => Expanded(
+      Widget column(List<Widget> sections) => Expanded(
         // Tab i Enter idą w dół kolumny, potem do następnej
         child: FocusTraversalGroup(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(6, 0, 6, 24),
-            child: Section(title, children),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: sections,
+            ),
           ),
         ),
       );
@@ -393,9 +453,21 @@ class _CircuitEditorState extends State<CircuitEditor> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            column('Punkt', [nameField(), ...place()]),
-            column('Zabezpieczenie', protection()),
-            column('Pomiary', [...results(), ...options()]),
+            column([
+              Section('Punkt', [nameField(), ...place()]),
+            ]),
+            // na szerokim ekranie różnicówka ma własną kolumnę
+            if (size.maxWidth >= 1400) ...[
+              column([Section('Zabezpieczenie', protection())]),
+              column([Section('Różnicówka (RCD)', rcd())]),
+            ] else
+              column([
+                Section('Zabezpieczenie', protection()),
+                Section('Różnicówka (RCD)', rcd()),
+              ]),
+            column([
+              Section('Pomiary', [if (!rcdOnly(c)) ...results(), ...options()]),
+            ]),
           ],
         ),
       );

@@ -171,4 +171,52 @@ void main() {
     expect(a.testsRcd, isTrue);
     expect(rcdSource(p.circuits, b)?.id, 'a');
   });
+
+  test('badanie RCD nie przejmuje izolacji usuniętych punktów', () {
+    final p = Protocol(id: 'p')
+      ..circuits.addAll([
+        Circuit(id: 'a', name: 'a'),
+        Circuit(id: 't', name: 't', rcdMa: 30)
+          ..noLoop = true
+          ..isoShared = true,
+      ]);
+    final t = p.circuits.last;
+    removePoints(p, [p.circuits.first]);
+    expect(t.isoShared, isTrue);
+    // także już tak zapisany wiersz nie żąda izolacji
+    t
+      ..isoShared = false
+      ..rcdTime = 19
+      ..rcdTrip = 24;
+    expect(p.assessCircuit(t).insulation, isNull);
+  });
+
+  testWidgets('w „Wszystkie pola” wybiera się różnicówkę obwodu', (t) async {
+    Circuit tested(String id) => Circuit(id: id, name: id, rcdMa: 30)
+      ..rcdType = 'A'
+      ..noLoop = true
+      ..isoShared = true;
+    final given = Protocol(
+      circuits: [
+        tested('t1'),
+        tested('t2'),
+        Circuit(id: 'a', name: 'Gniazdo', amps: 16),
+      ],
+    );
+    final p = await open(t, 1500, given);
+    linkRcd(p.circuits.last, p.circuits.first);
+    await t.tap(find.byTooltip('Więcej o punkcie').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Wszystkie pola'));
+    await t.pumpAndSettle();
+    expect(find.text('Różnicówka (RCD)'), findsOneWidget);
+    await t.ensureVisible(find.text('RCD2: 30 mA A · t2'));
+    await t.tap(find.text('RCD2: 30 mA A · t2'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Zapisz'));
+    await t.pumpAndSettle();
+    expect(p.circuits.last.rcdFrom, 't2');
+    expect(find.text('za RCD2'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
 }

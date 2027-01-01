@@ -289,6 +289,12 @@ pomieszczeniu.** *Wynik:* działania dotyczą tego wiersza i tego pomieszczenia.
 **80. Na telefonie ustaw zabezpieczenie z karty punktu i dodaj punkt polem pod
 listą.** *Wynik:* jak na komputerze.
 
+**81. Otwórz punkt → „Wszystkie pola” i w karcie „Różnicówka (RCD)” wybierz
+inną różnicówkę, potem „Zapisz”.** *Wynik:* w arkuszu „za RCD…” się zmienia.
+
+**82. Usuń kilka punktów nad wierszem z badaniem RCD.** *Wynik:* wiersz badania
+nie dostaje „brak: izolacji”.
+
 ## Jeśli masz mało czasu
 
 Zrób co najmniej: 1, 4–6, 21–23, 40–42, 46, 47, 52–55, 64 i 67.

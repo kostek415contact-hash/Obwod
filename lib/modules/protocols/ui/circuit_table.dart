@@ -228,7 +228,7 @@ class CircuitTable extends StatelessWidget {
       // wiersz z samym badaniem RCD nie ma wyłącznika
       cell: (c) => rcdOnly(c) ? const SizedBox() : _pick(c, breakerLabel(c)),
     ),
-    (title: 'RCD', width: 132, cell: (c) => _pick(c, rcdCell(p, c), rcd: true)),
+    (title: 'RCD', width: 176, cell: (c) => _pick(c, rcdCell(p, c), rcd: true)),
     (
       title: 'Zs [Ω]',
       width: 76,
@@ -271,8 +271,8 @@ class CircuitTable extends StatelessWidget {
         cell: (c) =>
             !isolationPairs(c.phases, p.networkOf(c), pen: c.pen).contains(pair)
             ? const Center(child: Text('—'))
-            : c.isoShared
-            ? _elsewhere(_isoSource(c))
+            : c.isoShared || (rcdOnly(c) && c.iso.isEmpty)
+            ? _elsewhere(c.isoShared ? _isoSource(c) : null)
             : _input(
                 c,
                 pair,
