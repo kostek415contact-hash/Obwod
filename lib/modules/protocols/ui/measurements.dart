@@ -63,6 +63,14 @@ class _MeasurementsState extends State<Measurements> {
   /// Wybrana gałąź drzewa; null to wszystko.
   String? floor, room;
 
+  /// Punkty zaznaczone do połączenia; null, gdy się nie zaznacza.
+  Set<String>? marked;
+
+  void mark(Circuit c) => setState(() {
+    final set = marked ??= {};
+    set.contains(c.id) ? set.remove(c.id) : set.add(c.id);
+  });
+
   /// Punkt, w którym stoi kursor w tabeli.
   String? selected;
 
@@ -140,11 +148,6 @@ class _MeasurementsState extends State<Measurements> {
     onSelected: (action) => action(),
     itemBuilder: (_) => [
       PopupMenuItem(value: setBuilding, child: const Text('Budynek')),
-      if (widget.p.circuits.length > 1)
-        PopupMenuItem(
-          value: () => mergePoints(context, widget.p, widget.change),
-          child: const Text('Połącz punkty…'),
-        ),
       PopupMenuItem(
         value: widget.saveSet,
         child: const Text('Zapisz jako zestaw'),
@@ -198,6 +201,7 @@ class _MeasurementsState extends State<Measurements> {
             numbers: numbers,
             header: [
               toolbar(wide: false),
+              markBar(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
                 child: Text(
@@ -213,6 +217,8 @@ class _MeasurementsState extends State<Measurements> {
             onAdd: widget.onAdd,
             onDuplicate: widget.onDuplicate,
             onRemove: widget.onRemove,
+            marked: marked,
+            onMark: mark,
           );
         }
         final why = problem(visible, numbers);
@@ -248,6 +254,7 @@ class _MeasurementsState extends State<Measurements> {
                 children: [
                   if (sheet) sheetToolbar() else toolbar(wide: true),
                   if (!sheet) path(),
+                  markBar(),
                   missing(),
                   if (!sheet) hidden(),
                   if (!sheet && test == Test.continuity) limit(),
@@ -268,6 +275,8 @@ class _MeasurementsState extends State<Measurements> {
                       onEdit: widget.onEdit,
                       onDuplicate: widget.onDuplicate,
                       onRemove: widget.onRemove,
+                      marked: marked,
+                      onMark: mark,
                     ),
                   ),
                   ?why,

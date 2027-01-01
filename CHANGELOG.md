@@ -1,5 +1,13 @@
 # Zmiany
 
+## 1.2.1
+
+- Punkty łączy się na liście pomiarów: „Łącz” i zaznaczenie wierszy (na PC też
+  Ctrl+klik, na telefonie przytrzymanie).
+- Okno zabezpieczeń: producent, model i typ RCD; przyciski się nie łamią.
+- Po imporcie z miernika program pyta o typ RCD, bo plik `.val6` go nie ma.
+- Import z PE6: przy izolacji mierzonej fazami w nazwie zostaje L1, L2, L3.
+
 ## 1.2.0
 
 - Import z PE6 bierze też dane klienta, numer, nazwę, rodzaj badania, pogodę,

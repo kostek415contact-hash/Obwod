@@ -29,7 +29,13 @@ void main() {
     );
     await tester.tap(find.textContaining('po kolei (3)'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'Gniazda');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nazwa punktu'),
+      'Gniazda',
+    );
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Eaton'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'PL6'));
     await tester.tap(find.text('16 A'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Jak poprzedni: B16'));
@@ -44,6 +50,9 @@ void main() {
       ['B16', 'B16', 'C10'],
     );
     expect(p.circuits.first.name, 'Gniazda');
+    expect([
+      for (final c in p.circuits) c.breakerProduct,
+    ], List.filled(3, 'Eaton PL6'));
     expect(find.textContaining('po kolei'), findsNothing);
   });
 }

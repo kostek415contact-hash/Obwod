@@ -250,7 +250,7 @@ wydruku są świadectwa.
 **69. „Wczytaj” → „Z MPI-520”, wybierz „Uzupełnię przy każdym obwodzie”.**
 *Wynik:* punkty po kolei; dotknięcie prądu przechodzi do następnego.
 
-**70. „⋯” → „Połącz punkty…”: wybierz pętlę i izolację jednego obwodu.**
+**70. Nad tabelą „Łącz”, zaznacz pętlę i izolację jednego obwodu, „Połącz”.**
 *Wynik:* jeden punkt z oboma wynikami; drugi import pliku go nie dubluje.
 
 ## Jeśli masz mało czasu

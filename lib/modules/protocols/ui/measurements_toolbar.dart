@@ -90,6 +90,7 @@ extension _Toolbar on _MeasurementsState {
           ),
           networkButton(),
           loadMenu(),
+          if (widget.p.circuits.length > 1) mergeChip(),
           PopupMenuButton<VoidCallback>(
             tooltip: 'Więcej działań',
             icon: const Icon(Icons.more_horiz),
@@ -103,15 +104,56 @@ extension _Toolbar on _MeasurementsState {
               item('Uwaga', c == null ? null : () => note(c)),
               item('Dopuszczalne R PE', askLimit),
               item('Budynek', setBuilding),
-              item(
-                'Połącz punkty…',
-                widget.p.circuits.length < 2
-                    ? null
-                    : () => mergePoints(context, widget.p, widget.change),
-              ),
               if (widget.p.circuits.isNotEmpty)
                 item('Zapisz jako zestaw', widget.saveSet),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Włącza zaznaczanie punktów na liście.
+  Widget mergeChip() => FilterChip(
+    avatar: const Icon(Icons.merge, size: 18),
+    label: const Text('Łącz'),
+    showCheckmark: false,
+    selected: marked != null,
+    onSelected: (on) => update(() => marked = on ? {} : null),
+  );
+
+  Widget markBar() {
+    final chosen = marked;
+    if (chosen == null) return const SizedBox.shrink();
+    final picked = [
+      for (final c in widget.p.ordered)
+        if (chosen.contains(c.id)) c,
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      child: Wrap(
+        spacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text('Zaznacz punkty, które są jednym (${picked.length})'),
+          FilledButton.icon(
+            onPressed: picked.length < 2
+                ? null
+                : () async {
+                    final done = await mergePoints(
+                      context,
+                      widget.p,
+                      widget.change,
+                      picked,
+                    );
+                    if (done && mounted) update(() => marked = null);
+                  },
+            icon: const Icon(Icons.merge),
+            label: const Text('Połącz'),
+          ),
+          TextButton(
+            onPressed: () => update(() => marked = null),
+            child: const Text('Anuluj'),
           ),
         ],
       ),
@@ -210,6 +252,7 @@ extension _Toolbar on _MeasurementsState {
           ),
           loadMenu(),
           networkButton(),
+          if (widget.p.circuits.length > 1) mergeChip(),
           if (widget.p.circuits.isNotEmpty) more(),
           if (wide) ...[
             OutlinedButton.icon(

@@ -244,10 +244,31 @@ Future<void> addMeterPoints(
     '${data.earth.isEmpty ? '' : ' Uziemienia: ${data.earth.length}, w „Innych pomiarach”; uzupełnij wymaganą wartość.'}'
     '$notes',
   );
+  await _askRcdType(context, added, change);
+  if (!context.mounted) return;
   // „przy każdym obwodzie” od razu otwiera wpisywanie po kolei
   if (fuse.$2 == null && context.mounted) {
     await enterFuses(context, p, added, change);
   }
+}
+
+Future<void> _askRcdType(
+  BuildContext context,
+  List<Circuit> points,
+  void Function(VoidCallback) change,
+) async {
+  final bare = [
+    for (final c in points)
+      if (c.hasRcd && c.rcdType.isEmpty) c,
+  ];
+  if (bare.isEmpty || !context.mounted) return;
+  final type = await pickRcdType(context, bare.length);
+  if (type == null) return;
+  change(() {
+    for (final c in bare) {
+      c.rcdType = type;
+    }
+  });
 }
 
 /// Dodaje punkty z protokołu Sonel PE6.
@@ -403,18 +424,28 @@ class MissingFuseBar extends StatelessWidget {
       for (final c in protocol.circuits)
         if (c.zs != null && c.amps == null && c.ia == null) c,
     ];
-    if (bare.isEmpty) return const SizedBox.shrink();
+    final untyped = [
+      for (final c in protocol.circuits)
+        if (c.hasRcd && c.rcdType.isEmpty) c,
+    ];
+    if (bare.isEmpty && untyped.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
       child: Wrap(
         spacing: 6,
         runSpacing: 6,
         children: [
-          FilledButton.tonalIcon(
-            icon: const Icon(Icons.electric_bolt),
-            label: Text('Uzupełnij zabezpieczenia po kolei (${bare.length})'),
-            onPressed: () => enterFuses(context, protocol, bare, change),
-          ),
+          if (untyped.isNotEmpty)
+            OutlinedButton(
+              child: Text('Ustaw typ RCD (${untyped.length})'),
+              onPressed: () => _askRcdType(context, untyped, change),
+            ),
+          if (bare.isNotEmpty)
+            FilledButton.tonalIcon(
+              icon: const Icon(Icons.electric_bolt),
+              label: Text('Uzupełnij zabezpieczenia po kolei (${bare.length})'),
+              onPressed: () => enterFuses(context, protocol, bare, change),
+            ),
           if (bare.length > 1)
             OutlinedButton(
               child: const Text('Jedno dla wszystkich'),

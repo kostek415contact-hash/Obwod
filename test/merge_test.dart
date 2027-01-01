@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:obwod/modules/protocols/data/merge.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/merge_points.dart';
 
 void main() {
@@ -43,7 +44,7 @@ void main() {
     expect((a.zs, a.pe), (0.45, 0.2));
   });
 
-  testWidgets('okno łączenia: wybór punktów, konflikt i potwierdzenie', (
+  testWidgets('przy różnych wynikach pyta, który punkt zostaje', (
     tester,
   ) async {
     tester.view
@@ -61,7 +62,8 @@ void main() {
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
-              onPressed: () => mergePoints(context, p, (f) => f()),
+              onPressed: () =>
+                  mergePoints(context, p, (f) => f(), [...p.circuits]),
               child: const Text('start'),
             ),
           ),
@@ -70,11 +72,6 @@ void main() {
     );
     await tester.tap(find.text('start'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(CheckboxListTile).first);
-    await tester.tap(find.byType(CheckboxListTile).last);
-    await tester.pump();
-    await tester.tap(find.text('Dalej'));
-    await tester.pumpAndSettle();
     expect(find.text('Zs: zostaje 0,45, przepada 0,61'), findsOneWidget);
     await tester.tap(find.widgetWithText(ChoiceChip, 'Druga'));
     await tester.pump();
@@ -82,5 +79,50 @@ void main() {
     await tester.tap(find.text('Połącz'));
     await tester.pumpAndSettle();
     expect([for (final c in p.circuits) (c.id, c.zs)], [('b', 0.61)]);
+  });
+
+  testWidgets('wiersze zaznacza się na liście pomiarów', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1400, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final p = Protocol(
+      circuits: [
+        Circuit(id: 'a', zs: 0.45),
+        Circuit(id: 'b', pe: 0.2),
+      ],
+    );
+    final marked = <String>{};
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, refresh) => CircuitTable(
+              p,
+              groupCircuits(p.circuits),
+              Test.loop,
+              sheet: true,
+              numbers: const {'a': 1, 'b': 2},
+              selected: null,
+              onSelect: (_) {},
+              change: (f) => f(),
+              onEdit: (_) {},
+              onDuplicate: (_) {},
+              onRemove: (_) {},
+              marked: marked,
+              onMark: (c) => refresh(
+                () => marked.contains(c.id)
+                    ? marked.remove(c.id)
+                    : marked.add(c.id),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.tap(find.byType(Checkbox).last);
+    await tester.pump();
+    expect(marked, {'a', 'b'});
   });
 }

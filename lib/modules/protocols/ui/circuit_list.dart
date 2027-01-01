@@ -16,6 +16,8 @@ class CircuitList extends StatelessWidget {
     required this.onAdd,
     required this.onDuplicate,
     required this.onRemove,
+    this.marked,
+    this.onMark,
     super.key,
   });
   final Protocol p;
@@ -25,6 +27,8 @@ class CircuitList extends StatelessWidget {
   final List<Widget> header;
   final void Function(Circuit) onEdit, onDuplicate, onRemove;
   final void Function(String floor, String room) onAdd;
+  final Set<String>? marked;
+  final void Function(Circuit)? onMark;
 
   String _reading(Circuit c, Assessment a) => switch (test) {
     Test.loop =>
@@ -54,12 +58,18 @@ class CircuitList extends StatelessWidget {
     final verdict = test.verdict(p, c);
     return Card(
       child: ListTile(
-        leading: verdict == null
+        leading: marked != null
+            ? Checkbox(
+                value: marked!.contains(c.id),
+                onChanged: (_) => onMark?.call(c),
+              )
+            : verdict == null
             ? const Icon(Icons.remove)
             : Icon(verdictIcon(verdict), color: verdictColor(verdict)),
         title: Text('${numbers[c.id]}. ${c.name.isEmpty ? 'Punkt' : c.name}'),
         subtitle: Text([_reading(c, a), ...a.problems].join(', ')),
-        onTap: () => onEdit(c),
+        onTap: () => marked == null ? onEdit(c) : onMark?.call(c),
+        onLongPress: () => onMark?.call(c),
         trailing: PopupMenuButton<void Function(Circuit)>(
           onSelected: (action) => action(c),
           itemBuilder: (_) => [

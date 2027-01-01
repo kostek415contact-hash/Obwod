@@ -51,6 +51,8 @@ class CircuitTable extends StatelessWidget {
     required this.onRemove,
     this.own = const {},
     this.sheet = false,
+    this.marked,
+    this.onMark,
     super.key,
   });
 
@@ -76,6 +78,10 @@ class CircuitTable extends StatelessWidget {
   final void Function(VoidCallback)? typed;
   final void Function(Circuit) onEdit, onDuplicate, onRemove;
 
+  /// Punkty zaznaczone do połączenia; null, gdy się nie zaznacza.
+  final Set<String>? marked;
+  final void Function(Circuit)? onMark;
+
   /// Ostatnie naciśnięcie wiersza, do rozpoznania podwójnego kliknięcia.
   static (String, Duration, Offset)? _pressed;
 
@@ -83,6 +89,12 @@ class CircuitTable extends StatelessWidget {
   /// opóźnia pojedynczego kliknięcia.
   void _press(Circuit c, PointerDownEvent e) {
     if (e.buttons != kPrimaryButton) return;
+    // z Ctrl klik zaznacza do połączenia; przy zaznaczaniu nie otwiera pól
+    if (HardwareKeyboard.instance.isControlPressed) {
+      onMark?.call(c);
+      return;
+    }
+    if (marked != null) return;
     final last = _pressed;
     _pressed = (c.id, e.timeStamp, e.position);
     if (last != null &&
@@ -423,7 +435,13 @@ class CircuitTable extends StatelessWidget {
                           children: [
                             SizedBox(
                               width: 36,
-                              child: Text('${numbers[c.id]}'),
+                              height: 36,
+                              child: marked == null
+                                  ? Center(child: Text('${numbers[c.id]}'))
+                                  : Checkbox(
+                                      value: marked!.contains(c.id),
+                                      onChanged: (_) => onMark?.call(c),
+                                    ),
                             ),
                             for (final col in columns)
                               Listener(

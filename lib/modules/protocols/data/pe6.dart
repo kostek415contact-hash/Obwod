@@ -310,7 +310,24 @@ Pe6Import readPe6(String path) {
                   )
                   .firstOrNull
             : null;
-        final c = point ?? (create(table, r)..noLoop = true);
+        var c = point;
+        if (c == null) {
+          c = create(table, r)..noLoop = true;
+          // trzy wiersze L1, L2, L3 nie mogą wyglądać jak jeden obwód
+          final phases = {
+            for (final o in rows(table).where(sameFuse))
+              for (final l in ['1', '2', '3'])
+                if ([
+                  'PEN',
+                  'PE',
+                  'N',
+                ].any((x) => _text(o, 'RL$l$x').isNotEmpty))
+                  l,
+          };
+          if (fuse.isNotEmpty && lines.length == 1 && phases.length > 1) {
+            c.name = '${c.name} (L${lines.single})';
+          }
+        }
         c
           ..isoShared = false
           ..phases = three ? 3 : 1
