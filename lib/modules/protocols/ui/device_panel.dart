@@ -36,6 +36,7 @@ class DevicePanel extends StatelessWidget {
     required this.onRemove,
     this.onClose,
     this.onHide,
+    this.onCopyAll,
     this.kind = PanelKind.single,
     this.onAddPoint,
     this.protocols = const [],
@@ -52,6 +53,9 @@ class DevicePanel extends StatelessWidget {
 
   /// Panel wysunięty od dołu ma przycisk zamknięcia.
   final VoidCallback? onClose;
+
+  /// Kopia całego obwodu albo różnicówki z obwodami.
+  final VoidCallback? onCopyAll;
 
   /// Panel z boku można schować, żeby lista miała całą szerokość.
   final VoidCallback? onHide;
@@ -434,7 +438,15 @@ class DevicePanel extends StatelessWidget {
                   label: const Text('punkt w obwodzie'),
                 ),
               if (!device && kind != PanelKind.breaker)
-                TextButton(onPressed: onDuplicate, child: const Text('Powiel')),
+                TextButton(
+                  onPressed: onDuplicate,
+                  child: const Text('Powiel punkt'),
+                ),
+              if (onCopyAll != null && kind != PanelKind.point)
+                TextButton(
+                  onPressed: onCopyAll,
+                  child: Text(device ? 'Powiel z obwodami' : 'Powiel obwód'),
+                ),
               if (kind != PanelKind.breaker)
                 TextButton(onPressed: onRemove, child: const Text('Usuń')),
               if (onClose != null)

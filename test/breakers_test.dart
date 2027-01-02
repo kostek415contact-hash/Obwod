@@ -404,4 +404,71 @@ void main() {
     expect(find.text('Gniazdo 1'), findsWidgets);
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('odczyty wpisywane wprost na liście, Enter idzie niżej', (
+    t,
+  ) async {
+    t.view
+      ..physicalSize = const Size(1366, 768)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final p = Protocol(
+      circuits: [
+        socket('1', shared: false)..zs = null,
+        socket('2', symbol: 'F2', shared: false)..zs = null,
+      ],
+    );
+    final app = AppData(openDatabase(null), '.');
+    await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
+    await t.pumpAndSettle();
+    final zs = find.widgetWithText(TextField, 'Zs');
+    await t.tap(zs.first);
+    await t.enterText(zs.first, '0,71');
+    await t.testTextInput.receiveAction(TextInputAction.next);
+    await t.pumpAndSettle();
+    t.testTextInput.enterText('0,82');
+    await t.pumpAndSettle();
+    expect(p.circuits.map((c) => c.zs), [0.71, 0.82]);
+    // izolacja: wpisana para, reszta jednym kliknięciem
+    await t.enterText(
+      find.widgetWithText(TextField, 'Riso: brak').first,
+      '>999',
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Ten sam wynik w pozostałych parach'));
+    await t.pumpAndSettle();
+    expect(p.circuits.first.iso.values.toSet(), {'>999'});
+    expect(p.circuits.first.iso.length, 3);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('łączenie izolacji z punktami z listy', (t) async {
+    t.view
+      ..physicalSize = const Size(1366, 768)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final p = Protocol(
+      circuits: [
+        Circuit(
+          id: 'i',
+          name: 'Izolacja 2/1',
+          noLoop: true,
+          iso: {'L-PE': '>999'},
+        ),
+        socket('1')
+          ..name = 'Pomiar 2/1'
+          ..symbol = '',
+      ],
+    );
+    final app = AppData(openDatabase(null), '.');
+    await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Połącz izolacje (1)'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Połącz zaznaczone (1)'));
+    await t.pumpAndSettle();
+    expect(pointsOf(p.circuits, p.circuits.first), hasLength(2));
+    expect(find.text('Połącz izolacje (1)'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
 }

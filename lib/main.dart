@@ -151,17 +151,50 @@ class ObwodApp extends StatelessWidget {
             : DatabaseBar(app.databases!, page);
         final lock = appLock;
         final whole = lock == null ? shown : LockGate(app, lock, shown);
-        return isTestChannel
-            ? Banner(
-                message: 'TEST',
-                location: BannerLocation.topEnd,
-                color: const Color(0xFFE8590C),
-                child: whole,
-              )
-            : whole;
+        return isTestChannel ? TestMark(whole) : whole;
       },
       home: _Start(app, checkUpdates: checkUpdates, welcome: welcome),
     ),
+  );
+}
+
+/// Znak wersji testowej: mały, na środku u góry, żeby nie zasłaniał przycisków.
+class TestMark extends StatelessWidget {
+  const TestMark(this.child, {super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      child,
+      const Positioned(
+        top: 0,
+        left: 0,
+        right: 0,
+        child: IgnorePointer(
+          child: Center(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Color(0xFFE8590C),
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(6)),
+              ),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  'TEST',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    decoration: TextDecoration.none,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
   );
 }
 

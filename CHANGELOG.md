@@ -1,5 +1,18 @@
 # Zmiany
 
+## 1.7.0
+
+- Odczyty Zs, Riso i R PE można wpisywać wprost na liście (szeroki ekran);
+  Enter przechodzi do pola niżej.
+- „Połącz izolacje”: ekran par dla pomiarów izolacji bez punktów, z
+  propozycjami po numerach z miernika albo po kolei.
+- „+ Obwód”, „Cofnij” i liczniki zawsze widoczne; na telefonie „+ Obwód”
+  i „Cofnij” na dole.
+- Powielanie całego obwodu i różnicówki z obwodami, bez odczytów.
+- Niższa góra ekranu; wpisywanie cofa się po jednym polu, nie po znaku.
+- Znak TEST nie zasłania kosza; pasek RCD bez nazwy nadanej z urzędu.
+- Łączenie izolacji z punktem nie gubi już różnicówki ani producenta.
+
 ## 1.6.1
 
 - Panel po prawej można zwinąć przyciskiem ✕.

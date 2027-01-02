@@ -78,9 +78,26 @@ extension _Steps on _ProtocolEditorState {
 
   Widget measurements() => Column(
     children: [
-      PerformerBar(widget.app, p, change: change, onAdd: protocolData),
+      // na szerokim ekranie jeden wiersz zamiast dwóch
+      if (MediaQuery.sizeOf(context).width >= 900)
+        Row(
+          children: [
+            Expanded(
+              child: PerformerBar(
+                widget.app,
+                p,
+                change: change,
+                onAdd: protocolData,
+              ),
+            ),
+            MissingFuseBar(p, change: change),
+          ],
+        )
+      else ...[
+        PerformerBar(widget.app, p, change: change, onAdd: protocolData),
+        MissingFuseBar(p, change: change),
+      ],
       UsbCheckBanner(p, change: change),
-      MissingFuseBar(p, change: change),
       Expanded(child: points()),
     ],
   );
@@ -92,6 +109,7 @@ extension _Steps on _ProtocolEditorState {
     onDescribe: fromText,
     saveSet: saveSet,
     jump: jump,
+    onUndo: undoSteps.isEmpty ? null : () => update(undo),
     change: change,
     typed: typed,
     onSeries: series,

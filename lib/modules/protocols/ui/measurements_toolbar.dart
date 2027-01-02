@@ -70,7 +70,9 @@ extension _Toolbar on _MeasurementsState {
 
   /// Pasek nad drzewem: dodawanie i wczytywanie.
   Widget treeBar(List<Widget> add) {
-    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final screen = MediaQuery.sizeOf(context);
+    final narrow = screen.width < 600;
+    final roomy = screen.width >= 1500;
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 4),
       child: Wrap(
@@ -92,15 +94,21 @@ extension _Toolbar on _MeasurementsState {
               label: const Text('Szybkie wpisywanie'),
             ),
           loadMenu(),
-          if (!narrow) networkButton(),
-          more(narrow),
+          if (roomy) networkButton(),
+          if (!narrow && screen.height >= 600)
+            IconButton.outlined(
+              tooltip: 'Cofnij (Ctrl+Z)',
+              onPressed: widget.onUndo,
+              icon: const Icon(Icons.undo),
+            ),
+          more(!roomy),
         ],
       ),
     );
   }
 
   /// Rzadsze działania.
-  Widget more(bool narrow) {
+  Widget more(bool networksHere) {
     PopupMenuItem<VoidCallback> item(String label, VoidCallback action) =>
         PopupMenuItem(value: action, child: Text(label));
     return PopupMenuButton<VoidCallback>(
@@ -111,7 +119,7 @@ extension _Toolbar on _MeasurementsState {
         item('Kilka punktów naraz', () => widget.onAdd('', '')),
         item('Seria', () => widget.onSeries('', '')),
         const PopupMenuDivider(),
-        if (narrow)
+        if (networksHere)
           for (final n in networks)
             item('Układ sieci: $n', () => setNetwork(n)),
         item('Dopuszczalne R PE', askLimit),

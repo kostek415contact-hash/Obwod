@@ -138,7 +138,17 @@ void joinBreaker(List<Circuit> all, List<Circuit> moving, Circuit target) {
       ..type = set.type
       ..amps = set.amps
       ..ia = set.ia
-      ..phases = set.phases;
+      ..phases = set.phases
+      ..maker = set.maker
+      ..breaker = set.breaker;
+  }
+  // wpis z samą izolacją nie wie, za którą różnicówką stoi obwód
+  if (isoOnly(target) && !target.hasRcd) {
+    final from = moving.map((c) => rcdSource(all, c)).nonNulls.firstOrNull;
+    if (from != null) {
+      linkRcd(target, from);
+      target.board = from.board;
+    }
   }
   final points = pointsOf(all, target);
   for (final c in moving) {

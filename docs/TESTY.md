@@ -364,3 +364,14 @@ Zrób co najmniej: 1, 4–6, 21–23, 40–42, 46, 47, 52–55, 64 i 67.
 119. Na komputerze dotknij punktu, potem ✕ w panelu po prawej. *Wynik:* panel
      znika, lista ma całą szerokość.
 120. Strzałka przy różnicówce zwija jej obwody; „Następny brak” sam ją rozwija.
+121. Na komputerze wpisz Zs wprost przy punkcie i naciśnij Enter. *Wynik:* kursor
+     jest w polu niżej, ocena wiersza się zmienia.
+122. Wpisz Riso w nagłówku obwodu, kliknij ikonę kopiowania w polu. *Wynik:*
+     wszystkie pary przewodów mają ten wynik.
+123. „Połącz izolacje” po imporcie z miernika: sprawdź propozycje, odznacz złe,
+     połącz. *Wynik:* punkt stoi w obwodzie izolacji, ma nadal swoją różnicówkę;
+     „Cofnij” przywraca.
+124. Panel punktu z zaznaczonego obwodu → „Powiel obwód”; panel różnicówki →
+     „Powiel z obwodami”. *Wynik:* kopia bez odczytów.
+125. Przewiń długą listę. *Wynik:* „+ Obwód” i „Cofnij” są cały czas widoczne.
+126. Wpisz trzycyfrowy wynik i raz naciśnij „Cofnij”. *Wynik:* znika cały wpis.

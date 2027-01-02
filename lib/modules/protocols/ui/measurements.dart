@@ -31,6 +31,7 @@ class Measurements extends StatefulWidget {
     required this.imports,
     required this.saveSet,
     required this.jump,
+    this.onUndo,
     super.key,
   });
   final AppData app;
@@ -38,6 +39,8 @@ class Measurements extends StatefulWidget {
   final VoidCallback onDescribe;
   final void Function(Test) onQuick;
   final VoidCallback saveSet;
+
+  final VoidCallback? onUndo;
 
   /// Punkt, do którego trzeba przejść (wyszukiwarka, lista braków).
   final ValueNotifier<String?> jump;
@@ -71,6 +74,7 @@ class _MeasurementsState extends State<Measurements> {
       typed: widget.typed,
       onDuplicate: widget.onDuplicate,
       onRemove: widget.onRemove,
+      onUndo: widget.onUndo,
       header: (add) => [treeBar(add), suggestion()],
     );
   }

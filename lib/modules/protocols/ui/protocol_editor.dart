@@ -128,6 +128,7 @@ class _ProtocolEditorState extends State<ProtocolEditor>
 
   void change([VoidCallback? update]) {
     _refresh?.cancel();
+    _typed = null;
     final before = p.circuits.length;
     setState(() {
       update?.call();
@@ -139,11 +140,18 @@ class _ProtocolEditorState extends State<ProtocolEditor>
 
   Timer? _refresh;
 
+  /// Ostatni znak wpisany w polu; znaki w krótkich odstępach cofają się razem.
+  DateTime? _typed;
+  static const _pause = Duration(seconds: 2);
+
   /// Pisanie w tabeli: zapis po każdym znaku, a oceny, ostrzeżenia i sumy po
   /// krótkiej przerwie. Przerysowanie całego ekranu przy każdym znaku zacinało.
   void typed(VoidCallback update) {
     update();
-    _record();
+    final now = DateTime.now();
+    final same = _typed != null && now.difference(_typed!) < _pause;
+    _typed = now;
+    _record(step: !same);
     _refresh?.cancel();
     _refresh = Timer(const Duration(milliseconds: 200), () {
       if (mounted) setState(() {});
@@ -151,12 +159,14 @@ class _ProtocolEditorState extends State<ProtocolEditor>
   }
 
   /// Zapisuje protokół i zapamiętuje poprzedni stan do cofnięcia.
-  void _record() {
+  void _record({bool step = true}) {
     widget.app.protocols.save(p);
     final now = snapshot();
     if (now == last) return;
-    undoSteps.add(last);
-    if (undoSteps.length > 50) undoSteps.removeAt(0);
+    if (step) {
+      undoSteps.add(last);
+      if (undoSteps.length > 50) undoSteps.removeAt(0);
+    }
     last = now;
   }
 

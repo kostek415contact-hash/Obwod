@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'package:flutter/services.dart';
+
 import 'package:obwod/core/ui/widgets.dart';
+import 'package:obwod/core/util/input.dart';
+import 'package:obwod/modules/protocols/data/linking.dart';
+import 'package:obwod/modules/protocols/ui/inline_cell.dart';
+import 'package:obwod/modules/protocols/ui/link_isolation.dart';
 import 'package:obwod/modules/protocols/data/bulk.dart';
 import 'package:obwod/modules/protocols/ui/bulk_protection.dart';
 import 'package:obwod/modules/protocols/data/breakers.dart';
@@ -8,6 +14,7 @@ import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/data/rcd_split.dart';
 import 'package:obwod/modules/protocols/data/rcd_tree.dart';
 import 'package:obwod/modules/protocols/data/quick_add.dart';
+import 'package:obwod/modules/protocols/data/copy.dart';
 import 'package:obwod/modules/protocols/data/tree.dart';
 import 'package:obwod/modules/protocols/ui/device_panel.dart';
 import 'package:obwod/modules/protocols/ui/merge_points.dart';
@@ -15,6 +22,7 @@ import 'package:obwod/modules/protocols/ui/point_entry.dart';
 import 'package:obwod/modules/protocols/ui/labels.dart';
 
 /// Od tej szerokości panel stoi obok drzewa; węziej wysuwa się od dołu.
+part 'rcd_tree_cells.dart';
 part 'rcd_tree_tools.dart';
 
 const _sideFrom = 980.0;
@@ -32,6 +40,7 @@ class RcdTreeView extends StatefulWidget {
     required this.onDuplicate,
     required this.onRemove,
     required this.header,
+    this.onUndo,
     this.protocols = const [],
     this.jump,
   });
@@ -44,6 +53,9 @@ class RcdTreeView extends StatefulWidget {
 
   /// Pasek nad drzewem; dostaje przyciski dodawania.
   final List<Widget> Function(List<Widget> add) header;
+
+  /// Cofnięcie ostatniej zmiany; null, gdy nie ma czego.
+  final VoidCallback? onUndo;
 
   @override
   State<RcdTreeView> createState() => _RcdTreeViewState();
@@ -63,6 +75,14 @@ class _RcdTreeViewState extends State<RcdTreeView> {
 
   /// Widać tylko obwody, w których czegoś brakuje.
   bool onlyGaps = false;
+
+  /// Pola odczytów na liście: ich kolejność w kolumnach dla Entera.
+  final nodes = <(String, int), FocusNode>{};
+  final order = <List<String>>[[], [], []];
+  String? editing;
+
+  /// Rośnie po wpisaniu na liście; panel z boku czyta wtedy od nowa.
+  int revision = 0;
 
   /// [setState] dla części w osobnym pliku.
   void update(VoidCallback f) => setState(f);
@@ -144,6 +164,9 @@ class _RcdTreeViewState extends State<RcdTreeView> {
   void dispose() {
     widget.jump?.removeListener(_jumped);
     _scroll.dispose();
+    for (final node in nodes.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
@@ -239,7 +262,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     return DevicePanel(
       p,
       c,
-      key: ValueKey((c.id, kind)),
+      key: ValueKey((c.id, kind, revision)),
       kind: kind,
       protocols: widget.protocols,
       onAddPoint: rcdOnly(c) || kind == PanelKind.point
@@ -257,7 +280,29 @@ class _RcdTreeViewState extends State<RcdTreeView> {
       onRemove: () => leave(widget.onRemove),
       onClose: close,
       onHide: hide,
+      onCopyAll: () {
+        close?.call();
+        copyAll(c);
+      },
     );
+  }
+
+  /// Obwód albo różnicówka z obwodami jeszcze raz, bez odczytów.
+  void copyAll(Circuit c) {
+    final made = rcdOnly(c)
+        ? copyDevice(p.circuits, c)
+        : copyBreaker(p.circuits, c);
+    if (made.isEmpty) return;
+    undoable(
+      rcdOnly(c) ? 'Powielono różnicówkę.' : 'Powielono obwód.',
+      () => p.circuits.addAll(made),
+    );
+    unfold(made.first);
+    setState(() {
+      selected = made.first.id;
+      whole = made.length > 1;
+    });
+    _reveal(made.first.id);
   }
 
   /// Stan sprzed zmiany, do przycisku „Cofnij”.
@@ -449,7 +494,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
       '${c.rcdMa} mA',
       if (c.rcdType.isNotEmpty) 'typ ${c.rcdType}',
       if (c.selective) 'selektywna S',
-      if (c.name.isNotEmpty) c.name,
+      if (c.name.isNotEmpty && !autoRcdName(c.name)) c.name,
     ].join(' · ');
     return target(
       c,
@@ -508,16 +553,12 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     );
   }
 
-  /// Wartość z podpisem, żeby bez nagłówka tabeli było wiadomo, czym jest.
-  static String _named(String label, String value) =>
-      value.isEmpty ? '' : '$label $value';
-
   Widget cells(Widget zab, Widget name, List<Widget> values, bool wide) => Row(
     children: [
       SizedBox(width: 52, child: zab),
       Expanded(child: name),
       if (wide)
-        for (final v in values) SizedBox(width: 100, child: v),
+        for (final v in values) SizedBox(width: 132, child: v),
     ],
   );
 
@@ -581,11 +622,17 @@ class _RcdTreeViewState extends State<RcdTreeView> {
                         if (sub.isNotEmpty) Text(sub, style: small),
                       ],
                     ),
-                    [
-                      Text(_named('Zs', formatNumber(c.zs))),
-                      Text(_named('Riso', own ? _iso(c) : '')),
-                      Text(_named('PE', formatNumber(c.pe))),
-                    ],
+                    !wide
+                        ? const []
+                        : [
+                            if (isoOnly(c)) const SizedBox() else zsCell(c),
+                            // w obwodzie z punktami izolacja jest w nagłówku
+                            if (own && (!inside || _iso(c).isNotEmpty))
+                              isoCell(c)
+                            else
+                              const SizedBox(),
+                            if (isoOnly(c)) const SizedBox() else peCell(c),
+                          ],
                     wide,
                   ),
                 ),
@@ -702,9 +749,9 @@ class _RcdTreeViewState extends State<RcdTreeView> {
                         ],
                       ),
                       [
-                        const Text(''),
-                        Text(iso.isEmpty ? 'brak izolacji' : 'Riso $iso'),
-                        const Text(''),
+                        const SizedBox(),
+                        if (wide) isoCell(holder) else const SizedBox(),
+                        const SizedBox(),
                       ],
                       wide,
                     ),
@@ -794,6 +841,9 @@ class _RcdTreeViewState extends State<RcdTreeView> {
   List<Widget> rows(RcdTree tree) {
     final numbers = rcdNumbers(p.circuits);
     final out = <Widget>[];
+    for (final column in order) {
+      column.clear();
+    }
     final wide = MediaQuery.sizeOf(context).width >= 600;
     Widget indented(int depth, Widget child) => Padding(
       padding: EdgeInsets.only(left: depth * (wide ? 28.0 : 14.0)),
@@ -937,6 +987,16 @@ class _RcdTreeViewState extends State<RcdTreeView> {
         'Różnicówki: ${p.circuits.where(rcdOnly).length}.';
   }
 
+  Widget addOneButton(Circuit? chosen) => FilledButton.icon(
+    onPressed: () => addCircuit(
+      chosen != null && rcdOnly(chosen) && chosen.board == current
+          ? chosen
+          : null,
+    ),
+    icon: const Icon(Icons.add),
+    label: const Text('Obwód'),
+  );
+
   @override
   Widget build(BuildContext context) {
     final boards = {...boardsOf(p.circuits), current}.toList();
@@ -946,49 +1006,63 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     );
     final chosen = byId(selected);
     final side = MediaQuery.sizeOf(context).width >= _sideFrom;
-    final wide = MediaQuery.sizeOf(context).width >= 600;
+    final screen = MediaQuery.sizeOf(context);
+    final wide = screen.width >= 600;
+    // na niskim ekranie przypięta góra zasłoniłaby listę
+    final pinned = wide && screen.height >= 600;
     final missing = missingShared(p.circuits);
     final add = [
-      FilledButton.icon(
-        onPressed: () => addCircuit(
-          chosen != null && rcdOnly(chosen) && chosen.board == current
-              ? chosen
-              : null,
-        ),
-        icon: const Icon(Icons.add),
-        label: const Text('Obwód'),
-      ),
+      if (pinned) addOneButton(chosen),
       FilledButton.tonalIcon(
         onPressed: addDevice,
         icon: const Icon(Icons.add),
         label: const Text('Różnicówka'),
       ),
-      if (wide)
-        OutlinedButton.icon(
-          onPressed: addBoard,
-          icon: const Icon(Icons.add),
-          label: const Text('Rozdzielnica'),
+      PopupMenuButton<String>(
+        tooltip: 'Rozdzielnica',
+        onSelected: (b) => b == _newBoard
+            ? addBoard()
+            : setState(() {
+                board = b;
+                selected = null;
+                marked.clear();
+              }),
+        itemBuilder: (_) => [
+          for (final b in boards)
+            PopupMenuItem(value: b, child: Text(boardName(b))),
+          const PopupMenuItem(
+            value: _newBoard,
+            child: Text('+ Nowa rozdzielnica'),
+          ),
+        ],
+        child: Chip(label: Text('${boardName(current)} ▾')),
+      ),
+    ];
+    final top = [
+      ...widget.header(add),
+      gapBar(
+        tree,
+        Text(
+          '${_counts()} Ocena: ${p.verdict.label}',
+          style: Theme.of(context).textTheme.bodySmall,
         ),
-      // na telefonie dodawanie rozdzielnicy siedzi w tym samym przycisku
-      if (boards.length > 1 || !wide)
-        PopupMenuButton<String>(
-          tooltip: 'Rozdzielnica',
-          onSelected: (b) => b == _newBoard
-              ? addBoard()
-              : setState(() {
-                  board = b;
-                  selected = null;
-                  marked.clear();
-                }),
-          itemBuilder: (_) => [
-            for (final b in boards)
-              PopupMenuItem(value: b, child: Text(boardName(b))),
-            const PopupMenuItem(
-              value: _newBoard,
-              child: Text('+ Nowa rozdzielnica'),
-            ),
-          ],
-          child: Chip(label: Text('${boardName(current)} ▾')),
+      ),
+      if (missing.isNotEmpty)
+        Text(
+          missing.join('. '),
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      if (wide)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 40, 4),
+          child: DefaultTextStyle.merge(
+            style: Theme.of(context).textTheme.labelSmall,
+            child: cells(const Text('Zab.'), const Text('Obwód'), const [
+              Text('Pętla [Ω]'),
+              Text('Izolacja [MΩ]'),
+              Text('Ciągłość [Ω]'),
+            ], true),
+          ),
         ),
     ];
     // wszystkie wiersze naraz: do nowego da się przewinąć, gdy jest daleko
@@ -997,35 +1071,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 80),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ...widget.header(add),
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              '${_counts()} Ocena: ${p.verdict.label}',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-          ),
-          if (missing.isNotEmpty)
-            Text(
-              missing.join('. '),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          gapBar(tree),
-          if (wide)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 10, 40, 0),
-              child: DefaultTextStyle.merge(
-                style: Theme.of(context).textTheme.labelSmall,
-                child: cells(const Text('Zab.'), const Text('Obwód'), const [
-                  Text('Pętla [Ω]'),
-                  Text('Izolacja [MΩ]'),
-                  Text('Ciągłość [Ω]'),
-                ], true),
-              ),
-            ),
-          ...rows(tree),
-        ],
+        children: [if (!pinned) ...top, ...rows(tree)],
       ),
     );
     return Column(
@@ -1034,7 +1080,23 @@ class _RcdTreeViewState extends State<RcdTreeView> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: list),
+              Expanded(
+                child: pinned
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: top,
+                            ),
+                          ),
+                          Expanded(child: list),
+                        ],
+                      )
+                    : list,
+              ),
               if (side && chosen != null && chosen.board == current) ...[
                 const VerticalDivider(width: 1),
                 SizedBox(
@@ -1048,7 +1110,24 @@ class _RcdTreeViewState extends State<RcdTreeView> {
             ],
           ),
         ),
-        if (marked.isNotEmpty) assignBar(tree),
+        if (marked.isNotEmpty)
+          assignBar(tree)
+        // na telefonie dodawanie i cofanie są zawsze pod kciukiem
+        else if (!pinned)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+            child: Row(
+              children: [
+                Expanded(child: addOneButton(chosen)),
+                const SizedBox(width: 8),
+                IconButton.outlined(
+                  tooltip: 'Cofnij',
+                  onPressed: widget.onUndo,
+                  icon: const Icon(Icons.undo),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }

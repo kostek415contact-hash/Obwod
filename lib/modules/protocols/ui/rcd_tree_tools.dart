@@ -44,7 +44,9 @@ extension _Tools on _RcdTreeViewState {
   /// po uzupełnieniu, żeby nie znikał w trakcie pisania.
   bool _shows(List<Circuit> points) =>
       !onlyGaps ||
-      points.any((c) => c.id == selected || c.id == adding) ||
+      points.any(
+        (c) => c.id == selected || c.id == adding || c.id == editing,
+      ) ||
       _gapsIn(points).isNotEmpty;
 
   void nextGap(List<(Circuit, bool)> gaps, RcdTree tree) {
@@ -63,7 +65,7 @@ extension _Tools on _RcdTreeViewState {
     _reveal(c.id);
   }
 
-  Widget gapBar(RcdTree tree) {
+  Widget gapBar(RcdTree tree, Widget counts) {
     final gaps = gapList(tree);
     final groups = {
       for (final c in p.circuits)
@@ -108,9 +110,27 @@ extension _Tools on _RcdTreeViewState {
                 () => allFolded ? folded.clear() : folded.addAll(groups),
               ),
             ),
+          if (unlinked(p.circuits) case final u
+              when u.isolations.isNotEmpty && u.points.isNotEmpty)
+            ActionChip(
+              avatar: const Icon(Icons.link, size: 18),
+              label: Text('Połącz izolacje (${u.isolations.length})'),
+              onPressed: () => link(u),
+            ),
+          Padding(padding: const EdgeInsets.only(left: 6), child: counts),
         ],
       ),
     );
+  }
+
+  Future<void> link(Unlinked u) async {
+    final pairs = await askLinks(context, u);
+    if (pairs == null || !mounted) return;
+    undoable(
+      'Połączono izolacje z punktami: ${pairs.length}.',
+      () => linkIsolations(p.circuits, pairs),
+    );
+    update(() => selected = null);
   }
 
   /// Punkty zaznaczonych obwodów, razem z pozostałymi z tych obwodów.
