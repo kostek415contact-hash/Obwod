@@ -139,10 +139,14 @@ void main() {
     final app = AppData(openDatabase(null), '.');
     await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
     await t.pumpAndSettle();
-    await t.tap(find.text('RCD1').first);
-    await t.pumpAndSettle();
-    for (final other in ['RCD2', 'RCD2']) {
-      await t.tap(find.widgetWithText(ActionChip, other));
+    // przeciągnięcie jednej różnicówki na drugą, dwa razy
+    for (var i = 0; i < 2; i++) {
+      await t.drag(
+        find.text('RCD2'),
+        t.getCenter(find.text('RCD1')) - t.getCenter(find.text('RCD2')),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.text('To ta sama różnicówka: połącz'));
       await t.pumpAndSettle();
     }
     expect(p.circuits.map((c) => c.id), ['a', '1']);
@@ -221,5 +225,147 @@ void main() {
     expect(p.circuits.first.iso.values.toSet(), {'>2000'});
     expect(p.circuits.first.iso, hasLength(3));
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('nowa różnicówka i obwód są przewijane na ekran', (t) async {
+    t.view
+      ..physicalSize = const Size(1300, 700)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final p = Protocol(
+      circuits: [
+        for (var i = 1; i <= 40; i++)
+          socket('$i', symbol: 'F$i', shared: false),
+      ],
+    );
+    final app = AppData(openDatabase(null), '.');
+    await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Różnicówka'));
+    await t.pumpAndSettle();
+    expect(find.text('RCD1').hitTestable(), findsWidgets);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('„Szukaj punktu” przewija schemat, bez starego edytora', (
+    t,
+  ) async {
+    t.view
+      ..physicalSize = const Size(1300, 700)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final p = Protocol(
+      circuits: [
+        for (var i = 1; i <= 40; i++)
+          socket('$i', symbol: 'F$i', shared: false),
+      ],
+    );
+    final app = AppData(openDatabase(null), '.');
+    await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Pomoc i narzędzia'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Szukaj punktu'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, 'Gniazdo 40');
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('Gniazdo 40').last);
+    await t.pumpAndSettle();
+    expect(find.text('Zapisz'), findsNothing);
+    expect(find.text('Charakterystyka'), findsOneWidget);
+    expect(find.text('Gniazdo 40').hitTestable(), findsWidgets);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('tylko braki, następny brak i zwijanie', (t) async {
+    t.view
+      ..physicalSize = const Size(1300, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    Circuit full(String id, String symbol) =>
+        socket(id, symbol: symbol, shared: false)
+          ..iso.addAll({'L-N': '>999', 'L-PE': '>999', 'N-PE': '>999'});
+    final p = Protocol(
+      circuits: [
+        full('1', 'F1'),
+        full('2', 'F2'),
+        socket('3', symbol: 'F2')..zs = null,
+        socket('4', symbol: 'F3', shared: false),
+      ],
+    );
+    final app = AppData(openDatabase(null), '.');
+    await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
+    await t.pumpAndSettle();
+    expect(find.text('Tylko braki (2)'), findsOneWidget);
+    await t.tap(find.text('Tylko braki (2)'));
+    await t.pumpAndSettle();
+    expect(find.text('Gniazdo 1'), findsNothing);
+    expect(find.text('Gniazdo 3'), findsOneWidget);
+
+    await t.tap(find.text('Następny brak'));
+    await t.pumpAndSettle();
+    expect(find.text('Punkt w obwodzie F2'), findsOneWidget);
+    await t.tap(find.text('Następny brak'));
+    await t.pumpAndSettle();
+    expect(find.text('Wyłącznik'), findsOneWidget);
+
+    await t.tap(find.text('Zwiń wszystko'));
+    await t.pumpAndSettle();
+    expect(find.text('Rozwiń wszystko'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('zabezpieczenie i producent dla zaznaczonych obwodów', (t) async {
+    t.view
+      ..physicalSize = const Size(1300, 1200)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final p = Protocol(
+      circuits: [
+        socket('1', shared: false),
+        socket('2', symbol: 'F2', shared: false),
+        socket('3', symbol: 'F2'),
+      ],
+    );
+    final app = AppData(openDatabase(null), '.');
+    await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
+    await t.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      await t.tap(find.byType(Checkbox).at(i));
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.text('Zabezpieczenie i producent'));
+    await t.pumpAndSettle();
+    final sheet = find.text('Zaznaczone obwody: 2');
+    expect(sheet, findsOneWidget);
+    for (final label in ['C', 'Eaton', 'PL6', 'Ustaw']) {
+      await t.tap(find.text(label).last);
+      await t.pumpAndSettle();
+    }
+    expect(
+      p.circuits.map((c) => (c.type, c.amps, c.maker, c.breaker)).toSet(),
+      {('C', 16.0, 'Eaton', 'PL6')},
+    );
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('obwód za różnicówką nie pyta, za którą stoi', (t) async {
+    t.view
+      ..physicalSize = const Size(1300, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final p = Protocol(
+      circuits: [
+        device(),
+        socket('1', shared: false)
+          ..rcdMa = 30
+          ..rcdShared = true
+          ..rcdFrom = 'd',
+      ],
+    );
+    final app = AppData(openDatabase(null), '.');
+    await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
+    await t.pumpAndSettle();
+    expect(find.textContaining('nie wiadomo, za którą'), findsNothing);
   });
 }

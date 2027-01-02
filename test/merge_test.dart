@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:obwod/modules/protocols/data/merge.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
-import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/merge_points.dart';
 
 void main() {
@@ -97,50 +96,5 @@ void main() {
       'L3-PE': '300',
       'N-PE': '500',
     });
-  });
-
-  testWidgets('wiersze zaznacza się na liście pomiarów', (tester) async {
-    tester.view
-      ..physicalSize = const Size(1400, 900)
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final p = Protocol(
-      circuits: [
-        Circuit(id: 'a', zs: 0.45),
-        Circuit(id: 'b', pe: 0.2),
-      ],
-    );
-    final marked = <String>{};
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: StatefulBuilder(
-            builder: (context, refresh) => CircuitTable(
-              p,
-              groupCircuits(p.circuits),
-              Test.loop,
-              sheet: true,
-              numbers: const {'a': 1, 'b': 2},
-              selected: null,
-              onSelect: (_) {},
-              change: (f) => f(),
-              onEdit: (_) {},
-              onDuplicate: (_) {},
-              onRemove: (_) {},
-              marked: marked,
-              onMark: (c) => refresh(
-                () => marked.contains(c.id)
-                    ? marked.remove(c.id)
-                    : marked.add(c.id),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.byType(Checkbox).first);
-    await tester.tap(find.byType(Checkbox).last);
-    await tester.pump();
-    expect(marked, {'a', 'b'});
   });
 }

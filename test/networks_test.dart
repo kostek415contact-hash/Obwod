@@ -1,18 +1,13 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:obwod/main.dart';
 
 import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/protocols/data/defaults.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/pdf/protocol_pdf.dart';
-
-import 'support/nav.dart';
-import 'support/table_view.dart';
 
 void main() {
   Circuit point(String name, {String network = ''}) =>
@@ -67,44 +62,6 @@ void main() {
     applyProtocolData(app, p);
     expect(p.inspector, 'Jan Testowy');
     expect(differsFromData(app, p), isFalse);
-  });
-
-  testWidgets('RCD pokazuje punkty z pomiarem, reszta na życzenie', (t) async {
-    t.view.physicalSize = const Size(1280, 800);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    final app = AppData(openDatabase(null), '.');
-    await t.pumpWidget(ObwodApp(app));
-    await openModule(t, 'Protokoły');
-    await newProtocol(t);
-    await t.pumpAndSettle();
-    await t.tap(protocolStep('Pomiary'));
-    await t.pumpAndSettle();
-    // w arkuszu nie ma drzewa: widok jednego badania włącza się przełącznikiem
-    await t.tap(find.text('Arkusz'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Wczytaj'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Z opisu'));
-    await t.pumpAndSettle();
-    await t.enterText(
-      find.byType(TextField).first,
-      'pokój 3 gniazda B16 rcd 30 mA typ A',
-    );
-    await t.pumpAndSettle();
-    await t.ensureVisible(find.textContaining('Dodaj punkty'));
-    await t.pumpAndSettle();
-    await t.tap(find.textContaining('Dodaj punkty'));
-    await t.pumpAndSettle();
-    await showTable(t);
-    await t.tap(find.text('RCD').first);
-    await t.pumpAndSettle();
-    // badanie RCD ma własną pozycję, obwody są za nią
-    expect(find.text('Gniazdo 1 (RCD)'), findsOneWidget);
-    expect(find.text('Gniazdo 2'), findsNothing);
-    await t.tap(find.text('Pokaż też punkty bez pomiaru (3)'));
-    await t.pumpAndSettle();
-    expect(find.text('Gniazdo 2'), findsOneWidget);
   });
 
   test('izolacji jest tyle, ile bezpieczników', () {

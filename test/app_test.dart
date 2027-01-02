@@ -1042,31 +1042,17 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(protocolStep('Pomiary'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Punkt'));
+      await t.tap(find.text('Dodaj punkty'));
       await t.pumpAndSettle();
-      await t.ensureVisible(find.text('Jeden punkt: wszystkie pola'));
+      await t.tap(find.textContaining('Dodaj (1)'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Jeden punkt: wszystkie pola'));
+      await t.tap(find.text('Zamknij'));
       await t.pumpAndSettle();
-      for (final (key, value) in [
-        ('Pętla zwarcia Zs [Ω]', '1,2'),
-        ('L-N 0', '500'),
-      ]) {
-        final field = find.byKey(ValueKey(key));
-        await t.ensureVisible(field);
-        await t.enterText(field, value);
-      }
-      final fill = find.text('Uzupełnij puste pierwszą wartością');
-      // najpierw koniec przewijania do pola z kursorem, potem do przycisku
-      await t.pumpAndSettle();
-      await t.ensureVisible(fill);
-      await t.pumpAndSettle();
-      await t.tap(fill);
-      await t.pump();
-      expect(find.text('Ocena: pozytywna'), findsOneWidget);
-      await t.tap(find.text('Zapisz'));
-      await t.pumpAndSettle();
-      expect(app.protocols.all().single.circuits.single.zs, 1.2);
+      expect(app.protocols.all().single.circuits, isNotEmpty);
+      expect(
+        find.text('Następny brak'),
+        size.width < 600 ? findsNothing : findsOneWidget,
+      );
       expect(t.takeException(), isNull);
     });
   }

@@ -4,8 +4,7 @@ extension _Document on _ProtocolEditorState {
   Future<void> search() async {
     final found = await findPoint(context, p);
     if (found == null || !mounted) return;
-    tabs.animateTo(2);
-    await edit(found);
+    show(found);
   }
 
   /// Stałe dane ustawia się w jednym miejscu; do istniejącego protokołu
@@ -62,7 +61,7 @@ extension _Document on _ProtocolEditorState {
     if (choice is Gap && mounted) {
       final point = choice.circuit;
       if (point != null) {
-        await edit(point);
+        show(point);
       } else {
         tabs.animateTo(stepOf(choice));
       }

@@ -37,40 +37,11 @@ extension _Selection on _MeasurementsState {
     });
   }
 
-  void apply(String done, VoidCallback run) {
-    final before = snapshot();
-    widget.change(run);
-    offerUndo(done, before);
-  }
-
   Future<void> merge(List<Circuit> points) async {
     final before = snapshot();
     final done = await mergePoints(context, widget.p, widget.change, points);
     if (!done || !mounted) return;
-    select(null);
     offerUndo('Połączono punkty', before);
-  }
-
-  Future<void> removeMarked(List<Circuit> picked) async {
-    if (!await confirm(context, 'Usunąć punkty (${picked.length})?')) return;
-    if (!mounted) return;
-    apply('Usunięto punkty', () => removePoints(widget.p, picked));
-    select(null);
-  }
-
-  Widget selectionBar({required bool wide}) {
-    final picked = [
-      for (final c in widget.p.ordered)
-        if (marked!.contains(c.id)) c,
-    ];
-    return SelectionBar(
-      picked: picked,
-      wide: wide,
-      apply: apply,
-      onMerge: () => merge(picked),
-      onRemove: () => removeMarked(picked),
-      onCancel: () => select(null),
-    );
   }
 
   /// Fazy jednego obwodu w osobnych punktach: połączenie jednym przyciskiem.

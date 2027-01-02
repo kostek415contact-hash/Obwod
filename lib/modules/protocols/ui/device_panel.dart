@@ -9,6 +9,7 @@ import 'package:obwod/modules/protocols/data/products.dart';
 import 'package:obwod/modules/protocols/data/quick_add.dart';
 
 import 'package:obwod/modules/protocols/data/breakers.dart';
+import 'package:obwod/modules/protocols/data/history.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/data/rcd_split.dart';
 import 'package:obwod/modules/protocols/data/rcd_tree.dart';
@@ -17,7 +18,6 @@ import 'package:obwod/modules/protocols/data/shared.dart';
 part 'device_panel_extras.dart';
 
 const _amps = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63];
-final _time5 = RegExp(r'(; )?RCD przy 5×IΔn: \d+ ms');
 
 /// Co pokazuje panel: samotny wyłącznik, cały obwód z wieloma punktami albo
 /// jeden punkt w obwodzie.
@@ -32,20 +32,18 @@ class DevicePanel extends StatelessWidget {
     super.key,
     required this.change,
     required this.typed,
-    required this.onMore,
     required this.onDuplicate,
     required this.onRemove,
     this.onClose,
     this.kind = PanelKind.single,
     this.onAddPoint,
-    this.onMerge,
     this.protocols = const [],
   });
 
   final Protocol p;
   final Circuit c;
   final void Function(VoidCallback) change, typed;
-  final VoidCallback onMore, onDuplicate, onRemove;
+  final VoidCallback onDuplicate, onRemove;
 
   /// Wszystkie protokoły: producenci i własne zabezpieczenia użyte wcześniej.
   final List<Protocol> protocols;
@@ -58,43 +56,6 @@ class DevicePanel extends StatelessWidget {
 
   /// Dopisanie kolejnego gniazdka do tego bezpiecznika.
   final VoidCallback? onAddPoint;
-
-  /// Ta sama różnicówka zapisana drugi raz: oba wpisy stają się jednym.
-  final void Function(Circuit other)? onMerge;
-
-  Widget sameDevice(BuildContext context) {
-    final numbers = rcdNumbers(p.circuits);
-    final others = [
-      for (final o in p.circuits)
-        if (rcdOnly(o) && o.id != c.id && o.board == c.board) o,
-    ];
-    if (others.isEmpty || onMerge == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'To ta sama różnicówka co (połącz)',
-            style: Theme.of(context).textTheme.labelMedium,
-          ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final o in others)
-                ActionChip(
-                  avatar: const Icon(Icons.merge, size: 16),
-                  label: Text('RCD${numbers[o.id]}'),
-                  onPressed: () => onMerge!(o),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 
   /// Zmiana w obwodzie idzie do wszystkich jego punktów.
   void apply(void Function(VoidCallback) how, VoidCallback run) => how(() {
@@ -211,40 +172,6 @@ class DevicePanel extends StatelessWidget {
     }
   }
 
-  void time5(String v) {
-    final n = parseNumber(v);
-    c.note = c.note.replaceAll(_time5, '').replaceFirst(RegExp('^; '), '');
-    if (n == null) return;
-    final line = 'RCD przy 5×IΔn: ${formatNumber(n, 0)} ms';
-    c.note = c.note.isEmpty ? line : '${c.note}; $line';
-  }
-
-  /// Różnicówki, za którymi ta pozycja może stać.
-  List<(String, String)> parents() {
-    final numbers = rcdNumbers(p.circuits);
-    return [
-      ('', 'brak'),
-      for (final o in p.circuits)
-        if (rcdOnly(o) &&
-            o.id != c.id &&
-            o.board == c.board &&
-            (!ownRcd || canFeed(p.circuits, o, c)))
-          (o.id, 'RCD${numbers[o.id]}'),
-    ];
-  }
-
-  Widget behindWhat(BuildContext context, String title) => chips<String>(
-    context,
-    title,
-    parents(),
-    rcdSource(p.circuits, c)?.id ?? '',
-    (id) => placeUnder(
-      p.circuits,
-      c,
-      p.circuits.where((o) => o.id == id).firstOrNull,
-    ),
-  );
-
   List<Widget> rcdFields(BuildContext context) => [
     chips<int?>(
       context,
@@ -267,7 +194,12 @@ class DevicePanel extends StatelessWidget {
     tick('Selektywna (S)', c.selective, (v) => rcdData(() => c.selective = v)),
     pair(
       reading('t', 't IΔn [ms]', c.rcdTime, (v) => c.rcdTime = v),
-      field('t5', 't 5×IΔn [ms]', formatNumber(c.rcdTime5, 0), time5),
+      field(
+        't5',
+        't 5×IΔn [ms]',
+        formatNumber(c.rcdTime5, 0),
+        (v) => c.rcdTime5 = parseNumber(v),
+      ),
     ),
     pair(
       reading('ia', 'IΔ [mA]', c.rcdTrip, (v) => c.rcdTrip = v),
@@ -296,40 +228,6 @@ class DevicePanel extends StatelessWidget {
     ),
     pair(reading('pe', 'R PE [Ω]', c.pe, (v) => c.pe = v)),
   ];
-
-  /// Do którego bezpiecznika należy punkt.
-  Widget whichBreaker(BuildContext context) {
-    final seen = <String>{};
-    final others = [
-      for (final o in p.circuits)
-        if (!rcdOnly(o) &&
-            o.board == c.board &&
-            (o.symbol.isNotEmpty || (isoOnly(o) && o.id != c.id)) &&
-            seen.add(breakerKey(p.circuits, o)))
-          o,
-    ];
-    final mine = breakerKey(p.circuits, c);
-    return chips<String>(
-      context,
-      'Obwód (bezpiecznik)',
-      [
-        ('', 'osobny'),
-        for (final o in others)
-          (breakerKey(p.circuits, o), o.symbol.isEmpty ? o.name : o.symbol),
-      ],
-      pointsOf(p.circuits, c).length > 1 ? mine : '',
-      (key) {
-        if (key == '') {
-          if (pointsOf(p.circuits, c).length > 1) leaveBreaker(p.circuits, c);
-          return;
-        }
-        final target = others
-            .where((o) => breakerKey(p.circuits, o) == key)
-            .firstOrNull;
-        if (target != null) joinBreaker(p.circuits, [c], target);
-      },
-    );
-  }
 
   List<Widget> breakerFields(BuildContext context) {
     // w obwodzie izolacja może być zapisana przy innym punkcie niż ten z RCBO
@@ -421,6 +319,7 @@ class DevicePanel extends StatelessWidget {
         ? p.circuits.where((o) => o.rcdFrom == c.id && o.id != c.id).length
         : 0;
     final why = explain(p, c);
+    final unusual = unusualOf(p, c, earlier(p, protocols)).toList();
     return SingleChildScrollView(
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -444,6 +343,19 @@ class DevicePanel extends StatelessWidget {
               why.join('; '),
               style: TextStyle(color: theme.colorScheme.error),
             ),
+          for (final (reading, warning) in unusual) ...[
+            Row(
+              children: [
+                Icon(Icons.warning_amber, color: Colors.amber.shade700),
+                const SizedBox(width: 8),
+                Expanded(child: Text('Wynik nietypowy. $warning')),
+              ],
+            ),
+            TextButton(
+              onPressed: () => change(() => keepReading(p, c, reading)),
+              child: const Text('Zostaw, zmierzyłem tak'),
+            ),
+          ],
           if (kind != PanelKind.breaker) ...names(),
           if (!device && kind != PanelKind.point) symbolButton(context),
           if (boardsOf(p.circuits).length > 1 && kind != PanelKind.point)
@@ -456,8 +368,6 @@ class DevicePanel extends StatelessWidget {
             ),
           if (device) ...[
             ...rcdFields(context),
-            sameDevice(context),
-            behindWhat(context, 'Zasilana z różnicówki nadrzędnej'),
             const SizedBox(height: 8),
             Text('Za nią: $behind', style: theme.textTheme.bodySmall),
           ] else if (kind == PanelKind.point) ...[
@@ -469,11 +379,9 @@ class DevicePanel extends StatelessWidget {
                 style: theme.textTheme.bodySmall,
               ),
             network(context),
-            whichBreaker(context),
             more(context),
           ] else ...[
             ...breakerFields(context),
-            behindWhat(context, 'Stoi za'),
             tick('Z członem różnicowym (RCBO)', c.testsRcd, (on) {
               // wyłączenie nie kasuje wpisanych wyników po cichu
               if (on) {
@@ -496,7 +404,6 @@ class DevicePanel extends StatelessWidget {
                 style: theme.textTheme.bodySmall,
               ),
             if (c.testsRcd) ...rcdFields(context),
-            if (kind == PanelKind.single) whichBreaker(context),
             network(context),
             more(context),
           ],
@@ -509,11 +416,6 @@ class DevicePanel extends StatelessWidget {
                   onPressed: onAddPoint,
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('punkt w obwodzie'),
-                ),
-              if (kind != PanelKind.breaker)
-                TextButton(
-                  onPressed: onMore,
-                  child: const Text('Wszystkie pola'),
                 ),
               if (!device && kind != PanelKind.breaker)
                 TextButton(onPressed: onDuplicate, child: const Text('Powiel')),

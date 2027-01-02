@@ -1,40 +1,13 @@
 part of 'protocol_editor.dart';
 
 extension _Points on _ProtocolEditorState {
-  Future<void> add([String? floor, String? room]) async {
-    final one = await quickAdd(
-      context,
-      p,
-      change,
-      level: floor ?? p.circuits.lastOrNull?.level ?? '',
-      room: room ?? '',
-    );
-    if (one && mounted) addOne(floor, room);
-  }
-
-  /// Nowy punkt dziedziczy zabezpieczenia ostatniego w tym miejscu.
-  void addOne([String? floor, String? room]) {
-    final here = p.circuits.where(
-      (c) => floor == null || (c.level == floor && c.room == room),
-    );
-    final last = here.lastOrNull ?? p.circuits.lastOrNull;
-    final c =
-        last?.blankCopy(
-          name: here.isEmpty ? '' : followingName(p.circuits, last.name),
-        ) ??
-        Circuit(amps: 16);
-    // w nowym miejscu to zwykle inny obwód
-    if (here.isEmpty) {
-      c
-        ..isoShared = false
-        ..symbol = nextSymbol(p.circuits);
-    }
-    if (floor != null) {
-      c.level = floor;
-      c.room = room ?? '';
-    }
-    edit(c, added: true);
-  }
+  Future<void> add([String? floor, String? room]) => quickAdd(
+    context,
+    p,
+    change,
+    level: floor ?? p.circuits.lastOrNull?.level ?? '',
+    room: room ?? '',
+  );
 
   Future<void> series(String floor, String room) async {
     final added = await askSeries(
@@ -44,7 +17,7 @@ extension _Points on _ProtocolEditorState {
       room: room,
       own: ownProtections([...widget.app.protocols.peek(), p]),
       others: [
-        ('Jeden punkt', () => add(floor, room)),
+        ('Kilka punktów', () => add(floor, room)),
         ('Z jednego zdania', fromText),
         ('Ze starego protokołu', oldPoints),
         (
@@ -125,7 +98,7 @@ extension _Points on _ProtocolEditorState {
 
   Future<void> fix(Gap g) async {
     if (g.circuit case final point?) {
-      await edit(point);
+      show(point);
     } else {
       tabs.animateTo(stepOf(g));
     }

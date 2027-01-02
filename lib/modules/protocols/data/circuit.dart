@@ -138,6 +138,15 @@ class Circuit {
     return m == null ? null : double.parse(m[1]!);
   }
 
+  set rcdTime5(double? v) {
+    note = note
+        .replaceAll(RegExp(r'(; )?RCD przy 5×IΔn: \d+ ms'), '')
+        .replaceFirst(RegExp('^; '), '');
+    if (v == null) return;
+    final line = 'RCD przy 5×IΔn: ${formatNumber(v, 0)} ms';
+    note = note.isEmpty ? line : '$note; $line';
+  }
+
   /// Czas RCD do wydruku i list; sam pomiar przy 5×IΔn jest tak oznaczony.
   String get rcdTimeText => [
     if (rcdTime != null) formatNumber(rcdTime, 0),

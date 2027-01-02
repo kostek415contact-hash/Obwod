@@ -250,54 +250,35 @@ wydruku są świadectwa.
 **69. „Wczytaj” → „Z MPI-520”, wybierz „Uzupełnię przy każdym obwodzie”.**
 *Wynik:* punkty po kolei; dotknięcie prądu przechodzi do następnego.
 
-**70. Nad tabelą „Łącz”, zaznacz pętlę i izolację jednego obwodu, „Połącz”.**
-*Wynik:* jeden punkt z oboma wynikami; drugi import pliku go nie dubluje.
+**70. „Wczytaj” → `.val6` z pętlą i izolacją jednego obwodu, przeciągnij jeden
+wiersz na drugi.** *Wynik:* jeden punkt z oboma wynikami; drugi import pliku go
+nie dubluje.
 
 **71. Nowy protokół, wczytaj `.val6` z pętlą i RCD.** *Wynik:* RCD to osobne
-punkty „(RCD)” bez Zs; w zakładce „RCD” są tylko one. W oknie uzupełniania
-osobno „Wyłącznik” i „Różnicówka”.
+różnicówki bez Zs, obwody stoją osobno.
 
-**72. Nad pomiarami jeden pasek i przycisk „Do uzupełnienia”; „⋯” →
-„Zaznacz punkty” dla trzech faz izolacji.** *Wynik:* jeden punkt 3-fazowy z L1–L3,
-nic nie ginie.
+**72. „„name” ma fazy w osobnych punktach” → „Połącz w jeden”.** *Wynik:* jeden
+punkt 3-fazowy z L1–L3, nic nie ginie.
 
-**73. „+ Punkt” → Gniazdo, 3 sztuki, B16, RCD „Nowa” → „Dodaj”.** *Wynik:*
-okno zostaje; na liście są 3 gniazda i osobny punkt RCD.
+**73. „⋯” → „Kilka punktów naraz” → Gniazdo, 3 sztuki, B16, RCD „Nowa” →
+„Dodaj”.** *Wynik:* okno zostaje; na liście są 3 gniazda i różnicówka.
 
-**74. Zaznacz 2–3 punkty (telefon: przytrzymaj) i zmień zabezpieczenie, RCD,
-pomieszczenie; potem „Usuń” i „Cofnij”.** *Wynik:* zmiana we wszystkich,
-wpisane pomiary zostają, „Cofnij” przywraca.
+**74. Zaznacz 2–3 obwody: ustaw zabezpieczenie i pomieszczenie, potem „Usuń” i
+„Cofnij”.** *Wynik:* zmiana we wszystkich punktach, pomiary zostają, „Cofnij”
+przywraca.
 
-**75. Na komputerze przeciągnij numer wiersza na inny wiersz.** *Wynik:* punkty
-łączą się; przy różnych wynikach program pyta, który zostaje.
+**75. Na komputerze Ctrl+N i Ctrl+Shift+N na kroku „Pomiary”.** *Wynik:*
+dodawanie punktów i seria.
 
-**76. W arkuszu wpisz nazwę w polu „+ nowy punkt” i naciśnij Enter, kilka razy
-pod rząd.** *Wynik:* punkty pojawiają się z zabezpieczeniem i RCD poprzedniego,
-kursor zostaje w polu.
+**76. Wpisz punktowi Zs kilka razy większe niż u sąsiadów w obwodzie.**
+*Wynik:* w panelu „Wynik nietypowy”; „Zostaw, zmierzyłem tak” je chowa.
 
-**77. Kliknij „Zab.” i ustaw B25, potem „RCD” i ustaw 30 mA A.** *Wynik:* dwa
-osobne okienka; wiersz z badaniem ma numer „RCD1” i nie ma zabezpieczenia,
-obwody za nim mają „za RCD1”. W okienku RCD
-przy badaniu zaznacz kilka wyłączników, odznacz jeden; przy obwodzie przełącz
-go na inną różnicówkę.
+**79. Nowy, pusty protokół → „Pomiary”.** *Wynik:* duże przyciski na start.
 
-**78. Prawy przycisk na wierszu, potem ołówek i „punkt tutaj” przy
-pomieszczeniu.** *Wynik:* działania dotyczą tego wiersza i tego pomieszczenia.
-
-**79. Nowy, pusty protokół → „Pomiary”.** *Wynik:* trzy duże przyciski.
-
-**80. Na telefonie ustaw zabezpieczenie z karty punktu i dodaj punkt polem pod
-listą.** *Wynik:* jak na komputerze.
-
-**81. Otwórz punkt → „Wszystkie pola” i w karcie „Różnicówka (RCD)” wybierz
-inną różnicówkę, potem „Zapisz”.** *Wynik:* w arkuszu „za RCD…” się zmienia.
-
-**82. Usuń kilka punktów nad wierszem z badaniem RCD.** *Wynik:* wiersz badania
-nie dostaje „brak: izolacji”.
+**82. Usuń kilka punktów nad różnicówką.** *Wynik:* różnicówka nie dostaje
+„brak: izolacji”.
 
 ## N. Pomiary od nowa (1.5.0)
-
-Uwaga: w testach 74–82 najpierw wyłącz przycisk „Drzewo”.
 
 **83. Otwórz stary protokół z pomiarami (niepodpisany).** *Wynik:* widać drzewo;
 punkty, które miały RCD i pętlę razem, są rozdzielone na różnicówkę i obwód, a
@@ -308,7 +289,7 @@ różnicówki, przy obwodzie tylko wyłącznika.
 
 **85. „+ Różnicówka”, potem „+ obwód tutaj”.** *Wynik:* obwód stoi pod nią.
 
-**86. Zmień „Stoi za” i przeciągnij inny obwód na pasek RCD (telefon:
+**86. Przeciągnij obwód na pasek RCD, a potem na „Bez różnicówki” (telefon:
 przytrzymaj).** *Wynik:* obwody zmieniają miejsce.
 
 **87. Wczytaj plik z miernika, zaznacz kilka obwodów „Bez różnicówki” i użyj
@@ -349,10 +330,10 @@ Zrób co najmniej: 1, 4–6, 21–23, 40–42, 46, 47, 52–55, 64 i 67.
      dwie pozycje, „Izolacja 1/4” i „Pomiar 1/4” z samym Zs. Wartości te same.
 101. Zaznacz izolację i kilka punktów, „Jeden obwód”: izolacja jest w nagłówku,
      punkty pod nią.
-102. RCD1 z samym IΔ, RCD2 z czasem: otwórz RCD1 i w „To ta sama różnicówka co”
-     dotknij RCD2. Zostaje jedna z oboma wynikami, obwody pod nią.
+102. RCD1 z samym IΔ, RCD2 z czasem: przeciągnij RCD2 na RCD1 i wybierz
+     „połącz”. Zostaje jedna z oboma wynikami, obwody pod nią.
 103. Przeciągnij różnicówkę na drugą: program pyta, czy połączyć, czy ustawić
-     za nią.
+     za nią. Na „Bez różnicówki” wraca na górny poziom.
 104. Po „Jeden obwód” albo połączeniu różnicówek dotknij „Cofnij”: wraca stan
      sprzed zmiany.
 105. Puste kółko: obok wiersza jest powód, np. „brak izolacji L-N, N-PE” albo
@@ -363,3 +344,20 @@ Zrób co najmniej: 1, 4–6, 21–23, 40–42, 46, 47, 52–55, 64 i 67.
 108. Wpisz Riso L-PE i dotknij „Uzupełnij puste”: L-N i N-PE dostają tę wartość.
 109. Obwód z dwoma punktami bez pełnej izolacji: „brak izolacji” jest tylko w
      nagłówku obwodu, nie przy punktach.
+110. Przeciągnij punkt na inny obwód (także z jednym punktem): tworzą jeden
+     obwód. Ikona rozdzielenia przy punkcie wyjmuje go z obwodu.
+111. Przy długim protokole dotknij „Różnicówka”, „Obwód” albo „obwód tutaj”:
+     lista przewija się do nowej pozycji.
+
+112. „Szybkie wpisywanie”: wpisz kilka wyników z rzędu, każdy zatwierdzając
+     „Enter”. Każdy trafia do kolejnego punktu.
+113. Gdy pętla jest kompletna, otwiera się od razu izolacja; przy wpisanym tylko
+     L-PE pole dotyczy L-N i N-PE, a L-PE się nie zmienia.
+114. „Szukaj punktu” i pozycja z listy braków przed PDF: schemat przewija się do
+     punktu i pokazuje jego panel.
+115. Zaznacz kilka obwodów → „Zabezpieczenie i producent”: zmienia się tylko to,
+     co wybrano, we wszystkich punktach tych obwodów.
+116. „Tylko braki”: zostają obwody i różnicówki z pustym kółkiem. „Następny
+     brak” przechodzi po nich od góry i w kółko.
+117. „Zwiń wszystko” i „Rozwiń wszystko”.
+118. Szybkie wpisywanie RCD: czas, „Enter”, prąd, „Enter”, 5×IΔn, „Enter”.

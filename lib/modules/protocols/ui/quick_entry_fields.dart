@@ -2,7 +2,11 @@ part of 'quick_entry.dart';
 
 extension _Fields on _QuickEntryState {
   void key(String k) {
-    final target = secondFocus.hasFocus ? second : value;
+    final target = secondFocus.hasFocus
+        ? second
+        : thirdFocus.hasFocus
+        ? third
+        : value;
     update(() => target.text = typed(target.text, k));
   }
 
@@ -12,7 +16,11 @@ extension _Fields on _QuickEntryState {
     bool first = false,
   }) => TextField(
     controller: controller,
-    focusNode: first ? focus : secondFocus,
+    focusNode: first
+        ? focus
+        : controller == third
+        ? thirdFocus
+        : secondFocus,
     autofocus: first,
     // znak „>” przy izolacji wymaga innej klawiatury
     keyboardType: usesKeypad
@@ -31,7 +39,7 @@ extension _Fields on _QuickEntryState {
     ),
     onChanged: (_) => update(() {}),
     // kursor zostaje w polu na kolejny punkt
-    onEditingComplete: enter,
+    onEditingComplete: () => after(controller),
   );
 
   /// Pasek pokazujący, jak blisko granicy jest odczyt.

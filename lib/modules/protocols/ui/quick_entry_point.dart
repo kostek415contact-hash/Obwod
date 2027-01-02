@@ -7,7 +7,7 @@ extension _Point on _QuickEntryState {
     children: [
       for (final t in Test.values)
         ChoiceChip(
-          label: Text(t.label),
+          label: Text('${t.label} (${QuickEntry.waiting(widget.p, t).length})'),
           selected: test == t,
           onSelected: (_) => switchTo(t),
         ),
@@ -72,6 +72,11 @@ extension _Point on _QuickEntryState {
             onPressed: () => Navigator.pop(context),
             child: const Text('Wróć do protokołu'),
           ),
+          if (QuickEntry.all(widget.p, test).isNotEmpty)
+            TextButton(
+              onPressed: review,
+              child: const Text('Przejdź po wszystkich, żeby poprawić'),
+            ),
         ],
       );
     }
@@ -109,7 +114,7 @@ extension _Point on _QuickEntryState {
           style: theme.textTheme.bodySmall,
         ),
         Text(
-          c.name.isEmpty ? 'Punkt bez nazwy' : c.name,
+          titleOf(c),
           style: short
               ? theme.textTheme.titleMedium
               : theme.textTheme.headlineSmall,
@@ -119,14 +124,22 @@ extension _Point on _QuickEntryState {
             'Zabezpieczenie '
                 '${protectionLabel(c.type, formatNumber(c.amps ?? c.ia))}',
           Test.rcd => 'RCD ${c.rcdMa} mA typ ${c.rcdType}',
-          Test.insulation => 'Próba ${c.testVoltage} V',
+          Test.insulation => [
+            'Próba ${c.testVoltage} V',
+            if (c.iso.isNotEmpty)
+              'wpisane: '
+                  '${c.iso.entries.map((e) => '${e.key} ${e.value}').join(', ')}',
+          ].join(' · '),
           Test.continuity => 'Ciągłość przewodu ochronnego',
         }),
         SizedBox(height: short ? 8 : 12),
         field(value, switch (test) {
           Test.loop => 'Zs [Ω]',
           Test.rcd => 'Czas zadziałania [ms]',
-          Test.insulation => 'Wszystkie pary [MΩ], np. >999',
+          Test.insulation =>
+            missing(c).isEmpty || missing(c).length == pairs(c).length
+                ? 'Wszystkie pary [MΩ], np. >999'
+                : '${missing(c).join(', ')} [MΩ], np. >999',
           Test.continuity => 'R PE [Ω]',
         }, first: true),
         // wstawia tylko do pola; zapis dopiero po „Dalej”
@@ -138,6 +151,8 @@ extension _Point on _QuickEntryState {
         if (test == Test.rcd) ...[
           const SizedBox(height: 10),
           field(second, 'Prąd zadziałania [mA]'),
+          const SizedBox(height: 10),
+          field(third, 'Czas przy 5×IΔn [ms], nieobowiązkowo'),
         ],
         const SizedBox(height: 8),
         if (test == Test.loop && preview?.zs != null && limit != null)
@@ -176,7 +191,7 @@ extension _Point on _QuickEntryState {
               selected: i == at,
               selectedTileColor: theme.colorScheme.secondaryContainer,
               leading: Text('${i + 1}'),
-              title: Text(c.name.isEmpty ? 'Punkt bez nazwy' : c.name),
+              title: Text(titleOf(c)),
               subtitle: Text(placeName(c.level, c.room)),
               trailing: QuickEntry.waiting(widget.p, test).contains(id)
                   ? null

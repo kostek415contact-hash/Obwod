@@ -100,11 +100,9 @@ const List<(String, List<(String, String)>)> shortcutHelp = [
   (
     'Pomiary',
     [
-      ('Enter, ↑, ↓', 'poruszanie po arkuszu'),
-      ('Tab', 'komórka w prawo'),
-      ('Ctrl+N', 'nowy punkt'),
+      ('Enter, ↑, ↓', 'w tabelach innych pomiarów'),
+      ('Ctrl+N', 'dodaj punkty'),
       ('Ctrl+Shift+N', 'seria punktów'),
-      ('Ctrl+D', 'powiel punkt bez odczytów'),
       ('Ctrl+Enter', 'szybkie wpisywanie: następny bez pomiaru'),
     ],
   ),

@@ -9,17 +9,14 @@ const _kinds = ['Gniazdo', 'Oświetlenie', 'Płyta', 'Piekarnik', 'Pralka'];
 const _breakers = [('B', 10), ('B', 16), ('B', 20), ('C', 16), ('C', 20)];
 const _currents = [10, 30, 100, 300];
 
-/// Dodawanie punktów bez zamykania okna. Zwraca true, gdy użytkownik woli
-/// wypełnić jeden punkt we wszystkich polach.
-Future<bool> quickAdd(
+/// Dodawanie punktów bez zamykania okna.
+Future<void> quickAdd(
   BuildContext context,
   Protocol p,
   void Function(VoidCallback) change, {
   String level = '',
   String room = '',
-}) async =>
-    await showSheet<bool>(context, (_) => _QuickAdd(p, change, level, room)) ??
-    false;
+}) => showSheet<void>(context, (_) => _QuickAdd(p, change, level, room));
 
 class _QuickAdd extends StatefulWidget {
   const _QuickAdd(this.p, this.change, this.level, this.room);
@@ -256,10 +253,6 @@ class _QuickAddState extends State<_QuickAdd> {
                   'Pojawią się: ${next.map((c) => c.name).join(', ')}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Jeden punkt: wszystkie pola'),
-              ),
             ],
           ),
         ),

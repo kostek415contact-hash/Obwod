@@ -9,7 +9,6 @@ import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/ui/protocol_editor.dart';
 
 import 'support/nav.dart';
-import 'support/table_view.dart';
 
 void main() {
   testWidgets('klienci na komputerze są tabelą', (t) async {
@@ -36,7 +35,6 @@ void main() {
     app.protocols.save(p);
     await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
     await t.pumpAndSettle();
-    await showTable(t);
     await t.tap(find.text('Struktura obiektu'));
     await t.pumpAndSettle();
     await t.tap(find.text('Salon'));

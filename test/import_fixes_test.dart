@@ -1,13 +1,11 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'package:obwod/modules/protocols/data/pe6.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/data/sonel.dart';
-import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/protocol_imports.dart';
 
 String _file(List<String> sql) {
@@ -125,45 +123,5 @@ void main() {
     expect(row.name, 'Pomiar 1/4');
     expect(row.get('r'), '8,64');
     expect(p.forms['earth'], '1');
-  });
-
-  testWidgets('podwójne kliknięcie otwiera punkt, pojedyncze nie', (t) async {
-    t.view.physicalSize = const Size(1600, 800);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    final p = Protocol(
-      circuits: [Circuit(name: 'Gniazdo', zs: 0.8, amps: null, rcdType: '')],
-    );
-    final opened = <String>[];
-    await t.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: CircuitTable(
-            p,
-            groupCircuits(p.circuits),
-            Test.loop,
-            sheet: true,
-            numbers: {p.circuits.single.id: 1},
-            selected: null,
-            onSelect: (_) {},
-            change: (f) => f(),
-            onEdit: (c) => opened.add(c.name),
-            onDuplicate: (_) {},
-            onRemove: (_) {},
-          ),
-        ),
-      ),
-    );
-    expect(find.text('brak: In zabezpieczenia, izolacji'), findsOneWidget);
-    await t.tap(find.text('1'));
-    await t.pump(const Duration(seconds: 1));
-    expect(opened, isEmpty);
-    // także nad polem z nazwą
-    await t.tap(find.text('Gniazdo'));
-    await t.pump(const Duration(milliseconds: 60));
-    await t.tap(find.text('Gniazdo'));
-    await t.pumpAndSettle();
-    expect(opened, ['Gniazdo']);
-    expect(t.takeException(), isNull);
   });
 }

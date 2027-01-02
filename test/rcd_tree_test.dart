@@ -125,7 +125,8 @@ void main() {
       await t.tap(find.text('→ RCD1'));
       await t.pumpAndSettle();
       expect(p.circuits.last.rcdFrom, 'd');
-      expect(find.text('Bez różnicówki'), findsNothing);
+      // nagłówek zostaje: tam przeciąga się to, co ma wyjść spod różnicówki
+      expect(find.text('za RCD1'), findsNothing);
 
       await t.tap(find.text('Gniazda'));
       await t.pumpAndSettle();

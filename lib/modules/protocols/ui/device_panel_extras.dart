@@ -217,7 +217,7 @@ extension _Extras on DevicePanel {
     tilePadding: EdgeInsets.zero,
     shape: const Border(),
     expandedCrossAxisAlignment: CrossAxisAlignment.start,
-    title: const Text('Więcej: próba, SELV, PEN, uwagi'),
+    title: const Text('Więcej: próba, SELV, PEN, miejsce, uwagi'),
     children: [
       chips<int>(
         context,
@@ -233,6 +233,22 @@ extension _Extras on DevicePanel {
       }),
       if (p.networkOf(c) != 'TN-C')
         tick('Bez osobnego PE (przewód PEN)', c.pen, (v) => c.pen = v),
+      pair(
+        field(
+          'building',
+          'Budynek',
+          c.building,
+          (v) => c.building = v,
+          number: false,
+        ),
+        field(
+          'floor',
+          'Piętro / część',
+          c.floor,
+          (v) => c.floor = v,
+          number: false,
+        ),
+      ),
       pair(field('note', 'Uwagi', c.note, (v) => c.note = v, number: false)),
     ],
   );

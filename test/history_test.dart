@@ -1,10 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:obwod/modules/protocols/data/history.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
-import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/keypad.dart';
 
 void main() {
@@ -82,50 +79,5 @@ void main() {
     expect(typed('1,5', ','), '1,5');
     expect(typed('12', '⌫'), '1');
     expect(typed('', '⌫'), '');
-  });
-
-  testWidgets('arkusz: Enter i strzałka w górę chodzą po wierszach', (t) async {
-    t.view.physicalSize = const Size(1400, 800);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    final p = Protocol(circuits: [point('A'), point('B')]);
-    await t.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: StatefulBuilder(
-            builder: (context, set) => CircuitTable(
-              p,
-              groupCircuits(p.circuits),
-              Test.loop,
-              sheet: true,
-              numbers: {p.circuits[0].id: 1, p.circuits[1].id: 2},
-              selected: null,
-              onSelect: (_) {},
-              change: (f) => set(f),
-              onEdit: (_) {},
-              onDuplicate: (_) {},
-              onRemove: (_) {},
-            ),
-          ),
-        ),
-      ),
-    );
-    // druga kolumna z polem to Zs
-    Finder field(int i) => find.byType(TextField).at(i);
-    final perRow = find.byType(TextField).evaluate().length;
-    expect(perRow, greaterThan(4));
-    await t.tap(field(1));
-    await t.enterText(field(1), '0,4');
-    await t.sendKeyEvent(LogicalKeyboardKey.enter);
-    await t.pump();
-    t.testTextInput.enterText('0,5');
-    await t.pump();
-    expect([p.circuits[0].zs, p.circuits[1].zs], [.4, .5]);
-    await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-    await t.pump();
-    t.testTextInput.enterText('0,6');
-    await t.pump();
-    expect(p.circuits[0].zs, .6);
-    expect(t.takeException(), isNull);
   });
 }

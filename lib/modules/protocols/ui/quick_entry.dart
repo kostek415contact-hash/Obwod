@@ -7,9 +7,11 @@ import 'package:obwod/app/app_data.dart';
 import 'package:obwod/core/ui/quick_picks.dart';
 import 'package:obwod/core/util/input.dart';
 import 'package:obwod/modules/protocols/data/history.dart';
+import 'package:obwod/modules/protocols/data/rcd_split.dart';
+import 'package:obwod/modules/protocols/data/shared.dart';
 import 'package:obwod/modules/protocols/ui/keypad.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
-import 'package:obwod/modules/protocols/ui/circuit_table.dart';
+import 'package:obwod/modules/protocols/ui/test_kind.dart';
 import 'package:obwod/modules/protocols/ui/protocols_screen.dart';
 import 'package:obwod/modules/protocols/ui/instructions_screen.dart';
 
@@ -35,17 +37,32 @@ class QuickEntry extends StatefulWidget {
   final List<String> points;
   final void Function(Circuit) save;
 
-  /// Czego brakuje dla tego badania, w kolejności drzewa.
+  /// Czego brakuje dla tego badania, w kolejności drzewa. Liczy się to samo,
+  /// co przy pustym kółku: także niepełny zestaw par izolacji.
   static List<String> waiting(Protocol p, Test test) => [
     for (final c in p.ordered)
       if (switch (test) {
         Test.loop => c.zs == null && !c.noLoop,
         Test.rcd => c.testsRcd && c.rcdTime == null,
-        Test.insulation => !c.isoShared && c.iso.isEmpty && c.riso == null,
-        Test.continuity => c.pe == null,
+        Test.insulation => p.assessCircuit(c).insulation == Verdict.incomplete,
+        Test.continuity => _has(c) && c.pe == null,
       })
         c.id,
   ];
+
+  /// Punkty, których to badanie w ogóle dotyczy.
+  static List<String> all(Protocol p, Test test) => [
+    for (final c in p.ordered)
+      if (switch (test) {
+        Test.loop => !c.noLoop || c.zs != null,
+        Test.rcd => c.testsRcd,
+        Test.insulation => p.assessCircuit(c).insulation != null,
+        Test.continuity => _has(c),
+      })
+        c.id,
+  ];
+
+  static bool _has(Circuit c) => !rcdOnly(c) && !isoOnly(c);
 
   @override
   State<QuickEntry> createState() => _QuickEntryState();
@@ -60,8 +77,10 @@ class _QuickEntryState extends State<QuickEntry> {
   int at = 0;
   final value = TextEditingController();
   final second = TextEditingController();
+  final third = TextEditingController();
   final focus = FocusNode();
   final secondFocus = FocusNode();
+  final thirdFocus = FocusNode();
 
   /// Wcześniejsze badania tego klienta, do podglądu obok nowego odczytu.
   late final older = earlier(widget.p, widget.app.protocols.peek());
@@ -69,6 +88,16 @@ class _QuickEntryState extends State<QuickEntry> {
   @override
   void initState() {
     super.initState();
+    // wybrane badanie bywa już kompletne: od razu to, w którym czegoś brak
+    if (points.isEmpty) {
+      for (final t in [Test.loop, Test.insulation, Test.rcd]) {
+        final open = QuickEntry.waiting(widget.p, t);
+        if (open.isEmpty) continue;
+        test = t;
+        points = open;
+        break;
+      }
+    }
     load();
   }
 
@@ -76,6 +105,8 @@ class _QuickEntryState extends State<QuickEntry> {
   void dispose() {
     value.dispose();
     second.dispose();
+    third.dispose();
+    thirdFocus.dispose();
     focus.dispose();
     secondFocus.dispose();
     super.dispose();
@@ -88,6 +119,7 @@ class _QuickEntryState extends State<QuickEntry> {
   void load() {
     value.clear();
     second.clear();
+    third.clear();
     if (at >= points.length) return;
     final c = current;
     switch (test) {
@@ -96,12 +128,39 @@ class _QuickEntryState extends State<QuickEntry> {
       case Test.rcd:
         value.text = formatNumber(c.rcdTime, 3);
         second.text = formatNumber(c.rcdTrip, 3);
+        third.text = formatNumber(c.rcdTime5, 0);
       case Test.insulation:
+        // przy niepełnym zestawie pole zostaje puste: wynik jednej pary nie
+        // może sam przejść na niezmierzone
         final all = c.iso.values.toSet();
-        if (all.length == 1) value.text = all.single;
+        if (missing(c).isEmpty && all.length == 1) value.text = all.single;
       case Test.continuity:
         value.text = formatNumber(c.pe, 3);
     }
+  }
+
+  List<String> pairs(Circuit c) =>
+      isolationPairs(c.phases, widget.p.networkOf(c), pen: c.pen);
+
+  List<String> missing(Circuit c) => [
+    for (final pair in pairs(c))
+      if (parseInsulation(c.iso[pair] ?? '') == null) pair,
+  ];
+
+  /// Nazwa na ekranie: różnicówka bez nazwy to „RCD2”.
+  String titleOf(Circuit c) {
+    final name = c.name.isNotEmpty
+        ? c.name
+        : rcdOnly(c)
+        ? 'RCD${rcdNumbers(widget.p.circuits)[c.id]}'
+        : 'Punkt bez nazwy';
+    return c.symbol.isEmpty ? name : '${c.symbol} · $name';
+  }
+
+  /// Poprawianie: wszystkie punkty, także już zmierzone.
+  void review() {
+    points = QuickEntry.all(widget.p, test);
+    go(0);
   }
 
   /// Punkt z wpisanymi wartościami; null, gdy nie ma czego zapisać.
@@ -115,14 +174,13 @@ class _QuickEntryState extends State<QuickEntry> {
       case Test.rcd:
         c.rcdTime = parseNumber(text);
         c.rcdTrip = parseNumber(second.text) ?? c.rcdTrip;
+        if (parseNumber(third.text) case final t5?) c.rcdTime5 = t5;
         if (c.rcdTime == null) return null;
       case Test.insulation:
         if (parseInsulation(text) == null) return null;
-        for (final pair in isolationPairs(
-          c.phases,
-          widget.p.networkOf(c),
-          pen: c.pen,
-        )) {
+        // uzupełnia braki; zmierzone pary zmienia dopiero, gdy są wszystkie
+        final open = missing(c);
+        for (final pair in open.isEmpty ? pairs(c) : open) {
           c.iso[pair] = text;
         }
       case Test.continuity:
@@ -133,6 +191,11 @@ class _QuickEntryState extends State<QuickEntry> {
   }
 
   void go(int to) {
+    // nowe pole przejmuje klawiaturę tylko, gdy widzi zmianę kursora: bez
+    // tego po „Enter” pisanie trafiało w próżnię
+    focus.unfocus();
+    secondFocus.unfocus();
+    thirdFocus.unfocus();
     setState(() {
       at = to;
       load();
@@ -160,6 +223,17 @@ class _QuickEntryState extends State<QuickEntry> {
     test = t;
     points = QuickEntry.waiting(widget.p, t);
     go(0);
+  }
+
+  /// Przy RCD „Enter” przechodzi przez trzy pola, dopiero z ostatniego dalej.
+  void after(TextEditingController field) {
+    if (test == Test.rcd && field == value) {
+      secondFocus.requestFocus();
+    } else if (test == Test.rcd && field == second) {
+      thirdFocus.requestFocus();
+    } else {
+      enter();
+    }
   }
 
   void clearValue() => setState(value.clear);

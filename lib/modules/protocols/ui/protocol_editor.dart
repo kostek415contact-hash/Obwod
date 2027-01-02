@@ -24,11 +24,11 @@ import 'package:obwod/core/ui/widgets.dart';
 import 'package:obwod/core/ui/basics.dart';
 import 'package:obwod/modules/clients/ui/client_picker.dart';
 import 'package:obwod/modules/sync/data/presence.dart';
-import 'package:obwod/modules/protocols/ui/circuit_editor.dart';
 import 'package:obwod/modules/protocols/ui/costing_screen.dart';
 import 'package:obwod/modules/protocols/data/protocol_files.dart';
 import 'package:obwod/modules/protocols/pdf/protocol_pdf.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
+import 'package:obwod/modules/protocols/ui/test_kind.dart';
 import 'package:obwod/modules/protocols/data/rcd_tree.dart';
 import 'package:obwod/modules/protocols/ui/signature.dart';
 import 'package:obwod/modules/protocols/ui/protocol_imports.dart';
@@ -48,7 +48,6 @@ import 'package:obwod/modules/protocols/ui/supply_section.dart';
 import 'package:obwod/modules/protocols/ui/summary_step.dart';
 import 'package:obwod/modules/protocols/ui/approval.dart';
 import 'package:obwod/modules/protocols/ui/instructions_screen.dart';
-import 'package:obwod/modules/protocols/ui/circuit_table.dart';
 import 'package:obwod/modules/protocols/ui/series_dialog.dart';
 import 'package:obwod/modules/protocols/ui/quick_add.dart';
 import 'package:obwod/modules/protocols/ui/surveys.dart';
@@ -86,7 +85,13 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         : 2,
   )..addListener(() => setState(() {}));
 
-  final selecting = ValueNotifier(false);
+  /// Punkt do pokazania na schemacie; odbiera go zakładka pomiarów.
+  final jump = ValueNotifier<String?>(null);
+
+  void show(Circuit c) {
+    tabs.animateTo(2);
+    jump.value = c.id;
+  }
 
   late final presence = EditPresence(widget.app, 'protocol', p.id);
 
@@ -112,7 +117,6 @@ class _ProtocolEditorState extends State<ProtocolEditor>
   void dispose() {
     _refresh?.cancel();
     tabs.dispose();
-    selecting.dispose();
     presence.stop();
     super.dispose();
   }
@@ -194,56 +198,6 @@ class _ProtocolEditorState extends State<ProtocolEditor>
       });
     }),
   ];
-
-  /// Otwiera punkt i przechodzi po kolejnych, póki użytkownik o to prosi.
-  /// [added] to punkt, którego jeszcze nie ma w protokole.
-  Future<void> edit(Circuit circuit, {bool added = false}) async {
-    while (true) {
-      final order = p.ordered;
-      final at = order.indexWhere((c) => c.id == circuit.id);
-      final result = await Navigator.push<(Circuit, int)>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => CircuitEditor(
-            p,
-            circuit,
-            own: ownProtections(widget.app.protocols.peek()),
-            known: [
-              for (final other in widget.app.protocols.peek())
-                ...other.circuits,
-            ],
-            presence: presence,
-            position: added ? order.length : at,
-            count: order.length + (added ? 1 : 0),
-          ),
-        ),
-      );
-      if (result == null || !mounted) return;
-      final (saved, step) = result;
-      change(() {
-        final i = p.circuits.indexWhere((c) => c.id == saved.id);
-        if (i < 0) {
-          p.circuits.add(saved);
-        } else {
-          followRcd(p.circuits, p.circuits[i], saved);
-          p.circuits[i] = saved;
-        }
-        prepareRcd(p.circuits);
-        // nowy bezpiecznik to nowy pomiar izolacji
-        if (saved.symbol != circuit.symbol || i < 0) {
-          balanceInsulation(p.circuits);
-        }
-      });
-      if (step == 0) return;
-      // po zapisie punkt mógł zmienić pomieszczenie, więc liczymy od nowa
-      final after = p.ordered;
-      final next = after.indexWhere((c) => c.id == saved.id) + step;
-      added = next >= after.length;
-      circuit = added
-          ? saved.blankCopy(name: followingName(p.circuits, saved.name))
-          : after[next];
-    }
-  }
 
   /// Odświeża pole uwag po dopisaniu zaleceń.
   int notesFilled = 0;
@@ -329,20 +283,6 @@ class _ProtocolEditorState extends State<ProtocolEditor>
           ),
         ],
       ),
-      // na dużym ekranie „Punkt” jest w pasku nad tabelą
-      floatingActionButton:
-          tabs.index != 2 || MediaQuery.sizeOf(context).width >= 900
-          ? null
-          : ValueListenableBuilder(
-              valueListenable: selecting,
-              builder: (_, on, button) =>
-                  on ? const SizedBox.shrink() : button!,
-              child: FloatingActionButton.extended(
-                onPressed: add,
-                icon: const Icon(Icons.add),
-                label: const Text('Punkt'),
-              ),
-            ),
       bottomNavigationBar: rail ? null : StepFooter(tabs),
       body: EditArea(
         presence,
@@ -403,6 +343,16 @@ class _ProtocolEditorState extends State<ProtocolEditor>
         const SingleActivator(LogicalKeyboardKey.keyP, control: true): pdf,
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): search,
         const SingleActivator(LogicalKeyboardKey.keyZ, control: true): undo,
+        const SingleActivator(LogicalKeyboardKey.keyN, control: true): () {
+          if (tabs.index == 2) add();
+        },
+        const SingleActivator(
+          LogicalKeyboardKey.keyN,
+          control: true,
+          shift: true,
+        ): () {
+          if (tabs.index == 2) series('', '');
+        },
         const SingleActivator(LogicalKeyboardKey.f1): () =>
             InstructionsScreen.show(
               context,

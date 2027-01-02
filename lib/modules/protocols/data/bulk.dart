@@ -16,6 +16,28 @@ void setProtection(Iterable<Circuit> points, String type, double amps) {
   }
 }
 
+/// Wspólne dane wyłączników; null zostawia to, co było.
+void setBreakers(
+  Iterable<Circuit> points, {
+  String? type,
+  double? amps,
+  String? maker,
+  String? model,
+}) {
+  for (final c in points) {
+    if (rcdOnly(c)) continue;
+    if (type != null) c.type = type;
+    if (amps != null) c.amps = amps;
+    if (maker != null && maker != c.maker) {
+      c
+        ..maker = maker
+        // model innego producenta nie pasuje
+        ..breaker = '';
+    }
+    if (model != null) c.breaker = model;
+  }
+}
+
 /// Ustawia różnicówkę ([ma] null: brak). Zwraca liczbę punktów pominiętych,
 /// bo „brak” skasowałby wpisane w nich badanie.
 int setRcd(Iterable<Circuit> points, int? ma, String type) {

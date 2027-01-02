@@ -1,5 +1,42 @@
 # Zmiany
 
+## 1.6.0
+
+- Usunięty stary wygląd pomiarów: arkusz, listy, przełącznik „Drzewo” i okno
+  „Wszystkie pola”. Zostaje jeden widok.
+- Zaznaczonym obwodom można zmienić pomieszczenie albo je usunąć (z „Cofnij”).
+- Ostrzeżenie o nietypowym wyniku jest w panelu punktu.
+- „⋯” → „Kilka punktów naraz”.
+- Poprawione Ctrl+N i Ctrl+Shift+N.
+
+## 1.5.5
+
+- Zaznaczonym obwodom można naraz ustawić charakterystykę, prąd, producenta i
+  model.
+- „Tylko braki”, „Następny brak” oraz zwijanie i rozwijanie wszystkich obwodów.
+- Szybkie wpisywanie RCD ma czas przy 5×IΔn; „Enter” przechodzi przez trzy
+  pola i dopiero potem do następnej różnicówki.
+- Obwód przypisany do różnicówki nie pokazuje już „nie wiadomo, za którą”.
+
+## 1.5.4
+
+- Z panelu zniknęły „Stoi za”, „Zasilana z różnicówki nadrzędnej”, „To ta sama
+  różnicówka co”, „Obwód (bezpiecznik)” i „Wszystkie pola”: to samo robi się na
+  schemacie.
+- Punkt upuszczony na obwód z jednym punktem łączy się z nim; ikona przy punkcie
+  wyjmuje go z obwodu. „Bez różnicówki” jest widoczne zawsze.
+- Budynek i piętro są w „Więcej”.
+- Po dodaniu różnicówki albo obwodu lista przewija się do nowej pozycji.
+- Szybkie wpisywanie: po „Enter” dało się wpisać tylko pierwszy wynik, reszta
+  ginęła. Naprawione.
+- Szybkie wpisywanie liczy braki tak jak schemat (także brakujące pary
+  izolacji, które uzupełnia bez ruszania zmierzonych), samo przechodzi do
+  badania z brakami, pokazuje liczniki i pozwala przejść po wszystkich.
+- „Szukaj punktu” i lista braków przed PDF prowadzą do punktu na schemacie, nie
+  do starego edytora.
+- W widoku drzewa można zmienić układ sieci dla wszystkich punktów.
+- Z menu w drzewie zniknęło „Zaznacz punkty”, które tam nic nie robiło.
+
 ## 1.5.3
 
 - Łączenie różnicówek: w panelu różnicówki „To ta sama różnicówka co” (RCD2,
