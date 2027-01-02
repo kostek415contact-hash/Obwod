@@ -1,5 +1,5 @@
 /// Zgodna z pubspec.yaml (pilnuje tego test/version_test.dart).
-const _version = '1.5.0';
+const _version = '1.5.1';
 
 /// Numer kompilacji na GitHubie. Ma go tylko wersja testowa (gałąź `test`).
 const _build = String.fromEnvironment('BUILD');

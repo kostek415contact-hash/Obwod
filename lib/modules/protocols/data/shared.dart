@@ -43,12 +43,23 @@ List<String> missingShared(List<Circuit> all) {
 /// Przed usunięciem punktu jego badania przejmuje następny z tej grupy.
 void handOver(List<Circuit> all, Circuit removed) {
   final others = all.where((c) => c.id != removed.id);
-  if (!removed.isoShared) {
+  final same = [
+    for (final c in others)
+      if (removed.symbol.isNotEmpty &&
+          !rcdOnly(c) &&
+          c.board == removed.board &&
+          c.symbol == removed.symbol)
+        c,
+  ];
+  if (same.isNotEmpty && moveInsulation(removed, same)) {
+    // izolacja należy do bezpiecznika, więc zostaje w obwodzie
+  } else if (!removed.isoShared) {
     others
             .where(
               (c) =>
                   c.isoShared &&
                   !rcdOnly(c) &&
+                  c.board == removed.board &&
                   _circuit(c) == _circuit(removed),
             )
             .firstOrNull
@@ -65,6 +76,22 @@ void handOver(List<Circuit> all, Circuit removed) {
       }
     }
   }
+}
+
+/// Gdy z obwodu odchodzi punkt z jedynym odczytem izolacji, odczyt przejmuje
+/// pierwszy z [rest].
+bool moveInsulation(Circuit from, List<Circuit> rest) {
+  bool read(Circuit c) => c.iso.isNotEmpty || c.riso != null;
+  if (!read(from) || rest.any(read)) return false;
+  rest.first
+    ..iso.addAll(from.iso)
+    ..riso = from.riso
+    ..testVoltage = from.testVoltage
+    ..isoShared = false;
+  from
+    ..iso.clear()
+    ..riso = null;
+  return true;
 }
 
 /// Badanie różnicówki, za którą stoi [c]: wskazane ręcznie albo z importu, a
@@ -144,7 +171,8 @@ void unlinkRcd(Circuit c) {
 void balanceInsulation(List<Circuit> all) {
   final breakers = <String, List<Circuit>>{};
   for (final c in all) {
-    if (c.symbol.isNotEmpty) breakers.putIfAbsent(c.symbol, () => []).add(c);
+    if (c.symbol.isNotEmpty)
+      breakers.putIfAbsent('${c.board}|${c.symbol}', () => []).add(c);
   }
   for (final points in breakers.values) {
     final read = [
@@ -168,6 +196,7 @@ void measureInsulation(List<Circuit> all, Circuit point, bool measure) {
   for (final c in all) {
     if (c.id != point.id &&
         c.symbol == point.symbol &&
+        c.board == point.board &&
         c.iso.isEmpty &&
         c.riso == null) {
       c.isoShared = true;

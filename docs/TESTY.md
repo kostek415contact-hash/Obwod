@@ -332,3 +332,17 @@ samo drzewo.
 ## Jeśli masz mało czasu
 
 Zrób co najmniej: 1, 4–6, 21–23, 40–42, 46, 47, 52–55, 64 i 67.
+
+## O. Obwód i punkty (1.5.1)
+
+93. Protokół z punktami o tym samym oznaczeniu (np. F1): jest jeden nagłówek
+    obwodu z izolacją, a pod nim punkty.
+94. „+ punkt”: wpisz Zs i Enter trzy razy. Powstają trzy punkty z kolejnymi
+    nazwami i tym samym zabezpieczeniem.
+95. Nagłówek obwodu: zmień B16 na B10. Zmieniają się wszystkie punkty.
+96. Wpisz izolację w panelu obwodu: pojawia się raz, w nagłówku.
+97. Po imporcie z miernika zaznacz kilka punktów i „Jeden obwód”. Żaden odczyt
+    nie znika (sprawdź panel każdego punktu).
+98. Usuń punkt, przy którym była wpisana izolacja: zostaje w obwodzie.
+99. Przeciągnij nagłówek obwodu na różnicówkę: idą wszystkie punkty.
+

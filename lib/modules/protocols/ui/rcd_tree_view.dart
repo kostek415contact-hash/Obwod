@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'package:obwod/core/ui/widgets.dart';
+import 'package:obwod/modules/protocols/data/breakers.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/data/rcd_split.dart';
 import 'package:obwod/modules/protocols/data/rcd_tree.dart';
 import 'package:obwod/modules/protocols/data/quick_add.dart';
+import 'package:obwod/modules/protocols/data/tree.dart';
 import 'package:obwod/modules/protocols/ui/device_panel.dart';
+import 'package:obwod/modules/protocols/ui/point_entry.dart';
 import 'package:obwod/modules/protocols/ui/point_panel.dart';
 
 /// Od tej szerokości panel stoi obok drzewa; węziej wysuwa się od dołu.
@@ -49,6 +52,13 @@ class _RcdTreeViewState extends State<RcdTreeView> {
 
   /// Obwody bez różnicówki zaznaczone do przypisania.
   final marked = <String>{};
+
+  /// W panelu cały obwód, a nie jeden punkt.
+  bool whole = false;
+
+  /// Zwinięte obwody i ten, pod którym otwarty jest wiersz nowego punktu.
+  final folded = <String>{};
+  String? adding;
 
   /// Okno od dołu, które trzeba odświeżać razem z drzewem.
   StateSetter? sheet;
@@ -123,8 +133,11 @@ class _RcdTreeViewState extends State<RcdTreeView> {
   }
 
   /// Zaznacza pozycję; na wąskim ekranie otwiera jej panel od dołu.
-  void open(String id) {
-    setState(() => selected = id);
+  void open(String id, {bool breaker = false}) {
+    setState(() {
+      selected = id;
+      whole = breaker;
+    });
     if (MediaQuery.sizeOf(context).width >= _sideFrom) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted || sheet != null) return;
@@ -149,10 +162,26 @@ class _RcdTreeViewState extends State<RcdTreeView> {
       run(c);
     }
 
+    final points = pointsOf(p.circuits, c);
+    final kind = points.length < 2
+        ? PanelKind.single
+        : whole
+        ? PanelKind.breaker
+        : PanelKind.point;
     return DevicePanel(
       p,
       c,
-      key: ValueKey(c.id),
+      key: ValueKey((c.id, kind)),
+      kind: kind,
+      onAddPoint: rcdOnly(c) || kind == PanelKind.point
+          ? null
+          : () {
+              close?.call();
+              setState(() {
+                adding = c.id;
+                folded.remove(breakerKey(p.circuits, c));
+              });
+            },
       change: widget.change,
       typed: widget.typed,
       onMore: () => leave(widget.onMore),
@@ -165,9 +194,39 @@ class _RcdTreeViewState extends State<RcdTreeView> {
   void assign(Circuit device) {
     widget.change(() {
       for (final c in p.circuits.toList()) {
-        if (marked.contains(c.id)) placeUnder(p.circuits, c, device);
+        if (marked.contains(c.id)) place(c, device);
       }
     });
+    setState(marked.clear);
+  }
+
+  /// Przestawia cały obwód, w którym jest [c].
+  void place(Circuit c, Circuit? device) {
+    final points = pointsOf(p.circuits, c);
+    final rcbo = rcboOf(points);
+    if (rcdOnly(c) || points.length < 2) {
+      placeUnder(p.circuits, c, device);
+    } else if (rcbo != null) {
+      // punkty za RCBO idą razem z nim
+      placeUnder(p.circuits, rcbo, device);
+      for (final o in points) {
+        o.board = rcbo.board;
+      }
+    } else {
+      for (final o in points) {
+        placeUnder(p.circuits, o, device);
+      }
+    }
+  }
+
+  void join() {
+    final chosen = [
+      for (final c in p.circuits)
+        if (marked.contains(c.id)) c,
+    ];
+    widget.change(
+      () => joinBreaker(p.circuits, chosen.sublist(1), chosen.first),
+    );
     setState(marked.clear);
   }
 
@@ -207,8 +266,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
 
   Widget target(Circuit? device, Widget child) => DragTarget<Circuit>(
     onWillAcceptWithDetails: (d) => d.data.id != device?.id,
-    onAcceptWithDetails: (d) =>
-        widget.change(() => placeUnder(p.circuits, d.data, device)),
+    onAcceptWithDetails: (d) => widget.change(() => place(d.data, device)),
     builder: (_, over, _) =>
         Opacity(opacity: over.isEmpty ? 1 : .6, child: child),
   );
@@ -274,7 +332,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     ],
   );
 
-  Widget line(Circuit c, {bool loose = false}) {
+  Widget line(Circuit c, {bool loose = false, bool inside = false}) {
     final colors = Theme.of(context).colorScheme;
     final small = Theme.of(context).textTheme.bodySmall;
     final wide = MediaQuery.sizeOf(context).width >= 600;
@@ -286,14 +344,14 @@ class _RcdTreeViewState extends State<RcdTreeView> {
       if (c.room.isNotEmpty) c.room,
       if (!wide) ...[
         if (c.zs != null) 'Zs ${formatNumber(c.zs)}',
-        if (_iso(c).isNotEmpty) 'Riso ${_iso(c)}',
+        if (!inside && _iso(c).isNotEmpty) 'Riso ${_iso(c)}',
         if (c.pe != null) 'PE ${formatNumber(c.pe)}',
       ],
     ].join(' · ');
     return movable(
       c,
       Material(
-        color: selected == c.id
+        color: selected == c.id && !(inside && whole)
             ? colors.secondaryContainer
             : colors.surfaceContainerLow,
         child: InkWell(
@@ -302,7 +360,9 @@ class _RcdTreeViewState extends State<RcdTreeView> {
             padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
             child: Row(
               children: [
-                if (loose)
+                if (inside)
+                  const SizedBox(width: 24)
+                else if (loose)
                   Checkbox(
                     value: marked.contains(c.id),
                     visualDensity: VisualDensity.compact,
@@ -313,7 +373,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
                 Expanded(
                   child: cells(
                     Text(
-                      breakerLabel(c),
+                      inside ? '' : breakerLabel(c),
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     Column(
@@ -325,19 +385,168 @@ class _RcdTreeViewState extends State<RcdTreeView> {
                     ),
                     [
                       Text(formatNumber(c.zs)),
-                      Text(_iso(c)),
+                      Text(inside ? '' : _iso(c)),
                       Text(formatNumber(c.pe)),
                     ],
                     wide,
                   ),
                 ),
                 mark(c),
+                if (!inside && !rcdOnly(c))
+                  IconButton(
+                    tooltip: 'Punkt w tym obwodzie',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.add, size: 18),
+                    onPressed: () => setState(() => adding = c.id),
+                  ),
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  /// Nagłówek obwodu z wieloma punktami: zabezpieczenie i izolacja raz.
+  Widget head(List<Circuit> points, {bool loose = false}) {
+    final colors = Theme.of(context).colorScheme;
+    final small = Theme.of(context).textTheme.bodySmall;
+    final wide = MediaQuery.sizeOf(context).width >= 600;
+    final key = breakerKey(p.circuits, points.first);
+    final holder = isolationOf(points);
+    final rcbo = rcboOf(points);
+    final main = rcbo ?? holder;
+    final verdicts = {for (final c in points) p.assessCircuit(c).verdict};
+    final (icon, color) = verdicts.contains(Verdict.fail)
+        ? (Icons.cancel, colors.error)
+        : verdicts.contains(Verdict.incomplete)
+        ? (Icons.circle_outlined, Colors.grey)
+        : (Icons.check_circle, Colors.green);
+    final iso = holder.isoShared ? '' : _iso(holder);
+    final sub = [
+      'punktów: ${points.length}',
+      if (rcbo != null) 'RCBO ${rcbo.rcdMa} mA ${rcbo.rcdType}',
+      if (!wide) iso.isEmpty ? 'brak izolacji' : 'Riso $iso',
+    ].join(' · ');
+    final all = points.every((c) => marked.contains(c.id));
+    return DragTarget<Circuit>(
+      onWillAcceptWithDetails: (d) =>
+          !rcdOnly(d.data) && !points.contains(d.data),
+      onAcceptWithDetails: (d) => widget.change(
+        () =>
+            joinBreaker(p.circuits, pointsOf(p.circuits, d.data), points.first),
+      ),
+      builder: (_, over, _) => movable(
+        main,
+        Material(
+          color: selected == main.id && whole || over.isNotEmpty
+              ? colors.secondaryContainer
+              : colors.surfaceContainerHigh,
+          child: InkWell(
+            onTap: () => open(main.id, breaker: true),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
+              child: Row(
+                children: [
+                  if (loose)
+                    Checkbox(
+                      value: all,
+                      visualDensity: VisualDensity.compact,
+                      onChanged: (on) => setState(() {
+                        for (final c in points) {
+                          on! ? marked.add(c.id) : marked.remove(c.id);
+                        }
+                      }),
+                    ),
+                  Expanded(
+                    child: cells(
+                      Text(
+                        breakerLabel(points.first),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            breakerTitle(points),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          Text(sub, style: small),
+                        ],
+                      ),
+                      [
+                        const Text(''),
+                        Text(iso.isEmpty ? 'brak' : iso),
+                        const Text(''),
+                      ],
+                      wide,
+                    ),
+                  ),
+                  Icon(icon, size: 16, color: color),
+                  IconButton(
+                    tooltip: folded.contains(key) ? 'Rozwiń' : 'Zwiń',
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      folded.contains(key)
+                          ? Icons.expand_more
+                          : Icons.expand_less,
+                      size: 18,
+                    ),
+                    onPressed: () => setState(
+                      () => folded.contains(key)
+                          ? folded.remove(key)
+                          : folded.add(key),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Obwód: jeden wiersz, gdy ma jeden punkt, inaczej nagłówek z punktami.
+  List<Widget> breaker(List<Circuit> points, {bool loose = false}) {
+    final key = breakerKey(p.circuits, points.first);
+    final entry = points.any((c) => c.id == adding)
+        ? PointEntry(
+            key: ValueKey(('nowy', adding)),
+            hint: followingName(p.circuits, points.last.name),
+            add: (name, zs, pe) => widget.change(
+              () => addPoint(
+                p.circuits,
+                points.first,
+                name: name,
+                zs: zs,
+                pe: pe,
+              ),
+            ),
+            close: () => setState(() => adding = null),
+          )
+        : null;
+    if (points.length < 2) {
+      return [line(points.single, loose: loose), ?entry];
+    }
+    return [
+      head(points, loose: loose),
+      if (!folded.contains(key)) ...[
+        for (final c in points) line(c, inside: true),
+        entry ??
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 60),
+                child: TextButton.icon(
+                  onPressed: () => setState(() => adding = points.first.id),
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('punkt'),
+                ),
+              ),
+            ),
+      ],
+    ];
   }
 
   Widget addHere(Circuit? device) => Align(
@@ -366,6 +575,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
       }
     }
 
+    final done = <String>{};
     for (final r in tree.protected) {
       if (r.device) {
         finish(r.depth);
@@ -376,8 +586,11 @@ class _RcdTreeViewState extends State<RcdTreeView> {
           ),
         );
         open.add(r);
-      } else {
-        out.add(indented(r.depth, line(r.c)));
+      } else if (done.add(breakerKey(p.circuits, r.c))) {
+        final points = pointsOf(p.circuits, r.c);
+        for (final w in breaker(points)) {
+          out.add(indented(r.depth, w));
+        }
       }
     }
     finish(0);
@@ -406,10 +619,12 @@ class _RcdTreeViewState extends State<RcdTreeView> {
         ),
       );
     }
-    final assignable = tree.protected.any((r) => r.device);
-    out
-      ..addAll([for (final c in tree.open) line(c, loose: assignable)])
-      ..add(addHere(null));
+    for (final c in tree.open) {
+      if (done.add(breakerKey(p.circuits, c))) {
+        out.addAll(breaker(pointsOf(p.circuits, c), loose: true));
+      }
+    }
+    out.add(addHere(null));
     return out;
   }
 
@@ -425,6 +640,8 @@ class _RcdTreeViewState extends State<RcdTreeView> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text('Zaznaczone: ${marked.length}. Przypisz:'),
+            if (marked.length > 1)
+              FilledButton(onPressed: join, child: const Text('Jeden obwód')),
             for (final r in tree.protected)
               if (r.device)
                 FilledButton.tonal(

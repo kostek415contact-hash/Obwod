@@ -1,5 +1,20 @@
 # Zmiany
 
+## 1.5.1
+
+Jedna izolacja na bezpiecznik, wiele pomiarów Zs pod nim.
+
+- W drzewie pod różnicówką stoi obwód (bezpiecznik): zabezpieczenie i
+  izolacja raz, a pod nim punkty z własnym Zs i R PE.
+- „+ punkt” otwiera wiersz: nazwa, Zs, R PE i Enter; kolejne wpisuje się
+  jedno po drugim.
+- Dotknięcie nagłówka obwodu edytuje zabezpieczenie, izolację i „Stoi za” dla
+  wszystkich jego punktów; dotknięcie punktu tylko jego pomiary.
+- Łączenie: zaznaczenie i „Jeden obwód”, przeciągnięcie na nagłówek obwodu
+  albo wybór „Obwód (bezpiecznik)” w panelu punktu.
+- Usunięcie punktu z jedynym odczytem izolacji nie kasuje go, tylko zostawia
+  w obwodzie.
+
 ## 1.5.0
 
 Pomiary od nowa: układ rozdzielnica → różnicówka → obwody.

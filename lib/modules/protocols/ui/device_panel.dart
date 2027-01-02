@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 
+import 'package:obwod/modules/protocols/data/breakers.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/data/rcd_split.dart';
 import 'package:obwod/modules/protocols/data/rcd_tree.dart';
 
 const _amps = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63];
 final _time5 = RegExp(r'(; )?RCD przy 5×IΔn: \d+ ms');
+
+/// Co pokazuje panel: samotny wyłącznik, cały obwód z wieloma punktami albo
+/// jeden punkt w obwodzie.
+enum PanelKind { single, breaker, point }
 
 /// Panel jednej pozycji drzewa: różnicówka ma tylko swoje pola, wyłącznik
 /// swoje, a RCBO jedne i drugie.
@@ -20,6 +25,8 @@ class DevicePanel extends StatelessWidget {
     required this.onDuplicate,
     required this.onRemove,
     this.onClose,
+    this.kind = PanelKind.single,
+    this.onAddPoint,
   });
 
   final Protocol p;
@@ -29,6 +36,18 @@ class DevicePanel extends StatelessWidget {
 
   /// Panel wysunięty od dołu ma przycisk zamknięcia.
   final VoidCallback? onClose;
+
+  final PanelKind kind;
+
+  /// Dopisanie kolejnego gniazdka do tego bezpiecznika.
+  final VoidCallback? onAddPoint;
+
+  /// Zmiana w obwodzie idzie do wszystkich jego punktów.
+  void apply(void Function(VoidCallback) how, VoidCallback run) => how(() {
+    final points = kind == PanelKind.breaker ? pointsOf(p.circuits, c) : [c];
+    run();
+    if (points.length > 1) spreadBreaker(p.circuits, c, points);
+  });
 
   bool get device => rcdOnly(c);
   bool get ownRcd => device || c.testsRcd;
@@ -48,7 +67,7 @@ class DevicePanel extends StatelessWidget {
         ? const TextInputType.numberWithOptions(decimal: true)
         : null,
     decoration: InputDecoration(labelText: label, isDense: true),
-    onChanged: (v) => typed(() => set(v)),
+    onChanged: (v) => apply(typed, () => set(v)),
   );
 
   Widget reading(
@@ -91,7 +110,7 @@ class DevicePanel extends StatelessWidget {
                 label: Text(label),
                 selected: value == selected,
                 showCheckmark: false,
-                onSelected: (_) => change(() => pick(value)),
+                onSelected: (_) => apply(change, () => pick(value)),
               ),
           ],
         ),
@@ -107,7 +126,7 @@ class DevicePanel extends StatelessWidget {
         visualDensity: VisualDensity.compact,
         title: Text(label),
         value: value,
-        onChanged: set == null ? null : (v) => change(() => set(v!)),
+        onChanged: set == null ? null : (v) => apply(change, () => set(v!)),
       );
 
   /// Zmiana danych różnicówki idzie też do obwodów za nią.
@@ -203,7 +222,55 @@ class DevicePanel extends StatelessWidget {
     ),
   ];
 
+  List<Widget> loopFields() => [
+    pair(
+      reading('zs', 'Zs L-PE [Ω]', c.zs, (v) {
+        c.zs = v;
+        if (v != null) c.noLoop = false;
+      }),
+      reading('zn', 'Z L-N [Ω]', c.zn, (v) => c.zn = v),
+    ),
+    pair(reading('pe', 'R PE [Ω]', c.pe, (v) => c.pe = v)),
+  ];
+
+  /// Do którego bezpiecznika należy punkt.
+  Widget whichBreaker(BuildContext context) {
+    final seen = <String>{};
+    final others = [
+      for (final o in p.circuits)
+        if (!rcdOnly(o) &&
+            o.board == c.board &&
+            o.symbol.isNotEmpty &&
+            seen.add(breakerKey(p.circuits, o)))
+          o,
+    ];
+    final mine = breakerKey(p.circuits, c);
+    return chips<String>(
+      context,
+      'Obwód (bezpiecznik)',
+      [
+        ('', 'osobny'),
+        for (final o in others) (breakerKey(p.circuits, o), o.symbol),
+      ],
+      pointsOf(p.circuits, c).length > 1 ? mine : '',
+      (key) {
+        if (key == '') {
+          if (pointsOf(p.circuits, c).length > 1) leaveBreaker(p.circuits, c);
+          return;
+        }
+        final target = others
+            .where((o) => breakerKey(p.circuits, o) == key)
+            .firstOrNull;
+        if (target != null) joinBreaker(p.circuits, [c], target);
+      },
+    );
+  }
+
   List<Widget> breakerFields(BuildContext context) {
+    // w obwodzie izolacja może być zapisana przy innym punkcie niż ten z RCBO
+    final holder = kind == PanelKind.breaker
+        ? isolationOf(pointsOf(p.circuits, c))
+        : c;
     final pairs = isolationPairs(c.phases, p.networkOf(c), pen: c.pen);
     return [
       chips<String>(
@@ -235,26 +302,22 @@ class DevicePanel extends StatelessWidget {
         c.phases,
         (n) => c.phases = n,
       ),
-      pair(
-        reading('zs', 'Zs L-PE [Ω]', c.zs, (v) {
-          c.zs = v;
-          if (v != null) c.noLoop = false;
+      if (kind != PanelKind.breaker) ...loopFields(),
+      if (kind == PanelKind.single)
+        tick('Osobny obwód (tu mierzę izolację)', !c.isoShared, (own) {
+          c.isoShared = !own;
+          if (own && c.symbol.isEmpty) c.symbol = nextSymbol(p.circuits);
         }),
-        reading('zn', 'Z L-N [Ω]', c.zn, (v) => c.zn = v),
-      ),
-      pair(reading('pe', 'R PE [Ω]', c.pe, (v) => c.pe = v)),
-      tick('Osobny obwód (tu mierzę izolację)', !c.isoShared, (own) {
-        c.isoShared = !own;
-        if (own && c.symbol.isEmpty) c.symbol = nextSymbol(p.circuits);
-      }),
-      if (!c.isoShared) ...[
+      if (!c.isoShared || kind == PanelKind.breaker) ...[
         for (var i = 0; i < pairs.length; i += 2)
           pair(
-            isolation(pairs[i]),
-            i + 1 < pairs.length ? isolation(pairs[i + 1]) : null,
+            isolation(holder, pairs[i]),
+            i + 1 < pairs.length ? isolation(holder, pairs[i + 1]) : null,
           ),
-        if (c.riso != null && c.iso.isEmpty)
-          pair(reading('riso', 'Riso [MΩ]', c.riso, (v) => c.riso = v)),
+        if (holder.riso != null && holder.iso.isEmpty)
+          pair(
+            reading('riso', 'Riso [MΩ]', holder.riso, (v) => holder.riso = v),
+          ),
       ],
       pair(
         field('maker', 'Producent', c.maker, (v) => c.maker = v, number: false),
@@ -269,11 +332,18 @@ class DevicePanel extends StatelessWidget {
     ];
   }
 
-  Widget isolation(String name) => field(
+  Widget isolation(Circuit c, String name) => field(
     'iso $name',
     'Riso $name [MΩ]',
     c.iso[name] ?? '',
-    (v) => v.trim().isEmpty ? c.iso.remove(name) : c.iso[name] = v.trim(),
+    (v) {
+      if (v.trim().isEmpty) {
+        c.iso.remove(name);
+      } else {
+        c.iso[name] = v.trim();
+        c.isoShared = false;
+      }
+    },
     // wynik bywa „>999”
     number: false,
   );
@@ -295,6 +365,10 @@ class DevicePanel extends StatelessWidget {
           Text(
             device
                 ? 'Różnicówka RCD${numbers[c.id]}'
+                : kind == PanelKind.point
+                ? 'Punkt w obwodzie ${c.symbol}'
+                : kind == PanelKind.breaker
+                ? 'Obwód ${c.symbol} · punktów: ${pointsOf(p.circuits, c).length}'
                 : c.testsRcd
                 ? 'Wyłącznik z różnicówką'
                 : 'Wyłącznik',
@@ -305,25 +379,27 @@ class DevicePanel extends StatelessWidget {
               why.join('; '),
               style: TextStyle(color: theme.colorScheme.error),
             ),
-          pair(
-            field(
-              'name',
-              device ? 'Opis' : 'Obwód',
-              c.name,
-              (v) => c.name = v,
-              number: false,
+          if (kind != PanelKind.breaker) ...[
+            pair(
+              field(
+                'name',
+                device ? 'Opis' : 'Obwód',
+                c.name,
+                (v) => c.name = v,
+                number: false,
+              ),
             ),
-          ),
-          pair(
-            field(
-              'room',
-              'Pomieszczenie',
-              c.room,
-              (v) => c.room = v,
-              number: false,
+            pair(
+              field(
+                'room',
+                'Pomieszczenie',
+                c.room,
+                (v) => c.room = v,
+                number: false,
+              ),
             ),
-          ),
-          if (boardsOf(p.circuits).length > 1)
+          ],
+          if (boardsOf(p.circuits).length > 1 && kind != PanelKind.point)
             chips<String>(
               context,
               'Rozdzielnica',
@@ -336,6 +412,15 @@ class DevicePanel extends StatelessWidget {
             behindWhat(context, 'Zasilana z różnicówki nadrzędnej'),
             const SizedBox(height: 8),
             Text('Za nią: $behind', style: theme.textTheme.bodySmall),
+          ] else if (kind == PanelKind.point) ...[
+            ...loopFields(),
+            if (c.iso.isNotEmpty)
+              Text(
+                'Odczyt izolacji przy tym punkcie: '
+                '${c.iso.entries.map((e) => '${e.key} ${e.value}').join(', ')}',
+                style: theme.textTheme.bodySmall,
+              ),
+            whichBreaker(context),
           ] else ...[
             ...breakerFields(context),
             behindWhat(context, 'Stoi za'),
@@ -361,18 +446,27 @@ class DevicePanel extends StatelessWidget {
                 style: theme.textTheme.bodySmall,
               ),
             if (c.testsRcd) ...rcdFields(context),
+            if (kind == PanelKind.single) whichBreaker(context),
           ],
           const SizedBox(height: 10),
           Wrap(
             spacing: 4,
             children: [
-              TextButton(
-                onPressed: onMore,
-                child: const Text('Wszystkie pola'),
-              ),
-              if (!device)
+              if (onAddPoint != null)
+                FilledButton.tonalIcon(
+                  onPressed: onAddPoint,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('punkt w obwodzie'),
+                ),
+              if (kind != PanelKind.breaker)
+                TextButton(
+                  onPressed: onMore,
+                  child: const Text('Wszystkie pola'),
+                ),
+              if (!device && kind != PanelKind.breaker)
                 TextButton(onPressed: onDuplicate, child: const Text('Powiel')),
-              TextButton(onPressed: onRemove, child: const Text('Usuń')),
+              if (kind != PanelKind.breaker)
+                TextButton(onPressed: onRemove, child: const Text('Usuń')),
               if (onClose != null)
                 FilledButton(onPressed: onClose, child: const Text('Gotowe')),
             ],
