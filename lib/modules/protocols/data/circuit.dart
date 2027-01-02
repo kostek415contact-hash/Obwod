@@ -139,11 +139,10 @@ class Circuit {
   }
 
   /// Czas RCD do wydruku i list; sam pomiar przy 5×IΔn jest tak oznaczony.
-  String get rcdTimeText => rcdTime != null
-      ? formatNumber(rcdTime, 0)
-      : rcdTime5 != null
-      ? '${formatNumber(rcdTime5, 0)} (5×)'
-      : '';
+  String get rcdTimeText => [
+    if (rcdTime != null) formatNumber(rcdTime, 0),
+    if (rcdTime5 != null) '${formatNumber(rcdTime5, 0)} (5×)',
+  ].join(' / ');
   int phases, testVoltage;
   final Map<String, String> iso;
   int? rcdMa;

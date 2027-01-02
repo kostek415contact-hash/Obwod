@@ -349,3 +349,17 @@ Zrób co najmniej: 1, 4–6, 21–23, 40–42, 46, 47, 52–55, 64 i 67.
      dwie pozycje, „Izolacja 1/4” i „Pomiar 1/4” z samym Zs. Wartości te same.
 101. Zaznacz izolację i kilka punktów, „Jeden obwód”: izolacja jest w nagłówku,
      punkty pod nią.
+102. RCD1 z samym IΔ, RCD2 z czasem: otwórz RCD1 i w „To ta sama różnicówka co”
+     dotknij RCD2. Zostaje jedna z oboma wynikami, obwody pod nią.
+103. Przeciągnij różnicówkę na drugą: program pyta, czy połączyć, czy ustawić
+     za nią.
+104. Po „Jeden obwód” albo połączeniu różnicówek dotknij „Cofnij”: wraca stan
+     sprzed zmiany.
+105. Puste kółko: obok wiersza jest powód, np. „brak izolacji L-N, N-PE” albo
+     „brak zabezpieczenia”.
+106. PDF z różnicówką mającą oba czasy: w kolumnie t RCD „19 / 16 (5×)”.
+107. Panel obwodu i różnicówki: Producent → pojawiają się jego modele; „Własny”
+     dodaje nowy i jest on do wyboru przy kolejnych punktach.
+108. Wpisz Riso L-PE i dotknij „Uzupełnij puste”: L-N i N-PE dostają tę wartość.
+109. Obwód z dwoma punktami bez pełnej izolacji: „brak izolacji” jest tylko w
+     nagłówku obwodu, nie przy punktach.

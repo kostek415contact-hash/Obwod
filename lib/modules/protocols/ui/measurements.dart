@@ -239,6 +239,7 @@ class _MeasurementsState extends State<Measurements> {
               autofocus: true,
               child: RcdTreeView(
                 p,
+                protocols: widget.app.protocols.peek(),
                 change: widget.change,
                 typed: widget.typed,
                 onMore: widget.onEdit,

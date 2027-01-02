@@ -1,5 +1,31 @@
 # Zmiany
 
+## 1.5.3
+
+- Łączenie różnicówek: w panelu różnicówki „To ta sama różnicówka co” (RCD2,
+  RCD3) albo przeciągnięcie jednej na drugą. IΔ, czas i czas przy 5×IΔn
+  trafiają do jednej, a obwody przechodzą pod nią. Gdy wyniki się różnią,
+  program pyta, który zostaje.
+- Po łączeniu i przenoszeniu jest przycisk „Cofnij”.
+- Zaznaczać można też obwody stojące już za różnicówką.
+- Sam pomiar izolacji da się wybrać w panelu punktu jako jego obwód.
+- Nagłówek obwodu z miernika nazywa się jak jego izolacja („Obwód F1 ·
+  Izolacja 1/2”), numer już nie znika.
+- Każda liczba w drzewie ma podpis: „Riso” w nagłówku obwodu, „Zs” i „PE”
+  przy punktach; kolumny to Pętla, Izolacja, Ciągłość.
+- Różnicówka pokazuje osobno czas, czas przy 5×IΔn i IΔ; na wydruku oba
+  czasy („19 / 16 (5×)”).
+- Przy wierszu widać, czego brakuje (np. „brak izolacji L-N, N-PE”), a nad drzewem osobno liczbę obwodów,
+  punktów i różnicówek.
+- W panelu wróciły wybory producenta i modelu (wyłącznik i RCD), z „Własny” i
+  wartościami użytymi wcześniej.
+- W panelu wróciły też: układ sieci punktu, oznaczenie obwodu, własne
+  zabezpieczenie, napięcie próby, SELV, PEN, uwagi, podpowiedzi nazw i
+  pomieszczeń, „Uzupełnij puste” przy izolacji i dozwolona wartość Zs.
+- W polach liczbowych nie da się wpisać liter.
+- Punkt z obwodu o wspólnej izolacji nie pokazuje już „brak izolacji”: ocenia
+  ją nagłówek obwodu.
+
 ## 1.5.2
 
 - Po imporcie z miernika Zs i izolacja z tej samej komórki nie są już jednym

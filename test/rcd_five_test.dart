@@ -8,6 +8,7 @@ void main() {
     expect(c.rcdTime5, 16);
     expect(c.rcdTimeText, '16 (5×)');
     c.rcdTime = 24;
-    expect(c.rcdTimeText, '24');
+    // oba pomiary trafiają na listę i wydruk
+    expect(c.rcdTimeText, '24 / 16 (5×)');
   });
 }

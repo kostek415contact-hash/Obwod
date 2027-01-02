@@ -8,6 +8,7 @@ import 'package:obwod/modules/protocols/data/rcd_tree.dart';
 import 'package:obwod/modules/protocols/data/quick_add.dart';
 import 'package:obwod/modules/protocols/data/tree.dart';
 import 'package:obwod/modules/protocols/ui/device_panel.dart';
+import 'package:obwod/modules/protocols/ui/merge_points.dart';
 import 'package:obwod/modules/protocols/ui/point_entry.dart';
 import 'package:obwod/modules/protocols/ui/point_panel.dart';
 
@@ -28,9 +29,11 @@ class RcdTreeView extends StatefulWidget {
     required this.onDuplicate,
     required this.onRemove,
     required this.header,
+    this.protocols = const [],
   });
 
   final Protocol p;
+  final List<Protocol> protocols;
   final void Function(VoidCallback) change, typed;
   final void Function(Circuit) onMore, onDuplicate, onRemove;
 
@@ -173,6 +176,11 @@ class _RcdTreeViewState extends State<RcdTreeView> {
       c,
       key: ValueKey((c.id, kind)),
       kind: kind,
+      protocols: widget.protocols,
+      onMerge: (other) {
+        close?.call();
+        merge(c, other);
+      },
       onAddPoint: rcdOnly(c) || kind == PanelKind.point
           ? null
           : () {
@@ -191,8 +199,42 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     );
   }
 
+  /// Stan sprzed zmiany, do przycisku „Cofnij”.
+  (List<Map<String, dynamic>>, Map<String, String>) snapshot() =>
+      ([for (final c in p.circuits) c.toJson()], {...p.forms});
+
+  void offerUndo(
+    String done,
+    (List<Map<String, dynamic>>, Map<String, String>) before,
+  ) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(done),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Cofnij',
+          onPressed: () => widget.change(() {
+            p.circuits
+              ..clear()
+              ..addAll(before.$1.map(Circuit.fromJson));
+            p.forms
+              ..clear()
+              ..addAll(before.$2);
+          }),
+        ),
+      ),
+    );
+
+  /// Łączenia i przenosiny da się cofnąć.
+  void undoable(String done, VoidCallback run) {
+    final before = snapshot();
+    widget.change(run);
+    offerUndo(done, before);
+  }
+
   void assign(Circuit device) {
-    widget.change(() {
+    undoable('Przypisano do różnicówki.', () {
       for (final c in p.circuits.toList()) {
         if (marked.contains(c.id)) place(c, device);
       }
@@ -219,6 +261,57 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     }
   }
 
+  /// Łączy dwa wpisy tej samej różnicówki; zostaje ten wcześniejszy.
+  Future<void> merge(Circuit a, Circuit b) async {
+    final both = [a, b]
+      ..sort((x, y) => p.circuits.indexOf(x) - p.circuits.indexOf(y));
+    final above = [
+      for (final c in both)
+        if (c.rcdFrom != a.id && c.rcdFrom != b.id) c.rcdFrom,
+    ].where((id) => id.isNotEmpty).firstOrNull;
+    final before = snapshot();
+    final done = await mergePoints(context, p, widget.change, both);
+    if (!done || !mounted) return;
+    // dialog pozwala wskazać, który wpis zostaje
+    final kept = p.circuits.where((c) => c == a || c == b).firstOrNull;
+    if (kept == null) return;
+    widget.change(() {
+      kept.rcdFrom = above ?? '';
+      for (final o in p.circuits) {
+        if (o.rcdShared && o.rcdFrom == kept.id) linkRcd(o, kept);
+      }
+    });
+    setState(() => selected = kept.id);
+    offerUndo('Połączono różnicówki.', before);
+  }
+
+  /// Różnicówkę upuszczoną na drugą można połączyć albo ustawić za nią.
+  Future<void> dropped(Circuit moved, Circuit on) async {
+    final numbers = rcdNumbers(p.circuits);
+    final same = await showDialog<bool>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: Text('RCD${numbers[moved.id]} na RCD${numbers[on.id]}'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('To ta sama różnicówka: połącz'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text('Zasilana z RCD${numbers[on.id]}: ustaw za nią'),
+          ),
+        ],
+      ),
+    );
+    if (same == null || !mounted) return;
+    if (same) {
+      await merge(on, moved);
+    } else {
+      undoable('Przeniesiono.', () => place(moved, on));
+    }
+  }
+
   void join() {
     final chosen = [
       for (final c in p.circuits)
@@ -226,7 +319,8 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     ];
     // obwodem zostaje pomiar izolacji, jeśli jest wśród zaznaczonych
     final target = chosen.where(isoOnly).firstOrNull ?? chosen.first;
-    widget.change(
+    undoable(
+      'Połączono w jeden obwód.',
       () => joinBreaker(p.circuits, [
         for (final c in chosen)
           if (c != target) c,
@@ -236,7 +330,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
   }
 
   static String _iso(Circuit c) {
-    if (c.isoShared) return '—';
+    if (c.isoShared) return '';
     final v = c.iso['L-PE'] ?? c.iso['L1-PE'] ?? c.iso['L-PEN'];
     return v ?? (c.riso != null ? formatNumber(c.riso) : '');
   }
@@ -271,18 +365,23 @@ class _RcdTreeViewState extends State<RcdTreeView> {
 
   Widget target(Circuit? device, Widget child) => DragTarget<Circuit>(
     onWillAcceptWithDetails: (d) => d.data.id != device?.id,
-    onAcceptWithDetails: (d) => widget.change(() => place(d.data, device)),
+    onAcceptWithDetails: (d) => device != null && rcdOnly(d.data)
+        ? dropped(d.data, device)
+        : undoable('Przeniesiono.', () => place(d.data, device)),
     builder: (_, over, _) =>
         Opacity(opacity: over.isEmpty ? 1 : .6, child: child),
   );
 
   Widget bar(Circuit c, int number) {
     final colors = Theme.of(context).colorScheme;
+    final wide = MediaQuery.sizeOf(context).width >= 600;
     final on = selected == c.id;
+    // oba czasy osobno: po połączeniu różnicówek są często oba
     final readings = [
-      if (c.rcdTimeText.isNotEmpty) 't ${c.rcdTimeText} ms',
+      if (c.rcdTime != null) 'czas ${formatNumber(c.rcdTime, 0)} ms',
+      if (c.rcdTime5 != null) '5×IΔn ${formatNumber(c.rcdTime5, 0)} ms',
       if (c.rcdTrip != null) 'IΔ ${formatNumber(c.rcdTrip, 1)} mA',
-    ].join(' · ');
+    ].join(wide ? ' · ' : '\n');
     final about = [
       '${c.rcdMa} mA',
       if (c.rcdType.isNotEmpty) 'typ ${c.rcdType}',
@@ -328,12 +427,16 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     );
   }
 
+  /// Wartość z podpisem, żeby bez nagłówka tabeli było wiadomo, czym jest.
+  static String _named(String label, String value) =>
+      value.isEmpty ? '' : '$label $value';
+
   Widget cells(Widget zab, Widget name, List<Widget> values, bool wide) => Row(
     children: [
       SizedBox(width: 52, child: zab),
       Expanded(child: name),
       if (wide)
-        for (final v in values) SizedBox(width: 70, child: v),
+        for (final v in values) SizedBox(width: 100, child: v),
     ],
   );
 
@@ -346,15 +449,19 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     final colors = Theme.of(context).colorScheme;
     final small = Theme.of(context).textTheme.bodySmall;
     final wide = MediaQuery.sizeOf(context).width >= 600;
+    // wspólną izolację ocenia nagłówek obwodu, nie punkt, w którym jest zapisana
+    final seen = own ? c : (Circuit.fromJson(c.toJson())..isoShared = true);
     final sub = [
       if (c.testsRcd)
         '${c.rcbo ? 'RCBO' : 'RCD'} ${c.rcdMa} mA ${c.rcdType}'
       else if (c.hasRcd && loose)
         '${c.rcdMa} mA: nie wiadomo, za którą',
       if (c.room.isNotEmpty) c.room,
+      ...explain(p, seen),
+      ...lacking(p, seen),
       if (!wide) ...[
-        if (c.zs != null) 'Zs ${formatNumber(c.zs)}',
-        if (own && _iso(c).isNotEmpty) 'Riso ${_iso(c)}',
+        if (c.zs != null) 'Zs ${formatNumber(c.zs)} Ω',
+        if (own && _iso(c).isNotEmpty) 'Izolacja ${_iso(c)} MΩ',
         if (c.pe != null) 'PE ${formatNumber(c.pe)}',
       ],
     ].join(' · ');
@@ -394,14 +501,14 @@ class _RcdTreeViewState extends State<RcdTreeView> {
                       ],
                     ),
                     [
-                      Text(formatNumber(c.zs)),
-                      Text(own ? _iso(c) : ''),
-                      Text(formatNumber(c.pe)),
+                      Text(_named('Zs', formatNumber(c.zs))),
+                      Text(_named('Riso', own ? _iso(c) : '')),
+                      Text(_named('PE', formatNumber(c.pe))),
                     ],
                     wide,
                   ),
                 ),
-                mark(c),
+                mark(seen),
                 if (!inside && !rcdOnly(c))
                   IconButton(
                     tooltip: 'Punkt w tym obwodzie',
@@ -437,13 +544,18 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     final sub = [
       count == 0 ? 'przeciągnij tu punkty' : 'punktów: $count',
       if (rcbo != null) 'RCBO ${rcbo.rcdMa} mA ${rcbo.rcdType}',
-      if (!wide) iso.isEmpty ? 'brak izolacji' : 'Riso $iso',
+      // puste kółko ma mieć powód
+      ...{
+        for (final c in points) ...[...explain(p, c), ...lacking(p, c)],
+      },
+      if (!wide) iso.isEmpty ? 'brak izolacji' : 'Izolacja $iso MΩ',
     ].join(' · ');
     final all = points.every((c) => marked.contains(c.id));
     return DragTarget<Circuit>(
       onWillAcceptWithDetails: (d) =>
           !rcdOnly(d.data) && !points.contains(d.data),
-      onAcceptWithDetails: (d) => widget.change(
+      onAcceptWithDetails: (d) => undoable(
+        'Dodano do obwodu.',
         () =>
             joinBreaker(p.circuits, pointsOf(p.circuits, d.data), points.first),
       ),
@@ -479,7 +591,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            breakerTitle(points),
+                            'Obwód ${breakerTitle(points)}',
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           Text(sub, style: small),
@@ -487,7 +599,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
                       ),
                       [
                         const Text(''),
-                        Text(iso.isEmpty ? 'brak' : iso),
+                        Text(iso.isEmpty ? 'brak izolacji' : 'Riso $iso'),
                         const Text(''),
                       ],
                       wide,
@@ -603,7 +715,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
         open.add(r);
       } else if (done.add(breakerKey(p.circuits, r.c))) {
         final points = pointsOf(p.circuits, r.c);
-        for (final w in breaker(points)) {
+        for (final w in breaker(points, loose: true)) {
           out.add(indented(r.depth, w));
         }
       }
@@ -643,6 +755,18 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     return out;
   }
 
+  /// Osobno obwody, punkty i różnicówki: na liście to różne rzeczy.
+  String _counts() {
+    final usual = [
+      for (final c in p.circuits)
+        if (!rcdOnly(c)) c,
+    ];
+    final circuits = {for (final c in usual) breakerKey(p.circuits, c)};
+    return 'Obwody: ${circuits.length}. '
+        'Punkty: ${usual.where((c) => !isoOnly(c)).length}. '
+        'Różnicówki: ${p.circuits.where(rcdOnly).length}.';
+  }
+
   Widget assignBar(RcdTree tree) {
     final numbers = rcdNumbers(p.circuits);
     return Material(
@@ -677,7 +801,9 @@ class _RcdTreeViewState extends State<RcdTreeView> {
   Widget build(BuildContext context) {
     final boards = {...boardsOf(p.circuits), current}.toList();
     final tree = rcdTree(p.circuits, current);
-    marked.removeWhere((id) => !tree.open.any((c) => c.id == id));
+    marked.removeWhere(
+      (id) => !p.circuits.any((c) => c.id == id && c.board == current),
+    );
     final chosen = byId(selected);
     final side = MediaQuery.sizeOf(context).width >= _sideFrom;
     final wide = MediaQuery.sizeOf(context).width >= 600;
@@ -732,7 +858,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(
-            'Punkty: ${p.circuits.length}. Ocena: ${p.verdict.label}',
+            '${_counts()} Ocena: ${p.verdict.label}',
             style: Theme.of(context).textTheme.titleSmall,
           ),
         ),
@@ -747,9 +873,9 @@ class _RcdTreeViewState extends State<RcdTreeView> {
             child: DefaultTextStyle.merge(
               style: Theme.of(context).textTheme.labelSmall,
               child: cells(const Text('Zab.'), const Text('Obwód'), const [
-                Text('Zs [Ω]'),
-                Text('L-PE [MΩ]'),
-                Text('PE [Ω]'),
+                Text('Pętla [Ω]'),
+                Text('Izolacja [MΩ]'),
+                Text('Ciągłość [Ω]'),
               ], true),
             ),
           ),

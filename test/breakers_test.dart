@@ -85,6 +85,15 @@ void main() {
     expect(all[1].iso['L-PE'], '>999');
   });
 
+  test('obwód z pomiarów miernika nosi nazwę izolacji', () {
+    final all = [
+      Circuit(id: '2', name: 'Pomiar 1/2', zs: 0.87)..iso['L-PE'] = '>2000',
+    ];
+    prepareRcd(all);
+    joinBreaker(all, [all[1]], all[0]);
+    expect(breakerTitle(pointsOf(all, all[0])), 'F1 · Izolacja 1/2');
+  });
+
   test('Zs i izolacja z komórki miernika się rozdzielają', () {
     final all = [
       for (final n in [4, 5])
@@ -109,6 +118,43 @@ void main() {
     expect(all[0].iso['L-PE'], '>2000');
   });
 
+  testWidgets('trzy wpisy jednej różnicówki łączą się w jeden', (t) async {
+    t.view
+      ..physicalSize = const Size(1300, 1500)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    Circuit rcd(String id) =>
+        Circuit(id: id, rcdMa: 30, rcdType: 'A', noLoop: true, isoShared: true);
+    final p = Protocol(
+      circuits: [
+        rcd('a')..rcdTrip = 24.4,
+        rcd('b')..rcdTime = 19,
+        rcd('c')..note = 'RCD przy 5×IΔn: 16 ms',
+        socket('1', shared: false)
+          ..rcdMa = 30
+          ..rcdShared = true
+          ..rcdFrom = 'c',
+      ],
+    );
+    final app = AppData(openDatabase(null), '.');
+    await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('RCD1').first);
+    await t.pumpAndSettle();
+    for (final other in ['RCD2', 'RCD2']) {
+      await t.tap(find.widgetWithText(ActionChip, other));
+      await t.pumpAndSettle();
+    }
+    expect(p.circuits.map((c) => c.id), ['a', '1']);
+    final one = p.circuits.first;
+    expect((one.rcdTrip, one.rcdTime, one.rcdTime5), (24.4, 19, 16));
+    expect(p.circuits.last.rcdFrom, 'a');
+    await t.tap(find.text('Cofnij'));
+    await t.pumpAndSettle();
+    expect(p.circuits.map((c) => c.id), ['a', 'c', '1']);
+    expect(t.takeException(), isNull);
+  });
+
   for (final width in [390.0, 1300.0]) {
     testWidgets('jedna izolacja i wiele Zs w drzewie, $width', (t) async {
       t.view
@@ -119,7 +165,7 @@ void main() {
       final p = Protocol(circuits: [socket('1', shared: false), socket('2')]);
       await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
       await t.pumpAndSettle();
-      expect(find.text('F1 · Gniazdo'), findsOneWidget);
+      expect(find.text('Obwód F1 · Gniazdo'), findsOneWidget);
 
       await t.tap(find.text('punkt'));
       await t.pumpAndSettle();
@@ -133,7 +179,7 @@ void main() {
       expect(p.circuits.map((c) => c.symbol).toSet(), {'F1'});
 
       // zmiana w obwodzie dotyczy wszystkich punktów
-      await t.tap(find.text('F1 · Gniazdo'));
+      await t.tap(find.text('Obwód F1 · Gniazdo'));
       await t.pumpAndSettle();
       expect(find.text('Zs L-PE [Ω]'), findsNothing);
       await t.ensureVisible(find.widgetWithText(ChoiceChip, '10'));
@@ -143,4 +189,37 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('panel obwodu: producent, model i puste pary izolacji', (
+    t,
+  ) async {
+    t.view
+      ..physicalSize = const Size(1300, 2200)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final p = Protocol(
+      circuits: [
+        socket('1', shared: false)..iso['L-PE'] = '>2000',
+        socket('2'),
+      ],
+    );
+    final app = AppData(openDatabase(null), '.');
+    await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
+    await t.pumpAndSettle();
+    // wspólną izolację ocenia tylko nagłówek
+    expect(find.textContaining('brak izolacji L-N, N-PE'), findsOneWidget);
+    await t.tap(find.text('Obwód F1 · Gniazdo'));
+    await t.pumpAndSettle();
+    for (final label in ['Eaton', 'PL6', 'Uzupełnij puste: >2000']) {
+      // bez ensureVisible: przewinęłoby też kroki protokołu
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+    }
+    expect(p.circuits.map((c) => (c.maker, c.breaker)).toSet(), {
+      ('Eaton', 'PL6'),
+    });
+    expect(p.circuits.first.iso.values.toSet(), {'>2000'});
+    expect(p.circuits.first.iso, hasLength(3));
+    expect(t.takeException(), isNull);
+  });
 }

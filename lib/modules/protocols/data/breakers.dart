@@ -66,9 +66,14 @@ String breakerTitle(List<Circuit> all) {
   }
   final points = real;
   final stems = {
-    for (final c in points) c.name.replaceFirst(RegExp(r'\s*\d+$'), '').trim(),
+    for (final c in points) c.name.replaceFirst(RegExp(r'\s+\d+$'), '').trim(),
   };
-  final name = stems.length == 1 ? stems.single : '';
+  var name = stems.length == 1 ? stems.single : '';
+  // nazwy z miernika nic nie mówią: obwód nazywa jego pomiar izolacji
+  final record = all.where(isoOnly).firstOrNull;
+  if (record != null && (name.isEmpty || name.startsWith('Pomiar'))) {
+    name = record.name;
+  }
   return [points.first.symbol, name].where((s) => s.isNotEmpty).join(' · ');
 }
 
@@ -181,7 +186,11 @@ void spreadBreaker(List<Circuit> all, Circuit c, List<Circuit> points) {
       ..phases = c.phases
       ..maker = c.maker
       ..breaker = c.breaker
-      ..board = c.board;
+      ..board = c.board
+      ..network = c.network
+      ..pen = c.pen
+      ..selv = c.selv
+      ..testVoltage = c.testVoltage;
     if (o.testsRcd) {
       // to jest RCBO obwodu: zmienia się tylko to, co nad nim
       o.rcdFrom = c.rcdFrom;

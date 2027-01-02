@@ -27,6 +27,22 @@ List<String> explain(Protocol p, Circuit c) {
   ];
 }
 
+/// Czego brakuje do oceny punktu; puste kółko na liście ma mieć powód.
+List<String> lacking(Protocol p, Circuit c) {
+  final a = p.assessCircuit(c);
+  final pairs = [
+    for (final pair in isolationPairs(c.phases, p.networkOf(c), pen: c.pen))
+      if (parseInsulation(c.iso[pair] ?? '') == null) pair,
+  ];
+  return [
+    if (a.loop == Verdict.incomplete)
+      c.zs == null ? 'brak Zs' : 'brak zabezpieczenia',
+    if (a.insulation == Verdict.incomplete)
+      c.iso.isEmpty ? 'brak izolacji' : 'brak izolacji ${pairs.join(', ')}',
+    if (a.rcd == Verdict.incomplete) 'brak czasu RCD',
+  ];
+}
+
 /// „Wypełnij w dół”: przenosi ustawienia zabezpieczenia, nigdy odczytów.
 void copySettings(Circuit from, Circuit to) {
   to

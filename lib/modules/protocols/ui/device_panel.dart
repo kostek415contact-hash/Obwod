@@ -1,9 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'package:obwod/core/ui/quick_picks.dart';
+import 'package:obwod/core/ui/widgets.dart';
+import 'package:obwod/core/util/input.dart';
+import 'package:obwod/modules/boards/data/device.dart' show makers;
+import 'package:obwod/modules/protocols/data/products.dart';
+import 'package:obwod/modules/protocols/data/quick_add.dart';
 
 import 'package:obwod/modules/protocols/data/breakers.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/data/rcd_split.dart';
 import 'package:obwod/modules/protocols/data/rcd_tree.dart';
+import 'package:obwod/modules/protocols/data/shared.dart';
+
+part 'device_panel_extras.dart';
 
 const _amps = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63];
 final _time5 = RegExp(r'(; )?RCD przy 5×IΔn: \d+ ms');
@@ -27,12 +38,18 @@ class DevicePanel extends StatelessWidget {
     this.onClose,
     this.kind = PanelKind.single,
     this.onAddPoint,
+    this.onMerge,
+    this.protocols = const [],
   });
 
   final Protocol p;
   final Circuit c;
   final void Function(VoidCallback) change, typed;
   final VoidCallback onMore, onDuplicate, onRemove;
+
+  /// Wszystkie protokoły: producenci i własne zabezpieczenia użyte wcześniej.
+  final List<Protocol> protocols;
+  List<Circuit> get known => [for (final o in protocols) ...o.circuits];
 
   /// Panel wysunięty od dołu ma przycisk zamknięcia.
   final VoidCallback? onClose;
@@ -41,6 +58,43 @@ class DevicePanel extends StatelessWidget {
 
   /// Dopisanie kolejnego gniazdka do tego bezpiecznika.
   final VoidCallback? onAddPoint;
+
+  /// Ta sama różnicówka zapisana drugi raz: oba wpisy stają się jednym.
+  final void Function(Circuit other)? onMerge;
+
+  Widget sameDevice(BuildContext context) {
+    final numbers = rcdNumbers(p.circuits);
+    final others = [
+      for (final o in p.circuits)
+        if (rcdOnly(o) && o.id != c.id && o.board == c.board) o,
+    ];
+    if (others.isEmpty || onMerge == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'To ta sama różnicówka co (połącz)',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final o in others)
+                ActionChip(
+                  avatar: const Icon(Icons.merge, size: 16),
+                  label: Text('RCD${numbers[o.id]}'),
+                  onPressed: () => onMerge!(o),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   /// Zmiana w obwodzie idzie do wszystkich jego punktów.
   void apply(void Function(VoidCallback) how, VoidCallback run) => how(() {
@@ -59,14 +113,23 @@ class DevicePanel extends StatelessWidget {
     String value,
     void Function(String) set, {
     bool number = true,
+    String? helper,
+    TextInputType? keyboard,
+    List<TextInputFormatter>? formatters,
   }) => TextFormField(
-    // inny obiekt po cofnięciu albo synchronizacji to nowe pole
-    key: ValueKey(('pole', name, identityHashCode(c))),
+    // inny obiekt po cofnięciu, synchronizacji albo podpowiedzi to nowe pole
+    key: ValueKey(('pole', name, identityHashCode(c), _picked[c])),
     initialValue: value,
-    keyboardType: number
-        ? const TextInputType.numberWithOptions(decimal: true)
-        : null,
-    decoration: InputDecoration(labelText: label, isDense: true),
+    keyboardType:
+        keyboard ??
+        (number ? const TextInputType.numberWithOptions(decimal: true) : null),
+    inputFormatters: formatters ?? (number ? decimalInput : null),
+    textInputAction: TextInputAction.next,
+    decoration: InputDecoration(
+      labelText: label,
+      helperText: helper,
+      isDense: true,
+    ),
     onChanged: (v) => apply(typed, () => set(v)),
   );
 
@@ -74,8 +137,15 @@ class DevicePanel extends StatelessWidget {
     String name,
     String label,
     double? value,
-    void Function(double?) set,
-  ) => field(name, label, formatNumber(value, 3), (v) => set(parseNumber(v)));
+    void Function(double?) set, {
+    String? helper,
+  }) => field(
+    name,
+    label,
+    formatNumber(value, 3),
+    (v) => set(parseNumber(v)),
+    helper: helper,
+  );
 
   Widget pair(Widget a, [Widget? b]) => Padding(
     padding: const EdgeInsets.only(top: 8),
@@ -204,21 +274,15 @@ class DevicePanel extends StatelessWidget {
       reading('ud', 'U dotyk. [V]', c.touch, (v) => c.touch = v),
     ),
     tick('Przycisk TEST działa', c.rcdButton, (v) => c.rcdButton = v),
-    pair(
-      field(
-        'rcdMaker',
-        'Producent',
-        c.rcdMaker,
-        (v) => rcdData(() => c.rcdMaker = v),
-        number: false,
-      ),
-      field(
-        'rcdModel',
-        'Model',
-        c.rcdModel,
-        (v) => rcdData(() => c.rcdModel = v),
-        number: false,
-      ),
+    ...product(
+      context,
+      suffix: ' RCD',
+      models: rcdModels,
+      maker: c.rcdMaker,
+      model: c.rcdModel,
+      of: (o) => (o.rcdMaker, o.rcdModel),
+      setMaker: (v) => rcdData(() => c.rcdMaker = v),
+      setModel: (v) => rcdData(() => c.rcdModel = v),
     ),
   ];
 
@@ -240,7 +304,7 @@ class DevicePanel extends StatelessWidget {
       for (final o in p.circuits)
         if (!rcdOnly(o) &&
             o.board == c.board &&
-            o.symbol.isNotEmpty &&
+            (o.symbol.isNotEmpty || (isoOnly(o) && o.id != c.id)) &&
             seen.add(breakerKey(p.circuits, o)))
           o,
     ];
@@ -250,7 +314,8 @@ class DevicePanel extends StatelessWidget {
       'Obwód (bezpiecznik)',
       [
         ('', 'osobny'),
-        for (final o in others) (breakerKey(p.circuits, o), o.symbol),
+        for (final o in others)
+          (breakerKey(p.circuits, o), o.symbol.isEmpty ? o.name : o.symbol),
       ],
       pointsOf(p.circuits, c).length > 1 ? mine : '',
       (key) {
@@ -273,28 +338,7 @@ class DevicePanel extends StatelessWidget {
         : c;
     final pairs = isolationPairs(c.phases, p.networkOf(c), pen: c.pen);
     return [
-      chips<String>(
-        context,
-        'Charakterystyka',
-        [
-          for (final t in protectionTypes.entries)
-            if (t.key != 'inne') (t.key, t.value),
-          if (!protectionTypes.containsKey(c.type)) (c.type, c.type),
-        ],
-        c.type,
-        (t) => c.type = t,
-      ),
-      chips<double?>(
-        context,
-        'Prąd [A]',
-        [
-          for (final a in _amps) (a.toDouble(), '$a'),
-          if (c.amps != null && !_amps.contains(c.amps))
-            (c.amps, formatNumber(c.amps)),
-        ],
-        c.amps,
-        (a) => c.amps = a,
-      ),
+      ...protection(context),
       chips<int>(
         context,
         'Fazy',
@@ -314,20 +358,20 @@ class DevicePanel extends StatelessWidget {
             isolation(holder, pairs[i]),
             i + 1 < pairs.length ? isolation(holder, pairs[i + 1]) : null,
           ),
+        sameForAll(holder, pairs),
         if (holder.riso != null && holder.iso.isEmpty)
           pair(
             reading('riso', 'Riso [MΩ]', holder.riso, (v) => holder.riso = v),
           ),
       ],
-      pair(
-        field('maker', 'Producent', c.maker, (v) => c.maker = v, number: false),
-        field(
-          'breaker',
-          'Model',
-          c.breaker,
-          (v) => c.breaker = v,
-          number: false,
-        ),
+      ...product(
+        context,
+        models: breakerModels,
+        maker: c.maker,
+        model: c.breaker,
+        of: (o) => (o.maker, o.breaker),
+        setMaker: (v) => c.maker = v,
+        setModel: (v) => c.breaker = v,
       ),
     ];
   }
@@ -346,9 +390,28 @@ class DevicePanel extends StatelessWidget {
         if (c.symbol.isEmpty) c.symbol = nextSymbol(p.circuits);
       }
     },
-    // wynik bywa „>999”
-    number: false,
+    // wynik bywa „>999”, a na klawiaturze liczbowej nie ma znaku „>”
+    keyboard: TextInputType.visiblePassword,
+    formatters: insulationInput,
   );
+
+  /// Puste pary dostają pierwszy wpisany wynik.
+  Widget sameForAll(Circuit holder, List<String> pairs) {
+    final first = pairs.map((n) => holder.iso[n]).nonNulls.firstOrNull;
+    if (first == null || pairs.every(holder.iso.containsKey)) {
+      return const SizedBox.shrink();
+    }
+    return TextButton.icon(
+      onPressed: () => apply(change, () {
+        for (final n in pairs) {
+          holder.iso.putIfAbsent(n, () => first);
+        }
+        _picked[c] = (_picked[c] ?? 0) + 1;
+      }),
+      icon: const Icon(Icons.content_copy, size: 16),
+      label: Text('Uzupełnij puste: $first'),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -381,26 +444,8 @@ class DevicePanel extends StatelessWidget {
               why.join('; '),
               style: TextStyle(color: theme.colorScheme.error),
             ),
-          if (kind != PanelKind.breaker) ...[
-            pair(
-              field(
-                'name',
-                device ? 'Opis' : 'Obwód',
-                c.name,
-                (v) => c.name = v,
-                number: false,
-              ),
-            ),
-            pair(
-              field(
-                'room',
-                'Pomieszczenie',
-                c.room,
-                (v) => c.room = v,
-                number: false,
-              ),
-            ),
-          ],
+          if (kind != PanelKind.breaker) ...names(),
+          if (!device && kind != PanelKind.point) symbolButton(context),
           if (boardsOf(p.circuits).length > 1 && kind != PanelKind.point)
             chips<String>(
               context,
@@ -411,6 +456,7 @@ class DevicePanel extends StatelessWidget {
             ),
           if (device) ...[
             ...rcdFields(context),
+            sameDevice(context),
             behindWhat(context, 'Zasilana z różnicówki nadrzędnej'),
             const SizedBox(height: 8),
             Text('Za nią: $behind', style: theme.textTheme.bodySmall),
@@ -422,7 +468,9 @@ class DevicePanel extends StatelessWidget {
                 '${c.iso.entries.map((e) => '${e.key} ${e.value}').join(', ')}',
                 style: theme.textTheme.bodySmall,
               ),
+            network(context),
             whichBreaker(context),
+            more(context),
           ] else ...[
             ...breakerFields(context),
             behindWhat(context, 'Stoi za'),
@@ -449,6 +497,8 @@ class DevicePanel extends StatelessWidget {
               ),
             if (c.testsRcd) ...rcdFields(context),
             if (kind == PanelKind.single) whichBreaker(context),
+            network(context),
+            more(context),
           ],
           const SizedBox(height: 10),
           Wrap(
