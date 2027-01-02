@@ -368,4 +368,40 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('nie wiadomo, za którą'), findsNothing);
   });
+
+  testWidgets('zwijanie różnicówki i panelu z boku', (t) async {
+    t.view
+      ..physicalSize = const Size(1300, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final p = Protocol(
+      circuits: [
+        device(),
+        socket('1', shared: false)
+          ..rcdMa = 30
+          ..rcdShared = true
+          ..rcdFrom = 'd'
+          ..zs = null,
+      ],
+    );
+    final app = AppData(openDatabase(null), '.');
+    await t.pumpWidget(MaterialApp(home: ProtocolEditor(app, p)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Gniazdo 1'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Zwiń panel'));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Zwiń panel'), findsNothing);
+
+    await t.tap(find.byTooltip('Zwiń różnicówkę'));
+    await t.pumpAndSettle();
+    expect(find.text('Gniazdo 1'), findsNothing);
+    expect(find.textContaining('zwinięte · obwodów: 1'), findsOneWidget);
+    await t.tap(find.text('Następny brak'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Następny brak'));
+    await t.pumpAndSettle();
+    expect(find.text('Gniazdo 1'), findsWidgets);
+    expect(t.takeException(), isNull);
+  });
 }

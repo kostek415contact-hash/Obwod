@@ -35,6 +35,7 @@ class DevicePanel extends StatelessWidget {
     required this.onDuplicate,
     required this.onRemove,
     this.onClose,
+    this.onHide,
     this.kind = PanelKind.single,
     this.onAddPoint,
     this.protocols = const [],
@@ -51,6 +52,9 @@ class DevicePanel extends StatelessWidget {
 
   /// Panel wysunięty od dołu ma przycisk zamknięcia.
   final VoidCallback? onClose;
+
+  /// Panel z boku można schować, żeby lista miała całą szerokość.
+  final VoidCallback? onHide;
 
   final PanelKind kind;
 
@@ -326,17 +330,29 @@ class DevicePanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            device
-                ? 'Różnicówka RCD${numbers[c.id]}'
-                : kind == PanelKind.point
-                ? 'Punkt w obwodzie ${c.symbol}'
-                : kind == PanelKind.breaker
-                ? 'Obwód ${c.symbol} · punktów: ${pointsOf(p.circuits, c).length}'
-                : c.testsRcd
-                ? 'Wyłącznik z różnicówką'
-                : 'Wyłącznik',
-            style: theme.textTheme.titleMedium,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  device
+                      ? 'Różnicówka RCD${numbers[c.id]}'
+                      : kind == PanelKind.point
+                      ? 'Punkt w obwodzie ${c.symbol}'
+                      : kind == PanelKind.breaker
+                      ? 'Obwód ${c.symbol} · punktów: ${pointsOf(p.circuits, c).length}'
+                      : c.testsRcd
+                      ? 'Wyłącznik z różnicówką'
+                      : 'Wyłącznik',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              if (onHide != null)
+                IconButton(
+                  tooltip: 'Zwiń panel',
+                  onPressed: onHide,
+                  icon: const Icon(Icons.close),
+                ),
+            ],
           ),
           if (why.isNotEmpty)
             Text(

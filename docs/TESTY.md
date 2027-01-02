@@ -361,3 +361,6 @@ Zrób co najmniej: 1, 4–6, 21–23, 40–42, 46, 47, 52–55, 64 i 67.
      brak” przechodzi po nich od góry i w kółko.
 117. „Zwiń wszystko” i „Rozwiń wszystko”.
 118. Szybkie wpisywanie RCD: czas, „Enter”, prąd, „Enter”, 5×IΔn, „Enter”.
+119. Na komputerze dotknij punktu, potem ✕ w panelu po prawej. *Wynik:* panel
+     znika, lista ma całą szerokość.
+120. Strzałka przy różnicówce zwija jej obwody; „Następny brak” sam ją rozwija.

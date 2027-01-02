@@ -1,5 +1,10 @@
 # Zmiany
 
+## 1.6.1
+
+- Panel po prawej można zwinąć przyciskiem ✕.
+- Różnicówki można zwijać; zwinięta pokazuje liczbę obwodów i braków.
+
 ## 1.6.0
 
 - Usunięty stary wygląd pomiarów: arkusz, listy, przełącznik „Drzewo” i okno

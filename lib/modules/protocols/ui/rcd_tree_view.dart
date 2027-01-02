@@ -91,7 +91,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     widget.jump!.value = null;
     setState(() {
       board = c.board;
-      folded.remove(breakerKey(p.circuits, c));
+      unfold(c);
     });
     open(c.id, breaker: isoOnly(c));
     _reveal(c.id);
@@ -163,6 +163,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     unlinkRcd(c);
     if (device != null) linkRcd(c, device);
     widget.change(() => p.circuits.add(c));
+    unfold(c);
     open(c.id);
     _reveal(c.id);
   }
@@ -182,6 +183,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
       isoShared: true,
     );
     widget.change(() => p.circuits.add(c));
+    unfold(c);
     open(c.id);
     _reveal(c.id);
   }
@@ -214,7 +216,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
             sheet = refresh;
             final c = byId(selected);
             if (c == null) return const SizedBox.shrink();
-            return panel(c, () => Navigator.pop(dialog));
+            return panel(c, close: () => Navigator.pop(dialog));
           },
         ),
       );
@@ -222,7 +224,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     });
   }
 
-  Widget panel(Circuit c, [VoidCallback? close]) {
+  Widget panel(Circuit c, {VoidCallback? close, VoidCallback? hide}) {
     void leave(void Function(Circuit) run) {
       close?.call();
       run(c);
@@ -254,6 +256,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
       onDuplicate: () => leave(widget.onDuplicate),
       onRemove: () => leave(widget.onRemove),
       onClose: close,
+      onHide: hide,
     );
   }
 
@@ -317,6 +320,8 @@ class _RcdTreeViewState extends State<RcdTreeView> {
         placeUnder(p.circuits, o, device);
       }
     }
+    // przeniesione nie może zniknąć pod zwiniętą różnicówką
+    unfold(c);
   }
 
   /// Łączy dwa wpisy tej samej różnicówki; zostaje ten wcześniejszy.
@@ -461,7 +466,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
                 color: on ? colors.onPrimary : colors.onPrimaryContainer,
               ),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
                 child: Row(
                   children: [
                     Text(
@@ -475,6 +480,24 @@ class _RcdTreeViewState extends State<RcdTreeView> {
                     Text(readings.isEmpty ? 'brak pomiaru' : readings),
                     const SizedBox(width: 10),
                     mark(c),
+                    IconButton(
+                      tooltip: folded.contains(_rcdKey(c))
+                          ? 'Rozwiń różnicówkę'
+                          : 'Zwiń różnicówkę',
+                      visualDensity: VisualDensity.compact,
+                      color: on ? colors.onPrimary : colors.onPrimaryContainer,
+                      icon: Icon(
+                        folded.contains(_rcdKey(c))
+                            ? Icons.expand_more
+                            : Icons.expand_less,
+                        size: 18,
+                      ),
+                      onPressed: () => setState(
+                        () => folded.contains(_rcdKey(c))
+                            ? folded.remove(_rcdKey(c))
+                            : folded.add(_rcdKey(c)),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -786,7 +809,11 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     }
 
     final done = <String>{};
+    // głębokość zwiniętej różnicówki, pod którą wiersze są schowane
+    int? hidden;
     for (final r in tree.protected) {
+      if (hidden != null && r.depth > hidden) continue;
+      hidden = null;
       if (r.device) {
         if (!_deviceShows(tree, r)) continue;
         finish(r.depth);
@@ -799,7 +826,12 @@ class _RcdTreeViewState extends State<RcdTreeView> {
             ),
           ),
         );
-        open.add(r);
+        if (folded.contains(_rcdKey(r.c))) {
+          hidden = r.depth;
+          out.add(indented(r.depth, _foldedNote(tree, r)));
+        } else {
+          open.add(r);
+        }
       } else if (done.add(breakerKey(p.circuits, r.c))) {
         final points = pointsOf(p.circuits, r.c);
         if (!_shows(points)) continue;
@@ -842,6 +874,43 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     }
     out.add(addHere(null));
     return out;
+  }
+
+  static String _rcdKey(Circuit c) => 'rcd:${c.id}';
+
+  /// Rozwija obwód i wszystkie różnicówki nad nim.
+  void unfold(Circuit c) {
+    folded.remove(breakerKey(p.circuits, c));
+    final seen = <String>{};
+    for (
+      var above = rcdSource(p.circuits, c);
+      above != null && seen.add(above.id);
+      above = rcdSource(p.circuits, above)
+    ) {
+      folded.remove(_rcdKey(above));
+    }
+  }
+
+  /// Co siedzi pod zwiniętą różnicówką.
+  Widget _foldedNote(RcdTree tree, RcdRow r) {
+    final circuits = <String>{};
+    var missing = 0;
+    for (final o in tree.protected.skip(tree.protected.indexOf(r) + 1)) {
+      if (o.depth <= r.depth) break;
+      if (o.device) {
+        if (_lacks(o.c)) missing++;
+      } else if (circuits.add(breakerKey(p.circuits, o.c))) {
+        missing += _gapsIn(pointsOf(p.circuits, o.c)).length;
+      }
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      child: Text(
+        'zwinięte · obwodów: ${circuits.length}'
+        '${missing > 0 ? ' · braków: $missing' : ''}',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    );
   }
 
   /// Różnicówka zostaje, gdy sama ma brak albo coś pod nią.
@@ -968,7 +1037,13 @@ class _RcdTreeViewState extends State<RcdTreeView> {
               Expanded(child: list),
               if (side && chosen != null && chosen.board == current) ...[
                 const VerticalDivider(width: 1),
-                SizedBox(width: 360, child: panel(chosen)),
+                SizedBox(
+                  width: 360,
+                  child: panel(
+                    chosen,
+                    hide: () => setState(() => selected = null),
+                  ),
+                ),
               ],
             ],
           ),

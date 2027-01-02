@@ -58,7 +58,7 @@ extension _Tools on _RcdTreeViewState {
       if (at < -1) at = -1;
     }
     final (c, breaker) = gaps[(at + 1) % gaps.length];
-    update(() => folded.remove(breakerKey(p.circuits, c)));
+    update(() => unfold(c));
     open(c.id, breaker: breaker);
     _reveal(c.id);
   }
@@ -67,10 +67,11 @@ extension _Tools on _RcdTreeViewState {
     final gaps = gapList(tree);
     final groups = {
       for (final c in p.circuits)
-        if (c.board == current &&
-            !rcdOnly(c) &&
-            _grouped(pointsOf(p.circuits, c)))
-          breakerKey(p.circuits, c),
+        if (c.board == current)
+          if (rcdOnly(c))
+            _RcdTreeViewState._rcdKey(c)
+          else if (_grouped(pointsOf(p.circuits, c)))
+            breakerKey(p.circuits, c),
     };
     final allFolded = groups.isNotEmpty && folded.containsAll(groups);
     // na telefonie same ikony: wszystko w jednym wierszu, więcej miejsca na listę
