@@ -55,7 +55,16 @@ Circuit? rcboOf(List<Circuit> points) =>
     points.where((c) => c.testsRcd).firstOrNull;
 
 /// Wspólna nazwa punktów: „Gniazdo” dla „Gniazdo 1”, „Gniazdo 2”.
-String breakerTitle(List<Circuit> points) {
+String breakerTitle(List<Circuit> all) {
+  final real = all.where((c) => !isoOnly(c)).toList();
+  // sam pomiar izolacji nosi swoją nazwę
+  if (real.isEmpty) {
+    return [
+      all.first.symbol,
+      all.first.name,
+    ].where((s) => s.isNotEmpty).join(' · ');
+  }
+  final points = real;
   final stems = {
     for (final c in points) c.name.replaceFirst(RegExp(r'\s*\d+$'), '').trim(),
   };
@@ -101,7 +110,7 @@ Circuit addPoint(
   final points = pointsOf(all, of);
   final last = points.last;
   final called = name.trim().isEmpty
-      ? followingName(all, last.name)
+      ? (isoOnly(last) ? 'Punkt 1' : followingName(all, last.name))
       : name.trim();
   final c = last.blankCopy(name: called)
     ..noLoop = false
@@ -117,6 +126,15 @@ Circuit addPoint(
 void joinBreaker(List<Circuit> all, List<Circuit> moving, Circuit target) {
   if (rcdOnly(target)) return;
   _mark(all, target);
+  // sam pomiar izolacji nie ma zabezpieczenia: przychodzi z punktami
+  final set = moving.where((c) => c.amps != null || c.ia != null).firstOrNull;
+  if (target.amps == null && target.ia == null && set != null) {
+    target
+      ..type = set.type
+      ..amps = set.amps
+      ..ia = set.ia
+      ..phases = set.phases;
+  }
   final points = pointsOf(all, target);
   for (final c in moving) {
     if (rcdOnly(c) || points.contains(c)) continue;

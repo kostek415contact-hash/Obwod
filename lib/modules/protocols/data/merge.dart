@@ -1,5 +1,6 @@
 import 'package:obwod/modules/protocols/data/circuit.dart';
 import 'package:obwod/modules/protocols/data/protocol.dart';
+import 'package:obwod/modules/protocols/data/shared.dart';
 
 /// Łączenie punktów, które są jednym: pętla i izolacja z osobnych komórek
 /// miernika albo badanie RCD rozrzucone po dwóch bankach.
@@ -203,6 +204,12 @@ void mergeCircuits(
   }
   if (kept.zs != null) kept.noLoop = false;
   if (kept.iso.isNotEmpty || kept.riso != null) kept.isoShared = false;
+  // połączone ręcznie Zs z izolacją to jeden obwód i tak ma zostać
+  if (kept.symbol.isEmpty &&
+      kept.zs != null &&
+      (kept.iso.isNotEmpty || kept.riso != null)) {
+    kept.symbol = nextSymbol(p.circuits);
+  }
   final gone = {for (final c in others) c.id};
   p.circuits.removeWhere((c) => gone.contains(c.id));
   // obwody za połączonym badaniem RCD wskazują teraz na [kept]

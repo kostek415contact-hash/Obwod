@@ -345,4 +345,7 @@ Zrób co najmniej: 1, 4–6, 21–23, 40–42, 46, 47, 52–55, 64 i 67.
     nie znika (sprawdź panel każdego punktu).
 98. Usuń punkt, przy którym była wpisana izolacja: zostaje w obwodzie.
 99. Przeciągnij nagłówek obwodu na różnicówkę: idą wszystkie punkty.
-
+100. Otwórz protokół z importu, w którym „Pomiar 1/4” miał Zs i izolację: są
+     dwie pozycje, „Izolacja 1/4” i „Pomiar 1/4” z samym Zs. Wartości te same.
+101. Zaznacz izolację i kilka punktów, „Jeden obwód”: izolacja jest w nagłówku,
+     punkty pod nią.

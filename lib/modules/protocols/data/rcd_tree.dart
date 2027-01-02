@@ -12,7 +12,7 @@ import 'package:obwod/modules/protocols/data/shared.dart';
 /// a połączenia są zapisane wprost. Nie usuwa żadnego odczytu i można to
 /// powtarzać. Zwraca, czy coś się zmieniło.
 bool prepareRcd(List<Circuit> all) {
-  var changed = false;
+  var changed = splitInsulation(all);
   // najpierw punkty z odczytem RCD, żeby puste miały się do czego podpiąć
   for (final read in [true, false]) {
     for (final c in all.toList()) {

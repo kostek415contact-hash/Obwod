@@ -5,6 +5,7 @@ import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/protocols/data/breakers.dart';
 import 'package:obwod/modules/protocols/data/protocols.dart';
 import 'package:obwod/modules/protocols/data/rcd_split.dart';
+import 'package:obwod/modules/protocols/data/rcd_tree.dart';
 import 'package:obwod/modules/protocols/data/shared.dart';
 import 'package:obwod/modules/protocols/ui/protocol_editor.dart';
 
@@ -82,6 +83,30 @@ void main() {
     leaveBreaker(all, first);
     expect(first.iso, isEmpty);
     expect(all[1].iso['L-PE'], '>999');
+  });
+
+  test('Zs i izolacja z komórki miernika się rozdzielają', () {
+    final all = [
+      for (final n in [4, 5])
+        Circuit(id: '$n', name: 'Pomiar 1/$n', zs: 0.62, testVoltage: 500)
+          ..iso['L-PE'] = '>2000',
+    ];
+    expect(prepareRcd(all), isTrue);
+    expect(all.map((c) => c.name), [
+      'Izolacja 1/4',
+      'Pomiar 1/4',
+      'Izolacja 1/5',
+      'Pomiar 1/5',
+    ]);
+    expect(all.map(isoOnly), [true, false, true, false]);
+    expect((all[1].zs, all[1].iso.length, all[1].isoShared), (0.62, 0, true));
+    expect(prepareRcd(all), isFalse);
+
+    all[1].amps = 16;
+    joinBreaker(all, [all[1], all[3]], all[0]);
+    expect(pointsOf(all, all[0]), hasLength(3));
+    expect((all[0].amps, all[3].amps), (16, 16));
+    expect(all[0].iso['L-PE'], '>2000');
   });
 
   for (final width in [390.0, 1300.0]) {

@@ -1,3 +1,4 @@
+import 'package:obwod/core/data/database.dart';
 import 'package:obwod/modules/protocols/data/protocol.dart';
 import 'package:obwod/modules/protocols/data/circuit.dart';
 import 'package:obwod/modules/protocols/data/rcd_split.dart';
@@ -92,6 +93,59 @@ bool moveInsulation(Circuit from, List<Circuit> rest) {
     ..iso.clear()
     ..riso = null;
   return true;
+}
+
+/// Sam pomiar izolacji obwodu, bez punktu: w drzewie to nagłówek obwodu.
+bool isoOnly(Circuit c) =>
+    c.noLoop &&
+    c.zs == null &&
+    c.zn == null &&
+    !c.testsRcd &&
+    (c.iso.isNotEmpty || c.riso != null);
+
+final _meterName = RegExp(r'^Pomiar (\d+/\d+)');
+
+/// Miernik zapisuje w jednej komórce Zs z gniazdka i izolację z bezpiecznika,
+/// więc po imporcie są sklejone. Izolacja dostaje własną pozycję. Dotyczy
+/// tylko punktów nazwanych przez miernik i bez oznaczenia obwodu. Zwraca,
+/// czy coś się zmieniło.
+bool splitInsulation(List<Circuit> all) {
+  var changed = false;
+  for (final c in all.toList()) {
+    final cell = _meterName.firstMatch(c.name)?[1];
+    if (cell == null || c.symbol.isNotEmpty) continue;
+    if (c.zs == null && c.zn == null) continue;
+    if (c.iso.isEmpty && c.riso == null) continue;
+    final id = '${c.id}-iso';
+    final own = Circuit.fromJson({
+      ...c.toJson(),
+      'id': all.any((o) => o.id == id) ? newId() : id,
+      'name': 'Izolacja $cell',
+      'zs': null,
+      'zn': null,
+      'pe': null,
+      'rcdTime': null,
+      'rcdTrip': null,
+      'touch': null,
+      'note': '',
+      'noLoop': true,
+      'isoShared': false,
+    });
+    // badanie różnicówki zostaje przy punkcie, obwód tylko za nią stoi
+    if (own.testsRcd) {
+      own
+        ..rcbo = false
+        ..rcdShared = true
+        ..rcdFrom = c.id;
+    }
+    c
+      ..iso.clear()
+      ..riso = null
+      ..isoShared = true;
+    all.insert(all.indexOf(c), own);
+    changed = true;
+  }
+  return changed;
 }
 
 /// Badanie różnicówki, za którą stoi [c]: wskazane ręcznie albo z importu, a

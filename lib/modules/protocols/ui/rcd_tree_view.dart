@@ -163,7 +163,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     }
 
     final points = pointsOf(p.circuits, c);
-    final kind = points.length < 2
+    final kind = points.length < 2 && !isoOnly(c)
         ? PanelKind.single
         : whole
         ? PanelKind.breaker
@@ -224,8 +224,13 @@ class _RcdTreeViewState extends State<RcdTreeView> {
       for (final c in p.circuits)
         if (marked.contains(c.id)) c,
     ];
+    // obwodem zostaje pomiar izolacji, jeśli jest wśród zaznaczonych
+    final target = chosen.where(isoOnly).firstOrNull ?? chosen.first;
     widget.change(
-      () => joinBreaker(p.circuits, chosen.sublist(1), chosen.first),
+      () => joinBreaker(p.circuits, [
+        for (final c in chosen)
+          if (c != target) c,
+      ], target),
     );
     setState(marked.clear);
   }
@@ -332,7 +337,12 @@ class _RcdTreeViewState extends State<RcdTreeView> {
     ],
   );
 
-  Widget line(Circuit c, {bool loose = false, bool inside = false}) {
+  Widget line(
+    Circuit c, {
+    bool loose = false,
+    bool inside = false,
+    bool own = true,
+  }) {
     final colors = Theme.of(context).colorScheme;
     final small = Theme.of(context).textTheme.bodySmall;
     final wide = MediaQuery.sizeOf(context).width >= 600;
@@ -344,7 +354,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
       if (c.room.isNotEmpty) c.room,
       if (!wide) ...[
         if (c.zs != null) 'Zs ${formatNumber(c.zs)}',
-        if (!inside && _iso(c).isNotEmpty) 'Riso ${_iso(c)}',
+        if (own && _iso(c).isNotEmpty) 'Riso ${_iso(c)}',
         if (c.pe != null) 'PE ${formatNumber(c.pe)}',
       ],
     ].join(' · ');
@@ -385,7 +395,7 @@ class _RcdTreeViewState extends State<RcdTreeView> {
                     ),
                     [
                       Text(formatNumber(c.zs)),
-                      Text(inside ? '' : _iso(c)),
+                      Text(own ? _iso(c) : ''),
                       Text(formatNumber(c.pe)),
                     ],
                     wide,
@@ -423,8 +433,9 @@ class _RcdTreeViewState extends State<RcdTreeView> {
         ? (Icons.circle_outlined, Colors.grey)
         : (Icons.check_circle, Colors.green);
     final iso = holder.isoShared ? '' : _iso(holder);
+    final count = points.where((c) => !isoOnly(c)).length;
     final sub = [
-      'punktów: ${points.length}',
+      count == 0 ? 'przeciągnij tu punkty' : 'punktów: $count',
       if (rcbo != null) 'RCBO ${rcbo.rcdMa} mA ${rcbo.rcdType}',
       if (!wide) iso.isEmpty ? 'brak izolacji' : 'Riso $iso',
     ].join(' · ');
@@ -526,13 +537,17 @@ class _RcdTreeViewState extends State<RcdTreeView> {
             close: () => setState(() => adding = null),
           )
         : null;
-    if (points.length < 2) {
+    final holder = isolationOf(points);
+    if (points.length < 2 && !isoOnly(points.single)) {
       return [line(points.single, loose: loose), ?entry];
     }
     return [
       head(points, loose: loose),
       if (!folded.contains(key)) ...[
-        for (final c in points) line(c, inside: true),
+        // izolacja obwodu jest w nagłówku; każda dodatkowa ma swój wiersz
+        for (final c in points)
+          if (!(c == holder && isoOnly(c)))
+            line(c, inside: true, own: c != holder),
         entry ??
             Align(
               alignment: Alignment.centerLeft,

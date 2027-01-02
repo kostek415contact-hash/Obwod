@@ -342,6 +342,8 @@ class DevicePanel extends StatelessWidget {
       } else {
         c.iso[name] = v.trim();
         c.isoShared = false;
+        // wpisana tu ręcznie należy do tego punktu
+        if (c.symbol.isEmpty) c.symbol = nextSymbol(p.circuits);
       }
     },
     // wynik bywa „>999”

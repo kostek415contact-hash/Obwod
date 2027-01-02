@@ -1,5 +1,13 @@
 # Zmiany
 
+## 1.5.2
+
+- Po imporcie z miernika Zs i izolacja z tej samej komórki nie są już jednym
+  punktem: izolacja ma własną pozycję obwodu („Izolacja 1/4”), pod którą
+  przeciąga się punkty albo łączy je przyciskiem „Jeden obwód”.
+- Już zaimportowane, niepodpisane protokoły rozdzielają się przy otwarciu.
+  Dotyczy punktów „Pomiar x/y” bez oznaczenia obwodu; odczyty nie giną.
+
 ## 1.5.1
 
 Jedna izolacja na bezpiecznik, wiele pomiarów Zs pod nim.
